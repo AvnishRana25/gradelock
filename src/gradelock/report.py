@@ -1,0 +1,137 @@
+"""Turn results into something a person reads: a terminal table, and Markdown for a CI job summary.
+
+Nothing here decides anything. Verdicts come from `replay`, requirements from `policy`,
+and changes between two runs from `compare`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+
+from gradelock import replay
+from gradelock.cases import CURRENT, UNREVIEWED
+from gradelock.compare import Change
+
+RESULT_HEADERS = ("status", "case", "claim", "review", "outcome", "runs", "a/r/u", "time")
+CHANGE_HEADERS = ("case", "base", "head", "change")
+COVERAGE_ORDER = ("reviewed", "synthetic", "proposed", "retired", "known_defects", "stale", "skipped", "inconclusive")
+
+
+def _review_label(result: replay.CaseResult) -> str:
+    state = str(result.review.get("state", ""))
+    if state == CURRENT:
+        return result.review_status
+    return "proposed" if state == UNREVIEWED else state
+
+
+def _result_rows(results: Sequence[replay.CaseResult]) -> list[tuple[str, ...]]:
+    rows = []
+    for result in results:
+        spread = replay.distribution(result.runs)
+        rows.append(
+            (
+                result.status,
+                result.case_id,
+                result.claim,
+                _review_label(result),
+                result.outcome,
+                str(spread["runs"]),
+                f"{spread['accepted']}/{spread['rejected']}/{spread['undetermined']}",
+                f"{sum(run.observation.seconds for run in result.runs):.0f}s",
+            )
+        )
+    return rows
+
+
+def _aligned(headers: Sequence[str], rows: Sequence[Sequence[str]]) -> list[str]:
+    widths = [max(len(row[column]) for row in (headers, *rows)) for column in range(len(headers))]
+    return [
+        "  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip()
+        for row in (headers, *rows)
+    ]
+
+
+def _markdown_table(headers: Sequence[str], rows: Sequence[Sequence[str]]) -> list[str]:
+    def line(cells: Sequence[str]) -> str:
+        return "| " + " | ".join(cell.replace("|", "\\|") for cell in cells) + " |"
+
+    return [line(headers), line(["---"] * len(headers)), *(line(row) for row in rows)]
+
+
+def _notes(results: Sequence[replay.CaseResult]) -> list[str]:
+    return [
+        f"{result.case_id}: {result.reason}" + (f" [{result.known_defect}]" if result.known_defect else "")
+        for result in results
+        if result.status != replay.PASS or "note:" in result.reason
+    ]
+
+
+def _summary(results: Sequence[replay.CaseResult]) -> str:
+    counts = {status: sum(r.status == status for r in results) for status in dict.fromkeys(r.status for r in results)}
+    made = sum(len(result.runs) for result in results)
+    seconds = sum(run.observation.seconds for result in results for run in result.runs)
+    statuses = ", ".join(f"{count} {status}" for status, count in counts.items()) or "no cases"
+    return f"summary: {statuses} ({made} Harbor runs, {seconds:.0f}s)"
+
+
+def coverage_line(coverage: Mapping[str, int]) -> str:
+    """What the run actually protected, and what it left out, in one line."""
+    rest = ", ".join(f"{coverage[key]} {key.replace('_', ' ')}" for key in COVERAGE_ORDER)
+    return (
+        f"coverage: {coverage['enforced']} enforced, {coverage['protected']} of them graded correctly; "
+        f"{coverage['selected']} selected of {coverage['discovered']} found: {rest}"
+    )
+
+
+def render(
+    results: Sequence[replay.CaseResult], coverage: Mapping[str, int] | None = None, problems: Sequence[str] = ()
+) -> str:
+    """A table of results, the reason for every row that is not a plain pass, and what the run protected."""
+    notes = [f"  {note}" for note in _notes(results)]
+    lines = [*_aligned(RESULT_HEADERS, _result_rows(results)), *(["", "details:", *notes] if notes else [])]
+    lines += ["", _summary(results)]
+    if coverage is not None:
+        lines.append(coverage_line(coverage))
+    if problems:
+        lines += ["", "requirements not met:", *(f"  {problem}" for problem in problems)]
+    return "\n".join(lines)
+
+
+def markdown(
+    title: str, results: Sequence[replay.CaseResult], coverage: Mapping[str, int], problems: Sequence[str], code: int
+) -> str:
+    """The same report as Markdown, for a GitHub job summary."""
+    lines = [f"### {title}", "", f"Exit code **{code}**. {_summary(results)}", "", coverage_line(coverage), ""]
+    lines += _markdown_table(RESULT_HEADERS, _result_rows(results))
+    if problems:
+        lines += ["", "**Requirements not met**", "", *(f"- {problem}" for problem in problems)]
+    notes = _notes(results)
+    if notes:
+        lines += ["", "<details><summary>Details</summary>", "", *(f"- {note}" for note in notes), "", "</details>"]
+    return "\n".join(lines) + "\n"
+
+
+def _change_rows(changes: Sequence[Change]) -> list[tuple[str, ...]]:
+    return [(change.case_id, change.base, change.head, change.change.replace("_", " ").upper()) for change in changes]
+
+
+def _change_summary(changes: Sequence[Change]) -> str:
+    kinds = sorted({change.change for change in changes})
+    counted = ", ".join(f"{sum(c.change == kind for c in changes)} {kind.replace('_', ' ')}" for kind in kinds)
+    return f"summary: {counted or 'nothing to compare'}"
+
+
+def render_comparison(changes: Sequence[Change]) -> str:
+    """What changed between a base run and a head run, case by case."""
+    notes = [f"  {change.case_id}: {change.note}" for change in changes if change.note]
+    lines = [*_aligned(CHANGE_HEADERS, _change_rows(changes)), *(["", "details:", *notes] if notes else [])]
+    return "\n".join([*lines, "", _change_summary(changes)])
+
+
+def markdown_comparison(title: str, changes: Sequence[Change], code: int) -> str:
+    lines = [f"### {title}", "", f"Exit code **{code}**. {_change_summary(changes)}", ""]
+    lines += _markdown_table(CHANGE_HEADERS, _change_rows(changes))
+    notes = [f"- {change.case_id}: {change.note}" for change in changes if change.note]
+    if notes:
+        lines += ["", "<details><summary>Details</summary>", "", *notes, "", "</details>"]
+    return "\n".join(lines) + "\n"

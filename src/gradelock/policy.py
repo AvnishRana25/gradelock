@@ -1,0 +1,175 @@
+"""What a run protected, and whether that is enough to call a check a pass.
+
+A replay can finish without one wrong verdict and still protect nothing: every case
+retired, proposed, stale or excused as a known defect. These functions count what was
+enforced and compare it with what the caller requires. They read cases and results and
+decide; they run nothing and change nothing.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+
+from gradelock import replay
+from gradelock.cases import INVALID, PROPOSED, RETIRED, REVIEWED, SYNTHETIC, VALID, Case
+
+LOCK_SCHEMA_VERSION = 1
+NAMES_SHOWN = 8
+UPDATE_HINT = "if that is intended, write a new baseline with `gradelock cases lock` in a change someone reviews"
+
+Inventory = Mapping[str, Mapping[str, object]]
+
+
+class PolicyError(Exception):
+    """A baseline file cannot be read, or is not one this version understands."""
+
+
+@dataclass(frozen=True)
+class Policy:
+    """What a run must show before it may exit 0. Every field left at its default asks for nothing."""
+
+    ci: bool = False  # strict: something must be enforced, and a known defect seen fixed must be resolved
+    min_enforced: int = 0
+    min_reviewed: int = 0  # cases with a current review by a person; synthetic cases do not count
+    require_reviewed: bool = False  # every case that is not retired must have one
+    require_tasks: tuple[str, ...] = ()  # each must have an enforced case
+    require_both_claims: bool = False  # each task must have an enforced valid case and an enforced invalid one
+    baseline: Inventory | None = None  # the trusted inventory to compare the cases with
+
+
+def inventory(cases: Sequence[Case], today: date) -> dict[str, dict[str, object]]:
+    """What each case claims and how far it can be relied on today. This is what a baseline file holds."""
+    return {
+        case.id: {
+            "validity": case.validity,
+            "status": case.review_status,
+            "review": case.review_state,
+            "content_sha256": case.content_sha256,
+            "known_defect": bool(case.exemption(today)),
+            "enforced": case.enforced(today),
+        }
+        for case in cases
+    }
+
+
+def write_lock(path: Path, cases: Sequence[Case], today: date) -> None:
+    record = {"schema_version": LOCK_SCHEMA_VERSION, "cases": inventory(cases, today)}
+    path.write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")
+
+
+def read_lock(path: Path) -> Inventory:
+    try:
+        record = json.loads(path.read_text())
+        version, cases = record["schema_version"], record["cases"]
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise PolicyError(f"{path}: not a baseline written by `gradelock cases lock`: {error}") from error
+    if version != LOCK_SCHEMA_VERSION:
+        raise PolicyError(f"{path}: baseline schema_version must be {LOCK_SCHEMA_VERSION}, not {version!r}")
+    if not isinstance(cases, dict) or not all(isinstance(entry, dict) for entry in cases.values()):
+        raise PolicyError(f"{path}: the baseline's cases are not a table of case records")
+    return cases
+
+
+def _is_case(result: replay.CaseResult) -> bool:
+    return result.review.get("state") != replay.CONTROL
+
+
+def _listed(names: Sequence[str]) -> str:
+    more = f" and {len(names) - NAMES_SHOWN} more" if len(names) > NAMES_SHOWN else ""
+    return ", ".join(names[:NAMES_SHOWN]) + more
+
+
+def coverage(
+    discovered: Sequence[Case], selected: Sequence[Case], results: Sequence[replay.CaseResult], today: date
+) -> dict[str, int]:
+    """Count what was found, what was run, and what was actually enforced. The reference solution is not a case."""
+    judged = [result for result in results if _is_case(result)]
+    active = [case for case in selected if case.review_status != RETIRED]
+    unsettled = (replay.FLAKY, replay.INCONCLUSIVE, replay.INFRA_FAILURE)
+    return {
+        "discovered": len(discovered),
+        "selected": len(selected),
+        "retired": len(selected) - len(active),
+        "proposed": sum(case.review_status == PROPOSED for case in active),
+        "reviewed": sum(case.review_status == REVIEWED and case.trusted for case in active),
+        "synthetic": sum(case.review_status == SYNTHETIC and case.trusted for case in active),
+        "known_defects": sum(bool(case.exemption(today)) for case in active),
+        "stale": sum(result.outcome == replay.STALE for result in judged),
+        "skipped": sum(result.outcome in (replay.UNSUPPORTED, replay.SKIPPED) for result in judged),
+        "inconclusive": sum(result.outcome in unsettled for result in judged),
+        "enforced": sum(result.enforced for result in judged),
+        "protected": sum(result.enforced and result.outcome in replay.CORRECT for result in judged),
+    }
+
+
+def _baseline_problems(baseline: Inventory, current: Inventory, selected: set[str]) -> list[str]:
+    both = sorted(set(baseline) & set(current))
+    changed = [name for name in both if baseline[name].get("content_sha256") != current[name]["content_sha256"]]
+    was_enforced = [name for name in both if baseline[name].get("enforced")]
+    found = {
+        "in the baseline and no longer among the cases": sorted(set(baseline) - set(current)),
+        "changed since the baseline": changed,
+        "enforced in the baseline and not enforced now": [
+            name for name in was_enforced if not current[name]["enforced"] and name not in changed
+        ],
+        "enforced in the baseline and left out of this run": [name for name in was_enforced if name not in selected],
+    }
+    return [f"{what}: {_listed(names)}; {UPDATE_HINT}" for what, names in found.items() if names]
+
+
+def problems(
+    policy: Policy,
+    discovered: Sequence[Case],
+    selected: Sequence[Case],
+    results: Sequence[replay.CaseResult],
+    today: date,
+) -> tuple[str, ...]:
+    """Every requirement of `policy` this run did not meet. Empty means the run protected what was asked of it."""
+    counts = coverage(discovered, selected, results, today)
+    judged = [result for result in results if _is_case(result)]
+    active = [case for case in selected if case.review_status != RETIRED]
+    found: list[str] = []
+    needed = max(policy.min_enforced, 1 if policy.ci else 0)
+    if counts["enforced"] < needed:
+        found.append(
+            f"{counts['enforced']} enforced cases ran, and at least {needed} are required: "
+            "a run that enforces nothing protects nothing"
+        )
+    if counts["reviewed"] < policy.min_reviewed:
+        found.append(
+            f"{counts['reviewed']} cases carry a current review by a person, "
+            f"and at least {policy.min_reviewed} are required"
+        )
+    unreviewed = [case.id for case in active if not (case.review_status == REVIEWED and case.trusted)]
+    if policy.require_reviewed and unreviewed:
+        found.append(f"not covered by a current review by a person: {_listed(unreviewed)}")
+    tasks = sorted({case.task for case in active} | set(policy.require_tasks))
+    claims = {
+        task: {result.claim for result in judged if result.enforced and result.case_id.split("/")[0] == task}
+        for task in tasks
+    }
+    for task in tasks:
+        absent = sorted({VALID, INVALID} - claims[task])
+        if policy.require_both_claims and absent:
+            found.append(f"task {task} has no enforced {' and no enforced '.join(absent)} case")
+        elif task in policy.require_tasks and not claims[task]:
+            found.append(f"task {task} has no enforced case")
+    fixed = [result.case_id for result in judged if result.status == replay.FIXED]
+    if policy.ci and fixed:
+        found.append(
+            "a known defect no longer shows and the fix is not confirmed; "
+            f"lock it in with `gradelock cases resolve`: {_listed(fixed)}"
+        )
+    if policy.baseline is not None:
+        found += _baseline_problems(policy.baseline, inventory(discovered, today), {case.id for case in selected})
+    return tuple(found)
+
+
+def exit_code(results: Sequence[replay.CaseResult], unmet: Sequence[str]) -> int:
+    """A confirmed wrong verdict is still 1. Otherwise an unmet requirement turns a 0 into a 2."""
+    code = replay.exit_code(results)
+    return replay.EXIT_UNDETERMINED if unmet and code == replay.EXIT_OK else code

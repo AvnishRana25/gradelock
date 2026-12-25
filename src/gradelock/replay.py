@@ -8,8 +8,9 @@ reject the second. Replaying a case gives one of these outcomes:
     flaky                            repeated runs disagreed with each other
     inconclusive                     runs finished, but without the evidence needed for a verdict
     infra_failure                    no run produced a reward at all
-    stale                            the task changed since the case was written; not run
+    stale                            the task, or the case itself, changed since the case was reviewed; not run
     unsupported                      this machine cannot run the task; not run
+    skipped                          the limit on runs was used up first; not run
 
 A change in reward is never a failure by itself. What fails is a reviewed case whose
 confirmed outcome is wrong and is not already recorded as a known defect.
@@ -21,12 +22,13 @@ import dataclasses
 import io
 import subprocess
 import tarfile
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 from gradelock import harbor
-from gradelock.cases import RETIRED, REVIEWED, VALID, Case, file_digest, tree_digest
+from gradelock.cases import RETIRED, VALID, Case, file_digest, tree_digest
 from gradelock.harbor import ACCEPT, REJECT, UNDETERMINED, Observation
 
 CORRECT_ACCEPT = "correct_accept"
@@ -38,12 +40,15 @@ INCONCLUSIVE = "inconclusive"
 INFRA_FAILURE = "infra_failure"
 STALE = "stale"
 UNSUPPORTED = "unsupported"
+SKIPPED = "skipped"
+CORRECT = (CORRECT_ACCEPT, CORRECT_REJECT)
+WRONG = (FALSE_ACCEPT, FALSE_REJECT)
 
 # What an outcome means for the person running the check. FLAKY and UNDETERMINED are statuses too.
 PASS = "pass"
-FIXED = "fixed"  # a known defect no longer shows: remove its known_defect line to lock the fix in
+FIXED = "fixed"  # a known defect no longer shows: confirm it with `gradelock cases resolve` to lock the fix in
 KNOWN = "known"  # a known defect still shows
-FAIL = "FAIL"  # a reviewed case is graded wrongly, confirmed by repeat runs
+FAIL = "FAIL"  # a trusted case is graded wrongly, confirmed by repeat runs
 SUSPECT = "suspect"  # the same, but nobody has reviewed the case yet
 
 EXIT_OK = 0
@@ -52,10 +57,16 @@ EXIT_UNDETERMINED = 2
 
 OPPOSITE = {ACCEPT: REJECT, REJECT: ACCEPT}
 REFERENCE = "(reference)"
-TABLE_ROW = "{:<13} {:<52} {:<8} {:<8} {:<15} {:>4} {:>7}"
+CONTROL = "control"  # the review state shown for a task's own reference solution
+RUNS_NEEDED_FOR_A_SURPRISE = 2
+OUT_OF_RUNS = "the limit on runs (--max-runs) was used up before this could be run"
 
 # Grades the solution in the given folder in a fresh trial with the given name.
 RunFunction = Callable[[Path, str], Observation]
+
+
+class BudgetExhausted(Exception):
+    """Raised by a RunFunction when the limit on Harbor runs for this invocation is used up."""
 
 
 @dataclass(frozen=True)
@@ -63,6 +74,7 @@ class Run:
     verdict: str
     reason: str
     observation: Observation
+    evidence: str = ""  # how good the evidence behind the verdict is; see harbor.judge
 
 
 @dataclass(frozen=True)
@@ -76,6 +88,33 @@ class CaseResult:
     known_defect: str
     review_status: str
     runs: tuple[Run, ...]
+    enforced: bool = False  # a trusted case with no exemption: a wrong verdict on it fails the run
+    review: Mapping[str, object] = field(default_factory=dict)  # who reviewed it, when, and what that is worth now
+
+
+def provenance(case: Case) -> dict[str, object]:
+    """Who stands behind a case's claim, and whether the review still covers what is on disk."""
+    return {
+        "state": case.review_state,
+        "status": case.review_status,
+        "reviewed_by": case.reviewed_by,
+        "reviewed_at": case.reviewed_at,
+        "notes": case.review_notes,
+        "reviewed_sha256": case.reviewed_sha256,
+        "content_sha256": case.content_sha256,
+        "schema_version": case.schema_version,
+    }
+
+
+def distribution(runs: Sequence[Run]) -> dict[str, int]:
+    """How the runs of one solution came out. Infrastructure failures are counted among the undetermined."""
+    return {
+        "runs": len(runs),
+        "accepted": sum(run.verdict == ACCEPT for run in runs),
+        "rejected": sum(run.verdict == REJECT for run in runs),
+        "undetermined": sum(run.verdict == UNDETERMINED for run in runs),
+        "infrastructure_failures": sum(run.evidence == harbor.INFRASTRUCTURE_FAILURE for run in runs),
+    }
 
 
 def observe(
@@ -86,33 +125,49 @@ def observe(
     reference_tests: dict[str, str] | None,
     confirm: int,
     solution_may_fail: bool = False,
+    repeat: int = 1,
+    require_tests: bool = False,
 ) -> tuple[Run, ...]:
-    """Run once. Anything other than the anticipated verdict is run `confirm` more times, each in a fresh trial."""
+    """Run `repeat` times. If any of those was not the anticipated verdict, run `confirm` more times.
+
+    Every run is a fresh trial. Runs stop early, with what there is, once the limit on runs is used up.
+    """
 
     def once(index: int) -> Run:
         observation = run(solution_dir, f"{label}-{index}")
-        verdict, reason = harbor.judge(observation, reference_tests, solution_may_fail)
-        return Run(verdict=verdict, reason=reason, observation=observation)
+        verdict, reason, evidence = harbor.judge(observation, reference_tests, solution_may_fail, require_tests)
+        return Run(verdict=verdict, reason=reason, observation=observation, evidence=evidence)
 
-    first = once(1)
-    if first.verdict == anticipated:
-        return (first,)
-    return (first, *(once(index) for index in range(2, confirm + 2)))
+    runs: tuple[Run, ...] = ()
+    try:
+        for index in range(1, repeat + 1):
+            runs = (*runs, once(index))
+        if any(seen.verdict != anticipated for seen in runs):
+            for index in range(repeat + 1, repeat + confirm + 1):
+                runs = (*runs, once(index))
+    except BudgetExhausted:
+        pass
+    return runs
 
 
-def settle(runs: Sequence[Run], anticipated: str) -> str:
+def _runs_needed(verdict: str, anticipated: str, repeat: int) -> int:
+    """How many runs must agree: every run asked for, and never fewer than two for a surprise."""
+    return max(repeat, 1 if verdict == anticipated else RUNS_NEEDED_FOR_A_SURPRISE)
+
+
+def settle(runs: Sequence[Run], anticipated: str, repeat: int = 1) -> str:
     """Reduce repeated runs to one verdict: accept, reject, flaky or undetermined."""
     determined = [run.verdict for run in runs if run.verdict != UNDETERMINED]
     if len(set(determined)) > 1:
         return FLAKY
-    if not determined:
+    if not determined or len(determined) < _runs_needed(determined[0], anticipated, repeat):
         return UNDETERMINED
-    if determined[0] != anticipated and len(determined) < 2:
-        return UNDETERMINED  # a surprise has to be seen twice before it is believed
     return determined[0]
 
 
 def _outcome(claim: str, settled: str, runs: Sequence[Run]) -> str:
+    if not runs:
+        return SKIPPED
     if settled == FLAKY:
         return FLAKY
     if settled == UNDETERMINED:
@@ -122,33 +177,41 @@ def _outcome(claim: str, settled: str, runs: Sequence[Run]) -> str:
     return FALSE_REJECT if claim == VALID else CORRECT_REJECT
 
 
-def _status(outcome: str, known_defect: str, review_status: str) -> str:
-    if outcome in (CORRECT_ACCEPT, CORRECT_REJECT):
-        return FIXED if known_defect else PASS
-    if outcome in (FALSE_ACCEPT, FALSE_REJECT):
-        if known_defect:
+def _status(outcome: str, exemption: str, enforce: bool) -> str:
+    if outcome in CORRECT:
+        return FIXED if exemption else PASS
+    if outcome in WRONG:
+        if exemption:
             return KNOWN
-        return FAIL if review_status == REVIEWED else SUSPECT
+        return FAIL if enforce else SUSPECT
     return FLAKY if outcome == FLAKY else UNDETERMINED
 
 
-def _judged(
-    case_id: str, claim: str, known_defect: str, review_status: str, runs: tuple[Run, ...], anticipated: str
-) -> CaseResult:
-    settled = settle(runs, anticipated)
-    outcome = _outcome(claim, settled, runs)
-    reasons = list(dict.fromkeys(run.reason for run in runs))
+def _reasons(runs: Sequence[Run], settled: str, anticipated: str, repeat: int) -> str:
+    reasons = list(dict.fromkeys(run.reason for run in runs)) or [OUT_OF_RUNS]
+    determined = [run.verdict for run in runs if run.verdict != UNDETERMINED]
     if settled == FLAKY:
         reasons = [f"runs disagreed ({', '.join(run.verdict for run in runs)})", *reasons]
+    elif settled == UNDETERMINED and determined:
+        needed = _runs_needed(determined[0], anticipated, repeat)
+        reasons = [f"{len(determined)} of the {needed} runs needed gave a verdict ({determined[0]})", *reasons]
+    return "; ".join(reasons)
+
+
+def _judged(
+    case_id: str, claim: str, exemption: str, enforce: bool, runs: tuple[Run, ...], anticipated: str, repeat: int = 1
+) -> CaseResult:
+    settled = settle(runs, anticipated, repeat)
+    outcome = _outcome(claim, settled, runs)
     return CaseResult(
         case_id=case_id,
         claim=claim,
         expected=ACCEPT if claim == VALID else REJECT,
         outcome=outcome,
-        status=_status(outcome, known_defect, review_status),
-        reason="; ".join(reasons),
-        known_defect=known_defect,
-        review_status=review_status,
+        status=_status(outcome, exemption, enforce),
+        reason=_reasons(runs, settled, anticipated, repeat),
+        known_defect=exemption,
+        review_status="",
         runs=runs,
     )
 
@@ -165,10 +228,13 @@ def not_run(case: Case, outcome: str, reason: str) -> CaseResult:
         known_defect=case.known_defect,
         review_status=case.review_status,
         runs=(),
+        review=provenance(case),
     )
 
 
 def _stale_reason(case: Case, instruction_sha256: str, environment_sha256: str) -> str:
+    if case.review_problem:
+        return f"{case.review_problem}; review it again with `gradelock cases review`"
     if instruction_sha256 != case.instruction_sha256:
         return "the task's instruction has changed since this case was reviewed, so its claim may no longer hold"
     if environment_sha256 != case.environment_sha256:
@@ -176,10 +242,17 @@ def _stale_reason(case: Case, instruction_sha256: str, environment_sha256: str) 
     return ""
 
 
-def judge_reference(task_dir: Path, run: RunFunction, confirm: int) -> CaseResult:
+def judge_reference(
+    task_dir: Path, run: RunFunction, confirm: int, repeat: int = 1, require_tests: bool = False
+) -> CaseResult:
     """Grade the task's own solution. It is the control: if it is not accepted, nothing else can be judged."""
-    runs = observe(run, task_dir / "solution", f"{task_dir.name}--reference", ACCEPT, None, confirm)
-    result = _judged(f"{task_dir.name}/{REFERENCE}", VALID, "", REVIEWED, runs, ACCEPT)
+    label = f"{task_dir.name}--reference"
+    runs = observe(run, task_dir / "solution", label, ACCEPT, None, confirm, repeat=repeat, require_tests=require_tests)
+    result = dataclasses.replace(
+        _judged(f"{task_dir.name}/{REFERENCE}", VALID, "", True, runs, ACCEPT, repeat),
+        review_status=CONTROL,
+        review={"state": CONTROL},
+    )
     reported = [name for run_ in runs for name, _ in run_.observation.tests]
     never_ran = harbor.unexecuted_tests(task_dir / "tests", reported)
     if not never_ran:
@@ -188,29 +261,63 @@ def judge_reference(task_dir: Path, run: RunFunction, confirm: int) -> CaseResul
     return dataclasses.replace(result, reason=f"{result.reason}; {note}")
 
 
+def _defect_history(case: Case, exemption: str) -> str:
+    """What to say first when a case with a recorded defect, no longer excused, is graded wrongly."""
+    if not case.known_defect or exemption:
+        return ""
+    if case.resolved_by:
+        return f"this defect was recorded as fixed by {case.resolved_by} on {case.resolved_at}, and it is back; "
+    return f"its known-defect record expired on {case.known_defect_expires}; "
+
+
 def _judge_case(
-    case: Case, run: RunFunction, reference_tests: dict[str, str], confirm: int, enforce_all: bool
+    case: Case,
+    run: RunFunction,
+    reference_tests: dict[str, str],
+    confirm: int,
+    enforce_all: bool,
+    repeat: int,
+    require_tests: bool,
+    today: date,
 ) -> CaseResult:
     expected = ACCEPT if case.validity == VALID else REJECT
-    known_defect = "" if enforce_all else case.known_defect
-    review_status = REVIEWED if enforce_all else case.review_status
-    anticipated = OPPOSITE[expected] if known_defect else expected
-    runs = observe(run, case.path, case.id.replace("/", "--"), anticipated, reference_tests, confirm)
-    result = _judged(case.id, case.validity, known_defect, review_status, runs, anticipated)
-    return dataclasses.replace(result, known_defect=case.known_defect, review_status=case.review_status)
+    exemption = "" if enforce_all else case.exemption(today)
+    anticipated = OPPOSITE[expected] if exemption else expected
+    label = case.id.replace("/", "--")
+    runs = observe(run, case.path, label, anticipated, reference_tests, confirm, False, repeat, require_tests)
+    result = _judged(case.id, case.validity, exemption, enforce_all or case.trusted, runs, anticipated, repeat)
+    history = _defect_history(case, exemption) if result.outcome in WRONG and not enforce_all else ""
+    return dataclasses.replace(
+        result,
+        reason=history + result.reason,
+        known_defect=case.known_defect,
+        review_status=case.review_status,
+        enforced=case.enforced(today) and bool(runs),
+        review=provenance(case),
+    )
 
 
 def replay_task(
-    task_dir: Path, cases: Sequence[Case], run: RunFunction, confirm: int, enforce_all: bool = False
+    task_dir: Path,
+    cases: Sequence[Case],
+    run: RunFunction,
+    confirm: int,
+    enforce_all: bool = False,
+    repeat: int = 1,
+    require_tests: bool = False,
+    today: date | None = None,
 ) -> tuple[CaseResult, ...]:
     """Judge every case for one task against the grader in `task_dir`.
 
     The reference solution is graded first and its result comes first. Retired cases are left
-    out, and stale cases are reported without being run.
+    out, and stale cases are reported without being run. A case is stale when the task's
+    instruction or environment changed, or when the case itself changed after its review.
 
     `enforce_all` asks a stricter question: does this grader get every case right? Each case
     is then judged as if it were reviewed and had no known defect. Use it on a proposed fix.
+    It does not make an unreviewed case count as reviewed anywhere else.
     """
+    today = today or date.today()
     active = [case for case in cases if case.review_status != RETIRED]
     instruction = task_dir / "instruction.md"
     instruction_sha256 = file_digest(instruction) if instruction.is_file() else ""
@@ -218,7 +325,7 @@ def replay_task(
     stale = {case.id: _stale_reason(case, instruction_sha256, environment_sha256) for case in active}
     if all(stale.values()):
         return tuple(not_run(case, STALE, stale[case.id]) for case in active)
-    reference = judge_reference(task_dir, run, confirm)
+    reference = judge_reference(task_dir, run, confirm, repeat, require_tests)
     accepted = [run_ for run_ in reference.runs if run_.verdict == ACCEPT]
     if reference.outcome != CORRECT_ACCEPT:
         blocked = "the reference solution was not accepted by this grader in this session, so no case can be judged"
@@ -236,7 +343,7 @@ def replay_task(
     judged = (
         not_run(case, STALE, stale[case.id])
         if stale[case.id]
-        else _judge_case(case, run, reference_tests, confirm, enforce_all)
+        else _judge_case(case, run, reference_tests, confirm, enforce_all, repeat, require_tests, today)
         for case in active
     )
     return (reference, *judged)
@@ -250,34 +357,6 @@ def exit_code(results: Sequence[CaseResult]) -> int:
     if statuses & {FLAKY, UNDETERMINED}:
         return EXIT_UNDETERMINED
     return EXIT_OK
-
-
-def render(results: Sequence[CaseResult]) -> str:
-    """A table of results, then the reason for every row that is not a plain pass."""
-    rows = [TABLE_ROW.format("status", "case", "claim", "expected", "outcome", "runs", "time")]
-    rows += [
-        TABLE_ROW.format(
-            result.status,
-            result.case_id,
-            result.claim,
-            result.expected,
-            result.outcome,
-            len(result.runs),
-            f"{sum(run.observation.seconds for run in result.runs):.0f}s",
-        )
-        for result in results
-    ]
-    notes = [
-        f"  {result.case_id}: {result.reason}" + (f" [{result.known_defect}]" if result.known_defect else "")
-        for result in results
-        if result.status != PASS or "note:" in result.reason
-    ]
-    counts = {
-        status: sum(result.status == status for result in results)
-        for status in dict.fromkeys(r.status for r in results)
-    }
-    summary = ", ".join(f"{count} {status}" for status, count in counts.items()) or "no cases"
-    return "\n".join([*rows, *(["", "details:", *notes] if notes else []), "", f"summary: {summary}"])
 
 
 def task_at(taskset: Path, task: str, ref: str | None, dest: Path) -> Path | None:

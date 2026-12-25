@@ -1,5 +1,6 @@
 """Tests for reading a Harbor trial and judging it. No Docker needed: trial folders are written by hand."""
 
+import dataclasses
 import json
 import os
 import sys
@@ -162,7 +163,7 @@ def test_test_names_from_the_container_are_made_safe_to_print(tmp_path: Path) ->
 
 
 def test_the_reference_is_accepted_on_full_marks_with_no_failing_test() -> None:
-    verdict, reason = harbor.judge(observation(1.0, PASSED_BOTH), reference_tests=None)
+    verdict, reason, _ = harbor.judge(observation(1.0, PASSED_BOTH), reference_tests=None)
 
     assert verdict == harbor.ACCEPT
     assert "2 of 2" in reason
@@ -171,7 +172,7 @@ def test_the_reference_is_accepted_on_full_marks_with_no_failing_test() -> None:
 def test_full_marks_with_a_failing_test_is_not_trusted() -> None:
     tests = (("test.sh::a", "passed"), ("test.sh::b", "failed"))
 
-    verdict, reason = harbor.judge(observation(1.0, tests), reference_tests=None)
+    verdict, reason, _ = harbor.judge(observation(1.0, tests), reference_tests=None)
 
     assert verdict == harbor.UNDETERMINED
     assert "test.sh::b" in reason
@@ -181,7 +182,7 @@ def test_full_marks_count_only_when_the_same_tests_passed_as_for_the_reference()
     reference = dict(PASSED_BOTH)
 
     assert harbor.judge(observation(1.0, PASSED_BOTH), reference)[0] == harbor.ACCEPT
-    verdict, reason = harbor.judge(observation(1.0, PASSED_BOTH[:1]), reference)
+    verdict, reason, _ = harbor.judge(observation(1.0, PASSED_BOTH[:1]), reference)
     assert verdict == harbor.UNDETERMINED
     assert "test.sh::b" in reason
 
@@ -190,7 +191,7 @@ def test_zero_counts_as_a_rejection_only_when_a_test_ran_and_failed() -> None:
     reference = dict(PASSED_BOTH)
     one_failed = (("test.sh::a", "passed"), ("test.sh::b", "failed"))
 
-    verdict, reason = harbor.judge(observation(0.0, one_failed), reference)
+    verdict, reason, _ = harbor.judge(observation(0.0, one_failed), reference)
     assert verdict == harbor.REJECT
     assert "test.sh::b" in reason
     assert harbor.judge(observation(0.0, PASSED_BOTH), reference)[0] == harbor.UNDETERMINED
@@ -201,7 +202,7 @@ def test_a_grader_that_writes_no_test_report_can_show_an_acceptance_but_never_a_
     assert harbor.judge(observation(1.0), reference_tests=None)[0] == harbor.ACCEPT
     assert harbor.judge(observation(1.0), reference_tests={})[0] == harbor.ACCEPT
     # Reward 0 with no report is also what a grader writes when its tools failed to install.
-    verdict, reason = harbor.judge(observation(0.0), reference_tests={})
+    verdict, reason, _ = harbor.judge(observation(0.0), reference_tests={})
     assert verdict == harbor.UNDETERMINED
     assert "may not have run" in reason
 
@@ -210,7 +211,7 @@ def test_a_failure_in_a_test_the_reference_skipped_is_not_a_rejection() -> None:
     reference = {"test.sh::a": "passed", "test.sh::net": "skipped"}
     only_the_skipped_one_failed = (("test.sh::a", "passed"), ("test.sh::net", "failed"))
 
-    verdict, reason = harbor.judge(observation(0.0, only_the_skipped_one_failed), reference)
+    verdict, reason, _ = harbor.judge(observation(0.0, only_the_skipped_one_failed), reference)
 
     assert verdict == harbor.UNDETERMINED
     assert "did not pass" in reason
@@ -322,7 +323,7 @@ def test_the_reference_is_rejected_only_when_a_test_ran_and_failed() -> None:
 
     assert harbor.judge(observation(0.0, one_failed), reference_tests=None)[0] == harbor.REJECT
     # A grader whose tools failed to install writes 0 and no report. That is not a rejection.
-    verdict, reason = harbor.judge(observation(0.0), reference_tests=None)
+    verdict, reason, _ = harbor.judge(observation(0.0), reference_tests=None)
     assert verdict == harbor.UNDETERMINED
     assert "may not have run" in reason
 
@@ -331,7 +332,7 @@ def test_a_solution_script_that_failed_shows_nothing_about_the_grader() -> None:
     one_failed = (("test.sh::a", "passed"), ("test.sh::b", "failed"))
     crashed = observation(0.0, one_failed, exit_code=127)
 
-    verdict, reason = harbor.judge(crashed, dict(PASSED_BOTH))
+    verdict, reason, _ = harbor.judge(crashed, dict(PASSED_BOTH))
     assert verdict == harbor.UNDETERMINED
     assert "exit code 127" in reason
     # The step-removal probe expects shortened scripts to fail, and still wants the grader's answer.
@@ -342,7 +343,7 @@ def test_a_solution_script_that_failed_shows_nothing_about_the_grader() -> None:
 def test_full_marks_with_no_test_that_passed_is_not_trusted(status: str) -> None:
     tests = (("test.sh::a", status), ("test.sh::b", status))
 
-    verdict, reason = harbor.judge(observation(1.0, tests), reference_tests=None)
+    verdict, reason, _ = harbor.judge(observation(1.0, tests), reference_tests=None)
 
     assert verdict == harbor.UNDETERMINED
     assert "no test that passed" in reason
@@ -351,7 +352,7 @@ def test_full_marks_with_no_test_that_passed_is_not_trusted(status: str) -> None
 def test_a_failure_in_a_test_the_reference_never_ran_is_not_a_rejection() -> None:
     crashed_on_collection = (("pytest::collect", "failed"),)
 
-    verdict, reason = harbor.judge(observation(0.0, crashed_on_collection), dict(PASSED_BOTH))
+    verdict, reason, _ = harbor.judge(observation(0.0, crashed_on_collection), dict(PASSED_BOTH))
 
     assert verdict == harbor.UNDETERMINED
     assert "pytest::collect" in reason
@@ -364,14 +365,18 @@ def test_a_test_reported_as_both_failed_and_passed_counts_as_failed() -> None:
     assert harbor.judge(observation(0.0, twice), dict(PASSED_BOTH))[0] == harbor.REJECT
 
 
-def test_a_partial_reward_is_a_rejection() -> None:
+def test_a_partial_reward_is_no_verdict_either_way() -> None:
+    """A claim is "valid" or "invalid". A grader that awards half marks answers a different question."""
     half_failed = (("test.sh::a", "passed"), ("test.sh::b", "failed"))
 
-    assert harbor.judge(observation(0.5, half_failed), reference_tests=dict(PASSED_BOTH))[0] == harbor.REJECT
+    verdict, reason, evidence = harbor.judge(observation(0.5, half_failed), reference_tests=dict(PASSED_BOTH))
+
+    assert (verdict, evidence) == (harbor.UNDETERMINED, harbor.UNSUPPORTED_REWARD)
+    assert "0.5" in reason
 
 
 def test_a_run_without_a_reward_is_undetermined() -> None:
-    verdict, reason = harbor.judge(observation(None, error="Harbor failed"), reference_tests={})
+    verdict, reason, _ = harbor.judge(observation(None, error="Harbor failed"), reference_tests={})
 
     assert verdict == harbor.UNDETERMINED
     assert reason == "Harbor failed"
@@ -500,3 +505,108 @@ def test_a_trial_that_started_and_then_died_is_not_started_again(
     assert seen.reward is None
     assert seen.start_attempts == 1 and not seen.never_started
     assert "ran out of memory" in seen.error
+
+
+FAILED_B = (("test.sh::a", "passed"), ("test.sh::b", "failed"))
+SKIPPED_BOTH = (("test.sh::a", "skipped"), ("test.sh::b", "skipped"))
+REFERENCE = dict(PASSED_BOTH)
+NO_REPORT: dict[str, str] = {}  # the reference solution's run wrote no test report either
+ITSELF = None  # judging the reference solution itself
+
+
+@pytest.mark.parametrize(
+    ("reward", "tests", "reference", "options", "verdict", "evidence"),
+    [
+        # Full marks.
+        (1.0, PASSED_BOTH, REFERENCE, {}, harbor.ACCEPT, harbor.VERIFIED),
+        (1.0, PASSED_BOTH, ITSELF, {}, harbor.ACCEPT, harbor.VERIFIED),
+        (1.0, PASSED_BOTH, REFERENCE, {"require_tests": True}, harbor.ACCEPT, harbor.VERIFIED),
+        (1.0, (), NO_REPORT, {}, harbor.ACCEPT, harbor.REWARD_ONLY),
+        (1.0, (), ITSELF, {}, harbor.ACCEPT, harbor.REWARD_ONLY),
+        (1.0, (), NO_REPORT, {"require_tests": True}, harbor.UNDETERMINED, harbor.REWARD_ONLY),
+        (1.0, (), ITSELF, {"require_tests": True}, harbor.UNDETERMINED, harbor.REWARD_ONLY),
+        (
+            1.0,
+            (),
+            REFERENCE,
+            {},
+            harbor.UNDETERMINED,
+            harbor.INCONSISTENT,
+        ),  # the reference reported tests; this did not
+        (1.0, FAILED_B, REFERENCE, {}, harbor.UNDETERMINED, harbor.INCONSISTENT),
+        (1.0, SKIPPED_BOTH, NO_REPORT, {}, harbor.UNDETERMINED, harbor.INCONSISTENT),
+        (1.0, PASSED_BOTH[:1], REFERENCE, {}, harbor.UNDETERMINED, harbor.INCONSISTENT),  # one test went missing
+        # No marks.
+        (0.0, FAILED_B, REFERENCE, {}, harbor.REJECT, harbor.VERIFIED),
+        (0.0, FAILED_B, ITSELF, {}, harbor.REJECT, harbor.VERIFIED),
+        (0.0, FAILED_B, REFERENCE, {"require_tests": True}, harbor.REJECT, harbor.VERIFIED),
+        (0.0, (), REFERENCE, {}, harbor.UNDETERMINED, harbor.REWARD_ONLY),  # the grader may not have run at all
+        (0.0, (), NO_REPORT, {}, harbor.UNDETERMINED, harbor.REWARD_ONLY),
+        (0.0, PASSED_BOTH, REFERENCE, {}, harbor.UNDETERMINED, harbor.INCONSISTENT),
+        (0.0, FAILED_B, {"test.sh::a": "passed", "test.sh::b": "failed"}, {}, harbor.UNDETERMINED, harbor.INCONSISTENT),
+        (0.0, FAILED_B, NO_REPORT, {}, harbor.UNDETERMINED, harbor.INCONSISTENT),
+        # Partial credit is neither.
+        (0.5, FAILED_B, REFERENCE, {}, harbor.UNDETERMINED, harbor.UNSUPPORTED_REWARD),
+        (0.999, PASSED_BOTH, REFERENCE, {}, harbor.UNDETERMINED, harbor.UNSUPPORTED_REWARD),
+        (0.001, FAILED_B, REFERENCE, {}, harbor.UNDETERMINED, harbor.UNSUPPORTED_REWARD),
+        # The solution script itself failed.
+        (1.0, PASSED_BOTH, REFERENCE, {"exit_code": 3}, harbor.UNDETERMINED, harbor.SOLUTION_FAILED),
+        (0.0, FAILED_B, REFERENCE, {"exit_code": 3}, harbor.UNDETERMINED, harbor.SOLUTION_FAILED),
+        (0.0, FAILED_B, REFERENCE, {"exit_code": 3, "solution_may_fail": True}, harbor.REJECT, harbor.VERIFIED),
+    ],
+)
+def test_the_decision_table_for_one_trial(
+    reward: float, tests: tuple, reference: dict | None, options: dict, verdict: str, evidence: str
+) -> None:
+    """Every row: what one trial showed, and the verdict and evidence class it earns. Nothing here is a guess."""
+    seen = observation(reward, tests, exit_code=options.pop("exit_code", 0))
+
+    judged = harbor.judge(seen, reference, **options)
+
+    assert (judged.verdict, judged.evidence) == (verdict, evidence)
+    assert judged.reason
+
+
+@pytest.mark.parametrize(
+    ("kind", "evidence"),
+    [
+        (harbor.HARNESS_ERROR, harbor.INFRASTRUCTURE_FAILURE),
+        (harbor.TRIAL_ERROR, harbor.INFRASTRUCTURE_FAILURE),
+        (harbor.NO_REWARD, harbor.MISSING),
+        (harbor.REPORT_ERROR, harbor.INCONSISTENT),
+        ("", harbor.INFRASTRUCTURE_FAILURE),
+    ],
+)
+def test_a_trial_with_no_reward_is_never_a_verdict_whatever_went_wrong(kind: str, evidence: str) -> None:
+    seen = dataclasses.replace(observation(None, error="it broke"), error_kind=kind)
+
+    assert harbor.judge(seen, REFERENCE) == (harbor.UNDETERMINED, "it broke", evidence)
+    assert harbor.judge(seen, ITSELF, solution_may_fail=True, require_tests=True).verdict == harbor.UNDETERMINED
+
+
+@pytest.mark.parametrize(
+    ("trial", "kind"),
+    [
+        ({"reward": None, "exception": "VerifierTimeoutError", "tests": None}, harbor.TRIAL_ERROR),
+        ({"reward": 1.0, "exception": "RuntimeError"}, harbor.TRIAL_ERROR),
+        ({"reward": None, "tests": None}, harbor.NO_REWARD),
+        ({"reward": 2}, harbor.NO_REWARD),
+        ({"reward": 1.0, "reward_valid": False}, harbor.TRIAL_ERROR),  # Harbor itself says not to use it
+        ({"reward": 1.0}, ""),
+    ],
+)
+def test_read_trial_says_which_kind_of_failure_left_no_reward(tmp_path: Path, trial: dict, kind: str) -> None:
+    write_trial(tmp_path, **trial)
+
+    seen = harbor.read_trial(tmp_path, seconds=1.0, harbor_output="")
+
+    assert (seen.error_kind, seen.reward is None) == (kind, bool(kind))
+
+
+def test_read_trial_marks_a_missing_trial_and_a_bad_report_differently(tmp_path: Path) -> None:
+    never_ran = harbor.read_trial(tmp_path / "nothing", seconds=1.0, harbor_output="")
+    trial = write_trial(tmp_path)
+    (trial / "verifier" / "ctrf.json").write_text("{ not json")
+
+    assert never_ran.error_kind == harbor.HARNESS_ERROR
+    assert harbor.read_trial(tmp_path, seconds=1.0, harbor_output="").error_kind == harbor.REPORT_ERROR

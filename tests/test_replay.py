@@ -1,42 +1,30 @@
 """Tests for judging cases: scripted runs for the logic, then real Harbor runs on the fixture task."""
 
+import dataclasses
 import json
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 
 import pytest
-from conftest import GRADE_NEEDS_NEWLINE, GRADE_ONLY_A, SOLVE_NO_NEWLINE, SOLVE_ONLY_A, TASK_NAME
+from conftest import (
+    ACCEPTED,
+    BOTH_PASSED,
+    BROKEN,
+    GRADE_NEEDS_NEWLINE,
+    GRADE_ONLY_A,
+    ONE_FAILED,
+    REJECTED,
+    SOLVE_NO_NEWLINE,
+    SOLVE_ONLY_A,
+    TASK_NAME,
+    scripted,
+    seen,
+)
 
-from gradelock import cases, cli, harbor, replay
+from gradelock import casefile, cases, cli, harbor, replay
 
-BOTH_PASSED = (("test.sh::a", "passed"), ("test.sh::b", "passed"))
-ONE_FAILED = (("test.sh::a", "passed"), ("test.sh::b", "failed"))
 CONFIRM = 2
-
-
-def seen(
-    reward: float | None, tests: tuple[tuple[str, str], ...] = (), error: str = "", exit_code: int = 0
-) -> harbor.Observation:
-    return harbor.Observation(
-        reward=reward, error=error, tests=tests, solution_exit_code=exit_code, seconds=1.0, trial_dir=""
-    )
-
-
-ACCEPTED = seen(1.0, BOTH_PASSED)
-REJECTED = seen(0.0, ONE_FAILED)
-BROKEN = seen(None, error="Harbor failed")
-
-
-def scripted(script: dict[str, list[harbor.Observation]]) -> tuple[replay.RunFunction, list[str]]:
-    """A stand-in for Harbor: each solution folder name gets its scripted results in turn, the last one repeating."""
-    calls: list[str] = []
-
-    def run(solution_dir: Path, name: str) -> harbor.Observation:
-        calls.append(solution_dir.name)
-        results = script[solution_dir.name]
-        return results[min(calls.count(solution_dir.name), len(results)) - 1]
-
-    return run, calls
 
 
 @pytest.fixture
@@ -326,3 +314,201 @@ def test_under_harbor_a_wrong_solution_that_crashes_is_never_read_as_a_correct_r
     crashed = json.loads(saved_file.read_text())["results"][-1]
     assert crashed["status"] == replay.UNDETERMINED
     assert [run["observation"]["reward"] for run in crashed["runs"]] == [0.0, 0.0]
+
+
+TODAY = date(2026, 12, 25)
+DEFECT = "https://example.test/issues/1"
+NO_REPORT = seen(1.0)  # full marks from a grader that wrote no test report
+
+
+@pytest.fixture
+def replayed(
+    make_task: Callable, make_case: Callable
+) -> Callable[..., tuple[tuple[replay.CaseResult, ...], list[str]]]:
+    """Replay one case called "the-case" with scripted results and the given options for the replay itself."""
+
+    def _replayed(
+        validity: str,
+        case_runs: list[harbor.Observation],
+        reference_runs: tuple[harbor.Observation, ...] = (ACCEPTED,),
+        budget: int = 0,
+        case_options: dict[str, object] | None = None,
+        **options: object,
+    ) -> tuple[tuple[replay.CaseResult, ...], list[str]]:
+        taskset = make_task()
+        loaded = cases.load_cases(make_case("the-case", validity, SOLVE_ONLY_A, taskset, **(case_options or {})))
+        scripted_run, calls = scripted({"solution": list(reference_runs), "the-case": case_runs})
+
+        def run(solution_dir: Path, name: str) -> harbor.Observation:
+            if budget and len(calls) >= budget:
+                raise replay.BudgetExhausted
+            return scripted_run(solution_dir, name)
+
+        return replay.replay_task(taskset / "tasks" / TASK_NAME, loaded, run, CONFIRM, **options), calls
+
+    return _replayed
+
+
+def test_repeat_runs_every_solution_that_many_times_even_when_nothing_is_surprising(replayed: Callable) -> None:
+    (reference, result), calls = replayed("invalid", [REJECTED], repeat=3)
+
+    assert calls == ["solution"] * 3 + ["the-case"] * 3
+    assert (result.outcome, result.status) == (replay.CORRECT_REJECT, replay.PASS)
+    assert replay.distribution(result.runs) == {
+        "runs": 3,
+        "accepted": 0,
+        "rejected": 3,
+        "undetermined": 0,
+        "infrastructure_failures": 0,
+    }
+    assert replay.distribution(reference.runs)["accepted"] == 3
+
+
+def test_one_disagreeing_run_among_the_repeats_is_flaky_and_counted(replayed: Callable) -> None:
+    """Run 2 of 3 disagrees. The surprise also earns the confirming runs, and the disagreement stands."""
+    (_, result), calls = replayed("invalid", [REJECTED, ACCEPTED, REJECTED], repeat=3)
+
+    assert calls.count("the-case") == 3 + CONFIRM
+    assert (result.outcome, result.status) == (replay.FLAKY, replay.FLAKY)
+    assert replay.distribution(result.runs) == {
+        "runs": 5,
+        "accepted": 1,
+        "rejected": 4,
+        "undetermined": 0,
+        "infrastructure_failures": 0,
+    }
+    assert "runs disagreed (reject, accept, reject, reject, reject)" in result.reason
+    assert replay.exit_code([result]) == replay.EXIT_UNDETERMINED
+
+
+def test_a_verdict_under_repeat_needs_every_repeat_to_give_one(replayed: Callable) -> None:
+    """Two of three runs rejected and one broke. That is one short of what was asked for, so no verdict."""
+    (_, result), _ = replayed("invalid", [REJECTED, BROKEN, REJECTED, BROKEN, BROKEN], repeat=3)
+
+    assert (result.outcome, result.status) == (replay.INCONCLUSIVE, replay.UNDETERMINED)
+    assert "2 of the 3 runs needed gave a verdict (reject)" in result.reason
+    assert replay.distribution(result.runs)["undetermined"] == 3
+
+
+def test_infrastructure_failures_are_counted_apart_from_other_undetermined_runs(replayed: Callable) -> None:
+    harness_failure = dataclasses.replace(BROKEN, error_kind=harbor.HARNESS_ERROR)
+    (_, result), _ = replayed("invalid", [harness_failure, seen(0.5, ONE_FAILED), REJECTED])
+
+    spread = replay.distribution(result.runs)
+
+    assert (spread["runs"], spread["undetermined"], spread["infrastructure_failures"]) == (3, 2, 1)
+    assert [run.evidence for run in result.runs] == [
+        harbor.INFRASTRUCTURE_FAILURE,
+        harbor.UNSUPPORTED_REWARD,
+        harbor.VERIFIED,
+    ]
+
+
+def test_the_limit_on_runs_stops_the_work_and_what_was_not_run_is_skipped(replayed: Callable) -> None:
+    (reference, result), calls = replayed("invalid", [REJECTED], budget=1)
+
+    assert calls == ["solution"]
+    assert reference.outcome == replay.CORRECT_ACCEPT
+    assert (result.outcome, result.status, result.runs, result.enforced) == (
+        replay.SKIPPED,
+        replay.UNDETERMINED,
+        (),
+        False,
+    )
+    assert "--max-runs" in result.reason
+    assert replay.exit_code([reference, result]) == replay.EXIT_UNDETERMINED
+
+
+def test_a_limit_reached_before_a_surprise_is_confirmed_leaves_it_unconfirmed(replayed: Callable) -> None:
+    """One accepting run of an invalid case is a surprise. With no runs left to confirm it, it is not a failure."""
+    (_, result), calls = replayed("invalid", [ACCEPTED], budget=2)
+
+    assert calls == ["solution", "the-case"]
+    assert (result.outcome, result.status) == (replay.INCONCLUSIVE, replay.UNDETERMINED)
+    assert "1 of the 2 runs needed gave a verdict (accept)" in result.reason
+
+
+def test_a_limit_reached_on_the_reference_means_no_case_is_judged(replayed: Callable) -> None:
+    (reference, result), calls = replayed("invalid", [REJECTED], budget=1, repeat=2)
+
+    assert calls == ["solution"]
+    assert (reference.outcome, result.outcome) == (replay.INCONCLUSIVE, replay.INCONCLUSIVE)
+    assert "reference solution was not accepted" in result.reason
+
+
+def test_full_marks_with_no_test_report_are_believed_unless_test_evidence_is_required(replayed: Callable) -> None:
+    (reference, result), _ = replayed("valid", [NO_REPORT], reference_runs=(NO_REPORT,))
+    (strict_reference, strict_result), _ = replayed(
+        "valid", [NO_REPORT], reference_runs=(NO_REPORT,), require_tests=True
+    )
+
+    assert (reference.outcome, result.outcome) == (replay.CORRECT_ACCEPT, replay.CORRECT_ACCEPT)
+    assert result.runs[0].evidence == harbor.REWARD_ONLY
+    assert (strict_reference.outcome, strict_result.outcome) == (replay.INCONCLUSIVE, replay.INCONCLUSIVE)
+    assert "test evidence is required" in strict_reference.reason
+
+
+def test_the_reference_solution_is_the_control_and_never_counts_as_a_case(replayed: Callable) -> None:
+    (reference, _), _ = replayed("invalid", [REJECTED])
+
+    assert (reference.review_status, reference.review, reference.enforced) == (
+        replay.CONTROL,
+        {"state": replay.CONTROL},
+        False,
+    )
+
+
+def test_the_life_of_a_known_defect(make_task: Callable, make_case: Callable) -> None:
+    """Recorded, still there, fixed, confirmed fixed, and then back again: each step reported for what it is."""
+    taskset = make_task()
+    cases_dir = make_case("the-case", "invalid", SOLVE_ONLY_A, taskset, known_defect=DEFECT)
+    case_dir = cases_dir / TASK_NAME / "the-case"
+
+    def replay_with(grader_verdict: harbor.Observation, **options: object) -> replay.CaseResult:
+        run, _ = scripted({"solution": [ACCEPTED], "the-case": [grader_verdict]})
+        loaded = cases.load_cases(cases_dir)
+        return replay.replay_task(taskset / "tasks" / TASK_NAME, loaded, run, CONFIRM, today=TODAY, **options)[-1]
+
+    # 1. The defect is on record and the grader still shows it: reported, excused, not enforced.
+    still_there = replay_with(ACCEPTED)
+    assert (still_there.outcome, still_there.status, still_there.enforced) == (replay.FALSE_ACCEPT, replay.KNOWN, False)
+    assert replay.exit_code([still_there]) == replay.EXIT_OK
+
+    # 2. The same run, asked the stricter question: the defect is a failure.
+    assert replay_with(ACCEPTED, enforce_all=True).status == replay.FAIL
+
+    # 3. The grader is fixed. The case is graded correctly, and says the fix is not locked in yet.
+    fixed = replay_with(REJECTED)
+    assert (fixed.outcome, fixed.status, fixed.enforced) == (replay.CORRECT_REJECT, replay.FIXED, False)
+
+    # 4. Unresolved, the old exemption would still excuse the defect if it came back. That is the hole.
+    assert replay_with(ACCEPTED).status == replay.KNOWN
+
+    # 5. A person confirms the fix. The review is untouched, and the case is enforced from now on.
+    resolved = casefile.resolve_case(case_dir, TODAY, "A. Maintainer", revision="abc123")
+    assert (resolved.review_state, resolved.enforced(TODAY)) == (cases.CURRENT, True)
+    locked_in = replay_with(REJECTED)
+    assert (locked_in.outcome, locked_in.status, locked_in.enforced) == (replay.CORRECT_REJECT, replay.PASS, True)
+
+    # 6. The defect comes back. Now it is a regression, and the report says it had been fixed.
+    back = replay_with(ACCEPTED)
+    assert (back.outcome, back.status, back.enforced) == (replay.FALSE_ACCEPT, replay.FAIL, True)
+    assert "recorded as fixed by A. Maintainer on 2026-12-25, and it is back" in back.reason
+    assert replay.exit_code([back]) == replay.EXIT_REGRESSION
+
+
+def test_a_known_defect_record_stops_excusing_once_it_has_expired(make_task: Callable, make_case: Callable) -> None:
+    taskset = make_task()
+    record = f'[known_defect]\nurl = "{DEFECT}"\nexpires = "2027-01-31"\n'
+    cases_dir = make_case("the-case", "invalid", SOLVE_ONLY_A, taskset, extra=record)
+
+    def replay_on(day: date) -> replay.CaseResult:
+        run, _ = scripted({"solution": [ACCEPTED], "the-case": [ACCEPTED]})
+        loaded = cases.load_cases(cases_dir)
+        return replay.replay_task(taskset / "tasks" / TASK_NAME, loaded, run, CONFIRM, today=day)[-1]
+
+    before, after = replay_on(date(2027, 1, 31)), replay_on(date(2027, 2, 1))
+
+    assert (before.status, before.enforced) == (replay.KNOWN, False)
+    assert (after.status, after.enforced) == (replay.FAIL, True)
+    assert "its known-defect record expired on 2027-01-31" in after.reason
