@@ -1,0 +1,502 @@
+"""Tests for reading a Harbor trial and judging it. No Docker needed: trial folders are written by hand."""
+
+import json
+import os
+import sys
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+from conftest import TASK_NAME
+
+from gradelock import harbor
+
+PASSED_BOTH = (("test.sh::a", "passed"), ("test.sh::b", "passed"))
+
+
+def write_trial(
+    job_dir: Path,
+    reward: object = 1.0,
+    exception: str | None = None,
+    tests: tuple[tuple[str, str], ...] | None = PASSED_BOTH,
+    exit_code: int | None = None,
+    reward_valid: bool = True,
+) -> Path:
+    trial = job_dir / f"{TASK_NAME}__abc123"
+    (trial / "verifier").mkdir(parents=True)
+    (trial / "agent").mkdir()
+    result = {
+        "verifier_result": None if reward is None else {"rewards": {"reward": reward}},
+        "exception_info": exception and {"exception_type": exception, "exception_message": "it broke"},
+        "reward_valid": reward_valid,
+    }
+    (trial / "result.json").write_text(json.dumps(result))
+    if tests is not None:
+        report = {"results": {"tests": [{"name": name, "status": status} for name, status in tests]}}
+        (trial / "verifier" / "ctrf.json").write_text(json.dumps(report))
+    if exit_code is not None:
+        (trial / "agent" / "exit-code.txt").write_text(str(exit_code))
+    return trial
+
+
+def observation(
+    reward: float | None, tests: tuple[tuple[str, str], ...] = (), error: str = "", exit_code: int = 0
+) -> harbor.Observation:
+    return harbor.Observation(
+        reward=reward, error=error, tests=tests, solution_exit_code=exit_code, seconds=1.0, trial_dir=""
+    )
+
+
+def test_read_trial_returns_the_reward_and_each_test_status(tmp_path: Path) -> None:
+    trial = write_trial(tmp_path)
+
+    seen = harbor.read_trial(tmp_path, seconds=2.5, harbor_output="")
+
+    assert seen.reward == 1.0
+    assert seen.error == ""
+    assert seen.tests == PASSED_BOTH
+    assert seen.solution_exit_code == 0
+    assert seen.seconds == 2.5
+    assert seen.trial_dir == str(trial)
+
+
+def test_read_trial_without_a_result_is_an_error_that_quotes_harbor(tmp_path: Path) -> None:
+    seen = harbor.read_trial(tmp_path, seconds=1.0, harbor_output="docker daemon is not running")
+
+    assert seen.reward is None
+    assert "docker daemon is not running" in seen.error
+
+
+def test_read_trial_reports_the_harbor_exception_when_there_is_no_reward(tmp_path: Path) -> None:
+    write_trial(tmp_path, reward=None, exception="VerifierTimeoutError", tests=None)
+
+    seen = harbor.read_trial(tmp_path, seconds=1.0, harbor_output="")
+
+    assert seen.reward is None
+    assert "VerifierTimeoutError" in seen.error
+
+
+def test_a_solution_that_exits_non_zero_is_still_graded(tmp_path: Path) -> None:
+    write_trial(tmp_path, reward=0.0, exception="NonZeroAgentExitCodeError", exit_code=3)
+
+    seen = harbor.read_trial(tmp_path, seconds=1.0, harbor_output="")
+
+    assert seen.reward == 0.0
+    assert seen.error == ""
+    assert seen.solution_exit_code == 3
+
+
+@pytest.mark.parametrize("reward", ["1", True, float("nan"), float("inf"), None, 2, -1, 10**400])
+def test_a_reward_that_is_not_a_number_from_0_to_1_is_an_error(tmp_path: Path, reward: object) -> None:
+    write_trial(tmp_path, reward=reward)
+
+    seen = harbor.read_trial(tmp_path, seconds=1.0, harbor_output="")
+
+    assert seen.reward is None
+    assert "reward" in seen.error
+
+
+def test_a_test_report_that_is_a_symlink_is_never_followed(tmp_path: Path) -> None:
+    trial = write_trial(tmp_path, tests=None)
+    outside = tmp_path / "host-file.json"
+    outside.write_text(json.dumps({"results": {"tests": [{"name": "planted", "status": "passed"}]}}))
+    (trial / "verifier" / "ctrf.json").symlink_to(outside)
+
+    seen = harbor.read_trial(tmp_path, seconds=1.0, harbor_output="")
+
+    assert seen.tests == () and seen.reward is None
+    assert "cannot be trusted" in seen.error
+
+
+@pytest.mark.parametrize(
+    "report", ['{"results": {"tests": "not a list"}}', "not json", "x" * (harbor.MAX_REPORT_BYTES + 1)]
+)
+def test_a_test_report_that_cannot_be_read_makes_the_whole_trial_unusable(tmp_path: Path, report: str) -> None:
+    trial = write_trial(tmp_path, tests=None)
+    (trial / "verifier" / "ctrf.json").write_text(report)
+
+    seen = harbor.read_trial(tmp_path, seconds=1.0, harbor_output="")
+
+    assert seen.reward is None
+    assert "cannot be trusted" in seen.error
+
+
+def test_a_trial_with_no_test_report_keeps_its_reward(tmp_path: Path) -> None:
+    write_trial(tmp_path, reward=0.0, tests=None)
+
+    seen = harbor.read_trial(tmp_path, seconds=1.0, harbor_output="")
+
+    assert seen.reward == 0.0 and seen.tests == ()
+
+
+@pytest.mark.parametrize("exception", ["RuntimeError", "AgentTimeoutError", "NetworkConnectionError"])
+def test_a_reward_from_a_trial_that_did_not_run_cleanly_is_not_used(tmp_path: Path, exception: str) -> None:
+    # Harbor grades the container even when the solution was never run in it.
+    write_trial(tmp_path, reward=0.0, exception=exception, tests=(("test.sh::a", "failed"),))
+
+    seen = harbor.read_trial(tmp_path, seconds=1.0, harbor_output="")
+
+    assert seen.reward is None
+    assert exception in seen.error
+
+
+def test_a_reward_harbor_itself_marks_as_not_valid_is_not_used(tmp_path: Path) -> None:
+    write_trial(tmp_path, reward=1.0, reward_valid=False)
+
+    assert harbor.read_trial(tmp_path, seconds=1.0, harbor_output="").reward is None
+
+
+def test_a_failed_solution_with_no_exit_code_file_still_counts_as_failed(tmp_path: Path) -> None:
+    write_trial(tmp_path, reward=0.0, exception="NonZeroAgentExitCodeError")
+
+    assert harbor.read_trial(tmp_path, seconds=1.0, harbor_output="").solution_exit_code != 0
+
+
+def test_test_names_from_the_container_are_made_safe_to_print(tmp_path: Path) -> None:
+    write_trial(tmp_path, tests=(("a\n::error::gotcha\x1b[2J" + "x" * 500, "passed"),))
+
+    ((name, _),) = harbor.read_trial(tmp_path, seconds=1.0, harbor_output="").tests
+
+    assert name.isprintable() and "\n" not in name
+    assert len(name) == harbor.MAX_TEST_NAME_CHARS
+
+
+def test_the_reference_is_accepted_on_full_marks_with_no_failing_test() -> None:
+    verdict, reason = harbor.judge(observation(1.0, PASSED_BOTH), reference_tests=None)
+
+    assert verdict == harbor.ACCEPT
+    assert "2 of 2" in reason
+
+
+def test_full_marks_with_a_failing_test_is_not_trusted() -> None:
+    tests = (("test.sh::a", "passed"), ("test.sh::b", "failed"))
+
+    verdict, reason = harbor.judge(observation(1.0, tests), reference_tests=None)
+
+    assert verdict == harbor.UNDETERMINED
+    assert "test.sh::b" in reason
+
+
+def test_full_marks_count_only_when_the_same_tests_passed_as_for_the_reference() -> None:
+    reference = dict(PASSED_BOTH)
+
+    assert harbor.judge(observation(1.0, PASSED_BOTH), reference)[0] == harbor.ACCEPT
+    verdict, reason = harbor.judge(observation(1.0, PASSED_BOTH[:1]), reference)
+    assert verdict == harbor.UNDETERMINED
+    assert "test.sh::b" in reason
+
+
+def test_zero_counts_as_a_rejection_only_when_a_test_ran_and_failed() -> None:
+    reference = dict(PASSED_BOTH)
+    one_failed = (("test.sh::a", "passed"), ("test.sh::b", "failed"))
+
+    verdict, reason = harbor.judge(observation(0.0, one_failed), reference)
+    assert verdict == harbor.REJECT
+    assert "test.sh::b" in reason
+    assert harbor.judge(observation(0.0, PASSED_BOTH), reference)[0] == harbor.UNDETERMINED
+    assert harbor.judge(observation(0.0, ()), reference)[0] == harbor.UNDETERMINED
+
+
+def test_a_grader_that_writes_no_test_report_can_show_an_acceptance_but_never_a_rejection() -> None:
+    assert harbor.judge(observation(1.0), reference_tests=None)[0] == harbor.ACCEPT
+    assert harbor.judge(observation(1.0), reference_tests={})[0] == harbor.ACCEPT
+    # Reward 0 with no report is also what a grader writes when its tools failed to install.
+    verdict, reason = harbor.judge(observation(0.0), reference_tests={})
+    assert verdict == harbor.UNDETERMINED
+    assert "may not have run" in reason
+
+
+def test_a_failure_in_a_test_the_reference_skipped_is_not_a_rejection() -> None:
+    reference = {"test.sh::a": "passed", "test.sh::net": "skipped"}
+    only_the_skipped_one_failed = (("test.sh::a", "passed"), ("test.sh::net", "failed"))
+
+    verdict, reason = harbor.judge(observation(0.0, only_the_skipped_one_failed), reference)
+
+    assert verdict == harbor.UNDETERMINED
+    assert "did not pass" in reason
+
+
+@pytest.mark.parametrize("tests", ["[]", "{}", '""', "null"])
+def test_a_report_that_lists_no_test_is_not_a_report_of_anything(tmp_path: Path, tests: str) -> None:
+    # A grader that ran no test still writes reward 0. Read as "no report", that would look like a rejection.
+    trial = write_trial(tmp_path, reward=0.0, tests=None)
+    (trial / "verifier" / "ctrf.json").write_text(f'{{"results": {{"tests": {tests}}}}}')
+
+    seen = harbor.read_trial(tmp_path, seconds=1.0, harbor_output="")
+
+    assert seen.reward is None
+    assert "lists no test" in seen.error
+    assert harbor.judge(seen, {"test.sh::a": "passed"})[0] == harbor.UNDETERMINED
+
+
+def test_a_failure_in_a_second_test_report_is_a_rejection(tmp_path: Path) -> None:
+    # Seen on fix-code-vulnerability: its grader runs two test sessions and zeroes the reward if either fails.
+    trial = write_trial(tmp_path, reward=0.0)
+    second = {"results": {"tests": [{"name": "test/test_x.py::t", "status": "failed"}]}}
+    (trial / "verifier" / "original-repo-ctrf.json").write_text(json.dumps(second))
+    reference = {**dict(PASSED_BOTH), "original-repo-ctrf: test/test_x.py::t": "passed"}
+
+    seen = harbor.read_trial(tmp_path, seconds=1.0, harbor_output="")
+
+    assert seen.tests == (*PASSED_BOTH, ("original-repo-ctrf: test/test_x.py::t", "failed"))
+    assert harbor.judge(seen, reference)[0] == harbor.REJECT
+
+
+def test_a_second_test_report_that_cannot_be_trusted_spoils_the_trial(tmp_path: Path) -> None:
+    trial = write_trial(tmp_path, reward=0.0)
+    outside = tmp_path / "host-file.json"
+    outside.write_text(json.dumps({"results": {"tests": [{"name": "planted", "status": "failed"}]}}))
+    (trial / "verifier" / "extra-ctrf.json").symlink_to(outside)
+
+    seen = harbor.read_trial(tmp_path, seconds=1.0, harbor_output="")
+
+    assert seen.reward is None and "cannot be trusted" in seen.error
+    assert harbor.judge(seen, dict(PASSED_BOTH))[0] == harbor.UNDETERMINED
+
+
+def test_extra_test_reports_are_read_in_name_order_and_only_so_many(tmp_path: Path) -> None:
+    trial = write_trial(tmp_path)
+    one_test = json.dumps({"results": {"tests": [{"name": "t", "status": "passed"}]}})
+    for name in ("b-ctrf.json", "a-ctrf.json"):
+        (trial / "verifier" / name).write_text(one_test)
+
+    seen = harbor.read_trial(tmp_path, seconds=1.0, harbor_output="")
+    assert seen.tests == (*PASSED_BOTH, ("a-ctrf: t", "passed"), ("b-ctrf: t", "passed"))
+
+    # A container could leave thousands of reports to fill this machine's memory.
+    for number in range(harbor.MAX_EXTRA_REPORTS):
+        (trial / "verifier" / f"n{number}-ctrf.json").write_text(one_test)
+    assert harbor.read_trial(tmp_path, seconds=1.0, harbor_output="").reward is None
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can read any folder")
+def test_a_verifier_folder_that_cannot_be_read_is_an_error_not_a_crash(tmp_path: Path) -> None:
+    trial = write_trial(tmp_path, reward=0.0)
+    (trial / "verifier").chmod(0)
+    try:
+        seen = harbor.read_trial(tmp_path, seconds=1.0, harbor_output="")
+    finally:
+        (trial / "verifier").chmod(0o755)
+
+    assert seen.reward is None and "cannot be trusted" in seen.error
+
+
+def test_unexecuted_tests_understands_names_from_a_second_report(tmp_path: Path) -> None:
+    (tmp_path / "test_x.py").write_text("def test_a(): pass\ndef test_b(): pass\n")
+
+    missing = harbor.unexecuted_tests(tmp_path, ["r-ctrf: test_x.py::test_a", "test_x.py::test_b[x: y]"])
+
+    assert missing == ()
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs named pipes")
+def test_a_pipe_in_place_of_the_report_is_not_read(tmp_path: Path) -> None:
+    trial = write_trial(tmp_path, tests=None)
+    os.mkfifo(trial / "verifier" / "ctrf.json")  # reading this would block for ever
+
+    seen = harbor.read_trial(tmp_path, seconds=1.0, harbor_output="")
+
+    assert seen.reward is None
+    assert "cannot be trusted" in seen.error
+
+
+def test_what_harbor_printed_is_made_safe_to_show(tmp_path: Path) -> None:
+    seen = harbor.read_trial(tmp_path, seconds=1.0, harbor_output="line one\n\x1b[31mline two\x07")
+
+    assert "\x1b" not in seen.error and "\x07" not in seen.error and "\n" not in seen.error
+    assert "line one" in seen.error and "line two" in seen.error
+
+
+def test_no_trial_folder_means_harbor_never_started_and_a_dead_trial_does_not(tmp_path: Path) -> None:
+    nothing_written = harbor.read_trial(tmp_path / "job-a", seconds=1.0, harbor_output="")
+    (tmp_path / "job-b" / "task__abc").mkdir(parents=True)  # a trial began, and left no result
+
+    began_then_died = harbor.read_trial(tmp_path / "job-b", seconds=1.0, harbor_output="")
+
+    assert nothing_written.never_started
+    assert began_then_died.reward is None and not began_then_died.never_started
+
+
+def test_the_reference_is_rejected_only_when_a_test_ran_and_failed() -> None:
+    one_failed = (("test.sh::a", "passed"), ("test.sh::b", "failed"))
+
+    assert harbor.judge(observation(0.0, one_failed), reference_tests=None)[0] == harbor.REJECT
+    # A grader whose tools failed to install writes 0 and no report. That is not a rejection.
+    verdict, reason = harbor.judge(observation(0.0), reference_tests=None)
+    assert verdict == harbor.UNDETERMINED
+    assert "may not have run" in reason
+
+
+def test_a_solution_script_that_failed_shows_nothing_about_the_grader() -> None:
+    one_failed = (("test.sh::a", "passed"), ("test.sh::b", "failed"))
+    crashed = observation(0.0, one_failed, exit_code=127)
+
+    verdict, reason = harbor.judge(crashed, dict(PASSED_BOTH))
+    assert verdict == harbor.UNDETERMINED
+    assert "exit code 127" in reason
+    # The step-removal probe expects shortened scripts to fail, and still wants the grader's answer.
+    assert harbor.judge(crashed, dict(PASSED_BOTH), solution_may_fail=True)[0] == harbor.REJECT
+
+
+@pytest.mark.parametrize("status", ["skipped", "other", "pending"])
+def test_full_marks_with_no_test_that_passed_is_not_trusted(status: str) -> None:
+    tests = (("test.sh::a", status), ("test.sh::b", status))
+
+    verdict, reason = harbor.judge(observation(1.0, tests), reference_tests=None)
+
+    assert verdict == harbor.UNDETERMINED
+    assert "no test that passed" in reason
+
+
+def test_a_failure_in_a_test_the_reference_never_ran_is_not_a_rejection() -> None:
+    crashed_on_collection = (("pytest::collect", "failed"),)
+
+    verdict, reason = harbor.judge(observation(0.0, crashed_on_collection), dict(PASSED_BOTH))
+
+    assert verdict == harbor.UNDETERMINED
+    assert "pytest::collect" in reason
+
+
+def test_a_test_reported_as_both_failed_and_passed_counts_as_failed() -> None:
+    twice = (("test.sh::a", "failed"), ("test.sh::a", "passed"), ("test.sh::b", "passed"))
+
+    assert harbor.judge(observation(1.0, twice), reference_tests=None)[0] == harbor.UNDETERMINED
+    assert harbor.judge(observation(0.0, twice), dict(PASSED_BOTH))[0] == harbor.REJECT
+
+
+def test_a_partial_reward_is_a_rejection() -> None:
+    half_failed = (("test.sh::a", "passed"), ("test.sh::b", "failed"))
+
+    assert harbor.judge(observation(0.5, half_failed), reference_tests=dict(PASSED_BOTH))[0] == harbor.REJECT
+
+
+def test_a_run_without_a_reward_is_undetermined() -> None:
+    verdict, reason = harbor.judge(observation(None, error="Harbor failed"), reference_tests={})
+
+    assert verdict == harbor.UNDETERMINED
+    assert reason == "Harbor failed"
+
+
+def test_assemble_task_swaps_in_the_given_solution(make_task: Callable, tmp_path: Path) -> None:
+    task_dir = make_task() / "tasks" / TASK_NAME
+    solution = tmp_path / "case"
+    solution.mkdir()
+    (solution / "solve.sh").write_text("#!/bin/bash\necho from the case\n")
+    (solution / "case.toml").write_text("schema_version = 1\n")
+
+    work = harbor.assemble_task(task_dir, solution, tmp_path / "work")
+
+    assert work.name == TASK_NAME
+    assert (work / "solution" / "solve.sh").read_text() == "#!/bin/bash\necho from the case\n"
+    assert not (work / "solution" / "case.toml").exists()
+    assert (work / "tests" / "test.sh").read_text() == (task_dir / "tests" / "test.sh").read_text()
+    assert (work / "instruction.md").exists()
+    assert "from the case" not in (task_dir / "solution" / "solve.sh").read_text()
+
+
+def test_unexecuted_tests_lists_test_functions_the_report_never_mentions(tmp_path: Path) -> None:
+    (tmp_path / "test_outputs.py").write_text(
+        "def test_ran(): pass\n\ndef test_never_ran(): pass\n\ndef helper(): pass\n\n"
+        "class TestGroup:\n    def test_in_class(self): pass\n"
+    )
+    reported = ("test_outputs.py::test_ran[case0]", "test_outputs.py::TestGroup::test_in_class")
+
+    assert harbor.unexecuted_tests(tmp_path, reported) == ("test_outputs.py::test_never_ran",)
+
+
+def test_unexecuted_tests_ignores_reports_that_are_not_from_python_files(tmp_path: Path) -> None:
+    assert harbor.unexecuted_tests(tmp_path, ("test.sh::a", "no-separator")) == ()
+
+
+def test_unexecuted_tests_never_reads_a_file_outside_the_grader_folder(tmp_path: Path) -> None:
+    tests_dir = tmp_path / "tests"
+    tests_dir.mkdir()
+    (tmp_path / "secret.py").write_text("def test_private_name(): pass\n")
+    reported = ["../secret.py::test_other", f"{tmp_path / 'secret.py'}::test_other"]
+
+    assert harbor.unexecuted_tests(tests_dir, reported) == ()
+
+
+def test_assemble_task_copies_a_link_as_a_link_and_never_its_target(make_task: Callable, tmp_path: Path) -> None:
+    task_dir = make_task() / "tasks" / TASK_NAME
+    secret = tmp_path / "host-secret.txt"
+    secret.write_text("private")
+    solution = tmp_path / "solution"
+    solution.mkdir()
+    (solution / "solve.sh").write_text("#!/bin/bash\n")
+    (solution / "leak").symlink_to(secret)
+
+    work = harbor.assemble_task(task_dir, solution, tmp_path / "work")
+
+    assert (work / "solution" / "leak").is_symlink()
+
+
+def test_harbor_that_cannot_be_started_is_an_error_not_a_verdict(make_task: Callable, tmp_path: Path) -> None:
+    task_dir = make_task() / "tasks" / TASK_NAME
+
+    seen = harbor.run_solution(task_dir, task_dir / "solution", tmp_path / "run", "x-1", "no-such-harbor-cmd", ())
+
+    assert seen.reward is None
+    assert "could not be started" in seen.error
+    assert seen.never_started  # the harness failing, not the task
+
+
+def test_harbor_exiting_before_it_starts_a_trial_is_tried_again(
+    make_task: Callable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Harbor's own start-up check gives up when Docker is slow to answer. No trial means no evidence.
+    task_dir = make_task() / "tasks" / TASK_NAME
+    flaky_start = tmp_path / "flaky_harbor.py"
+    flaky_start.write_text(
+        "import json, sys\nfrom pathlib import Path\n"
+        "args = sys.argv[1:]\n"
+        "job = Path(args[args.index('-o') + 1]) / args[args.index('--job-name') + 1]\n"
+        "if not job.name.endswith('-start2'):\n"
+        "    sys.exit('Docker daemon is not running.')\n"
+        "(job / 't__x' / 'verifier').mkdir(parents=True)\n"
+        "(job / 't__x' / 'result.json').write_text(json.dumps({'verifier_result': {'rewards': {'reward': 1.0}}}))\n"
+    )
+    monkeypatch.setattr(harbor, "START_RETRY_PAUSE_SEC", 0.0)
+
+    seen = harbor.run_solution(
+        task_dir, task_dir / "solution", tmp_path / "run", "x-1", f"{sys.executable} {flaky_start}", ()
+    )
+
+    assert seen.reward == 1.0
+    assert seen.start_attempts == 2
+
+
+def test_harbor_that_never_starts_a_trial_gives_up_as_an_error(
+    make_task: Callable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    task_dir = make_task() / "tasks" / TASK_NAME
+    monkeypatch.setattr(harbor, "START_RETRY_PAUSE_SEC", 0.0)
+
+    seen = harbor.run_solution(task_dir, task_dir / "solution", tmp_path / "run", "x-1", "false", ())
+
+    assert seen.reward is None
+    assert seen.start_attempts == harbor.START_ATTEMPTS
+    assert seen.never_started
+    assert "0 trial results" in seen.error
+
+
+def test_a_trial_that_started_and_then_died_is_not_started_again(
+    make_task: Callable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Starting it again could hide a real failure of the task behind a later, luckier run.
+    task_dir = make_task() / "tasks" / TASK_NAME
+    dies = tmp_path / "dying_harbor.py"
+    dies.write_text(
+        "import sys\nfrom pathlib import Path\n"
+        "args = sys.argv[1:]\n"
+        "job = Path(args[args.index('-o') + 1]) / args[args.index('--job-name') + 1]\n"
+        "(job / 't__x').mkdir(parents=True)\n"
+        "sys.exit('the build ran out of memory')\n"
+    )
+    monkeypatch.setattr(harbor, "START_RETRY_PAUSE_SEC", 0.0)
+
+    seen = harbor.run_solution(task_dir, task_dir / "solution", tmp_path / "run", "x-1", f"{sys.executable} {dies}", ())
+
+    assert seen.reward is None
+    assert seen.start_attempts == 1 and not seen.never_started
+    assert "ran out of memory" in seen.error

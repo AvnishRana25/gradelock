@@ -1,0 +1,29 @@
+# Private notes: never publish.
+docs/BUSINESS.md
+
+# Gradelock working data: task-set checkouts, mutated solutions, run logs.
+# Benchmark task files carry a "must not appear in training corpora" canary,
+# so nothing copied or derived from them may be committed to this public repo.
+.gradelock/
+
+# Third-party agent skills installed per machine (not part of the product).
+.claude/skills/
+.claude/agents/
+.claude/settings.local.json
+.agents/
+skills-lock.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# OS
+.DS_Store

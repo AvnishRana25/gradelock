@@ -1,0 +1,133 @@
+# Gradelock research notes
+
+Checked on 25 Dec 2026. These projects change weekly, so re-check before relying on any of it.
+
+How each fact was checked:
+
+- **ran**: run on the development Mac; the logs are under `.gradelock/`.
+- **read**: the source code, issue thread or README was read directly.
+- **reported**: found by a research pass and not re-read; treat as a lead.
+
+## The gap, in one paragraph
+
+Finding grader bugs is well served: several tools already do it, some far more broadly than
+Gradelock. The step after a bug is found is partly served too.
+[KernelMind](https://github.com/ishan-nerlekar/KernelMind) keeps 24 wrong solutions for 12
+Terminal-Bench 2.0 tasks, one folder per case, and a script that replays them through
+Harbor before and after a suggested test fix. The first research pass here missed it; it
+was found on 25 Dec 2026 by following the author of issue #96. What is left for Gradelock
+is narrower than first claimed:
+
+- **A verdict that can be believed.** KernelMind's script reads the reward and the
+  solution's exit code. When it checks a fix, a reward of 0 is the wanted result, so one
+  run where the grader could not install its tools looks like the fix working. A grader
+  wrote reward 0 without running a test 4 times in 159 runs here. Gradelock needs a test that the reference passed to have run and failed.
+- **A stated claim per case, enforced.** Each case says valid or invalid, why, and against
+  which instruction; the command exits 1 when the grader contradicts a reviewed claim.
+  KernelMind's script prints a table for a person to read.
+- **Valid solutions in the same set**, so a fix that starts rejecting correct work is caught.
+
+Terminal-Bench maintainers have asked for regression protection
+([#2135](https://github.com/harbor-framework/terminal-bench/issues/2135), open) and have
+not settled where such cases should live
+([#2198](https://github.com/harbor-framework/terminal-bench/issues/2198), open). These three
+points are a small addition to existing work, not a product. They may fit better as a
+contribution to KernelMind or to Harbor than as a separate tool.
+
+## What already exists
+
+| Capability | Harbor and Terminal-Bench's own workflows | Other tools | Gradelock today |
+|---|---|---|---|
+| Discovery of grading mistakes | `/cheat` runs an AI agent told to cheat; results vary from run to run (read) | KernelMind: near-miss solutions and a model that reads the tests; 12 of 26 Terminal-Bench 2.0 tasks, filed as issues #92 to #103 (read: README). rlgate: 76 rules in six steps (read). EnvCheck: 82 published findings (read). nudi, BenchJack: AI attackers (reported) | Not its job. One experimental probe, measured in the plan |
+| Mutation generation | None | rlgate removes each part of the fix, stubs and mutates it (read). graderproof mutates reference solutions (read). KernelMind uses mutants of the reference among its probes (read: README) | Step removal only, experimental |
+| Known-invalid solution replay | Removed: `cheat/` folders were deleted and banned from task folders (PRs #2058, #2072, #2531, reported) | **KernelMind's `audit/disclosures/repro.sh` runs the reference and each stored wrong solution under Harbor, and again with the suggested fix applied (read: the script).** EnvCheck ships a reproduction script per finding, pinned to two commits (read). Aethens replays labelled candidates, in its own task format (reported) | Yes, through Harbor itself |
+| Known-valid alternative replay | None | KernelMind, for its own tasks: admitted only if a second correct fix passes (read: README). Aethens, own format (reported) | Yes |
+| False-accept detection | `/validate` checks only "full solution scores 1, doing nothing scores 0" (read) | rlgate, EnvCheck, graderproof, nudi | Yes, for stored cases |
+| False-reject detection | None | A hardening study found fixed graders rejecting 11 points more correct solutions (reported, arXiv 2606.08960) | Yes, for stored cases |
+| Flakiness detection | `/flaky`, run by a maintainer on request (reported) | rlgate runs the baseline five times (read) | Reruns only when a verdict surprises |
+| Expected verdict management | None. `harbor regrade` has no expected rewards (read in source) | KernelMind: implied by the mode it is run in, printed and not compared (read: the script). rlgate stores waivers for its own findings (read). EnvCheck stores expected rewards, with no compare step (read) | Yes: the case file |
+| Automatic regression enforcement | None. `/regrade` is "advice, not a merge check" (reported). `harbor regrade` has no failing exit code (read) | KernelMind has a workflow file, `validate.yml`, for its own tasks (seen, not read); its replay script for Terminal-Bench has no failing exit code (read: the script). rlgate fails CI on its own rules (read). Aethens has an Action for its own format (reported) | Exit code 1 on a confirmed wrong verdict |
+| Integration with existing CI | Maintainer slash-commands on pull requests | rlgate: GitHub Action and pre-commit hook (read) | A command with exit codes. No Action yet |
+| Maintenance overhead | None for maintainers | rlgate re-derives its checks each run, so little upkeep | High per case: a person must write and review each one, and re-review when the instruction changes |
+
+Points that decide the design:
+
+- **`harbor regrade` cannot do this job today.** It re-grades recorded output only, and it
+  refuses any task whose grader runs inside the agent's container: "Regrade needs
+  separate-mode verifiers because the live agent environment no longer exists" (read in
+  Harbor v0.31.0, `trial/regrade.py`). All 89 Terminal-Bench 2.1 tasks are that kind (ran: counted).
+- **KernelMind is the closest prior work.** Same case layout (`<task>/<case>/solve.sh`),
+  same harness, four times the cases, and tested fixes. Two of Gradelock's six cases are
+  that author's published scripts. Its README says all 12 gaps are still present in
+  Terminal-Bench 2.1, so the two reproductions here confirm that and add nothing new.
+  Apache-2.0. Gradelock should be able to replay that folder as it stands.
+- **rlgate overlaps most of the original plan.** It reads Harbor tasks, removes parts of the
+  reference solution, gates CI and stores waivers. It grades with its own runner, and its
+  README describes no set of human-reviewed solutions. Building a second general audit tool
+  would be pointless. Its findings could feed Gradelock cases.
+- **Draft Harbor PR #3598, "add cases to test verifiers"**, is the nearest upstream work
+  (reported: works only inside the RewardKit library, untouched since 9 Oct 2026). If it
+  lands and grows, Gradelock should become a contribution to it.
+- **Published numbers argue against step removal.** In the Veritas paper's appendix B
+  (arXiv 2611.13336, reported), graders accepted 44 of 133 shortened or corrupted solutions,
+  and 34 of those 44 were still correct. Most suspects are false alarms.
+
+Not verified: what the maintainers intend for #3598, and whether anyone wants an outside tool.
+
+## Known grader defects used here
+
+All three reports concern `configure-git-webserver`. None has been fixed in Terminal-Bench 2.1.
+
+| Report | The flaw | State |
+|---|---|---|
+| [terminal-bench-2-1 #133](https://github.com/harbor-framework/terminal-bench-2-1/issues/133) | The grader does not stop when its SSH clone or push fails, and passes if the page already says "hello world" | Open. Fix proposed in [PR #37](https://github.com/harbor-framework/terminal-bench-2-1/pull/37), not merged |
+| A comment on #133 (25 Sep 2026) | The grader needs a `user` account and installs its key in `/home/user/.ssh`, while the instruction says login "will be set up" for the solver. The commenter's solver created no account and was rejected. The case here is a variant: the account exists with its home elsewhere | Open. PR #37 does not address it |
+| [terminal-bench-2 #95](https://github.com/harbor-framework/terminal-bench-2/issues/95) | A hook that ignores the push and writes a fixed "hello world" passes | Open, reported against version 2.0 |
+
+A second task, `db-wal-recovery`, has one open report, reproduced here on 25 Dec 2026:
+[terminal-bench-2 #96](https://github.com/harbor-framework/terminal-bench-2/issues/96). The
+grader reads only the answer file, so a solution that never repairs the database passes.
+
+Issues #93, #95 and #96 come from KernelMind's audit, described above. The wrong solutions,
+the issue texts and the suggested test fixes are kept in that repository.
+
+Open reports on other tasks, not run here: `git-multibranch`
+([terminal-bench #2172](https://github.com/harbor-framework/terminal-bench/issues/2172), fix
+proposed in PR #2466), `git-leak-recovery` (terminal-bench-2 #93), `sanitize-git-repo`
+(terminal-bench-2-1 #239, a false reject), `fix-git` (#261, the image no longer builds;
+seen here too).
+
+**None of the reproduced defects can be found by removing a step from the reference
+solution.** Each needs a different wrong solution. Measured on 6 tasks; see the plan.
+
+## The task set and the harness
+
+- [terminal-bench-2-1](https://github.com/harbor-framework/terminal-bench-2-1), pinned at
+  `12b7565679ce5006230b820666353673a133db93`, Apache-2.0. 89 tasks; 68 ask for 2 GB of memory
+  or less (ran: counted). Every file carries a marker asking that it stay out of AI training data.
+- Harbor v0.31.0 is run with `uvx`, not installed. It grades even when the solution
+  failed to start, timed out or exited with an error, and records which in
+  `exception_info` and `reward_valid` (read in `models/trial/error_policy.py`). A tool that
+  reads only the reward will mistake those runs for rejections.
+- Graders download uv and Python from the network on every run. When that download fails,
+  `test.sh` still writes reward 0 (ran: seen on 25 Dec 2026; see the plan).
+
+## Other tools, briefly
+
+| Tool | What it is |
+|---|---|
+| [KernelMind](https://github.com/ishan-nerlekar/KernelMind) | Agent tasks whose graders are checked with correct and wrong solutions, plus an audit of Terminal-Bench 2.0 and 4.0 graders with stored wrong solutions, suggested fixes and a Harbor replay script. Apache-2.0 (read: README and `repro.sh`; its code beyond that was not read) |
+| [rlgate](https://github.com/deepak-foundryai/rlgate) | A six-step audit of a task with 76 rules, mutation, waivers, exit codes and a GitHub Action. MIT (read) |
+| [envcheck-findings](https://github.com/tokenless-ai/envcheck-findings) | Tokenless's published findings, each with a reproduction script and expected rewards. Its inputs could be imported as cases (read) |
+| Aethens (`beastrog/aethens`) | Replays human-labelled valid and invalid candidates and has an Action, on its own task format. Closest in idea (reported) |
+| [graderproof](https://github.com/raj200501/graderproof) | Mutation testing of graders, judged by a model. Reports 15 of 40 sampled HumanEval graders accepting a broken solution (read) |
+| nudi (`standardnormal-ai/nudi`), [BenchJack](https://github.com/benchjack/benchjack) | AI agents that attack tasks (reported) |
+
+## What is unproven
+
+- That Gradelock adds enough to KernelMind's replay script to deserve to be a separate tool.
+- That anyone would pay for this, or adopt it. There is no evidence either way.
+- That maintainers want cases kept outside the task folder.
+- That the replay engine works widely. Two tasks have cases, six cases in all, from one benchmark.
+- That a person can review a case quickly. No review has been timed; every case here is an AI-assisted draft.
+- That results on a locally built ARM image match the published AMD64 image for these cases.
