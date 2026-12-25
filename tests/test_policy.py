@@ -204,6 +204,7 @@ def test_cases_that_match_the_baseline_meet_it(locked: tuple) -> None:
         "known_defect": False,
         "enforced": True,
         "context_sha256": None,  # these cases record no run settings
+        "excused_until": None,  # and no known defect excuses them
     }
 
 
@@ -240,6 +241,33 @@ def test_a_baseline_written_before_0_2_0_holds_no_run_settings_and_is_not_called
     record_settings(loaded[0], "256")
 
     assert unmet(policy.Policy(baseline=policy.read_lock(lock)), reload(loaded), results) == ()
+
+
+@pytest.mark.parametrize(
+    ("now", "noticed"),
+    [('expires = "2027-06-30"\n', True), ("", True), ('expires = "2026-12-31"\n', False)],
+    ids=["a later last day", "no last day at all", "an earlier last day"],
+)
+def test_an_excuse_made_to_last_longer_than_the_baseline_allowed_is_noticed(
+    locked: tuple, tmp_path: Path, now: str, noticed: bool
+) -> None:
+    """Seen in review: a known defect's last day could be moved on, the wrong verdict stayed excused, and the
+    lock file did not change by a byte."""
+    loaded, results, _ = locked
+    case_file = loaded[0].path / "case.toml"
+    excused = f'[known_defect]\nurl = "{DEFECT}"\nexpires = "2027-01-10"\n\n[task]'
+    case_file.write_text(case_file.read_text().replace("[task]", excused))
+    lock = tmp_path / "excused.lock.json"
+    policy.write_lock(lock, reload(loaded), TODAY)
+    assert unmet(policy.Policy(baseline=policy.read_lock(lock)), reload(loaded), results) == ()
+
+    case_file.write_text(case_file.read_text().replace('expires = "2027-01-10"\n', now))
+
+    found = unmet(policy.Policy(baseline=policy.read_lock(lock)), reload(loaded), results)
+    assert [problem.split(":")[0] for problem in found] == (
+        ["excused by a known defect for longer than in the baseline"] if noticed else []
+    )
+    assert policy.lock_drift(lock, reload(loaded), TODAY) == (loaded[0].id,)  # either way the lock is written again
 
 
 def test_a_case_removed_since_the_baseline_is_noticed(locked: tuple) -> None:

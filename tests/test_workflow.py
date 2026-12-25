@@ -29,7 +29,10 @@ from gradelock.cli import main
 
 WORKFLOW = yaml.safe_load((Path(__file__).parent.parent / "docs" / "examples" / "grader-check.yml").read_text())
 TASK = "csv-dedupe"
-NOT_RUN_HERE = ("Install Gradelock",)  # it downloads; the Gradelock under test is put on PATH instead
+# It downloads, so the Gradelock under test is put on PATH instead. One test runs it by itself, from a wheel.
+NOT_RUN_HERE = ("Install Gradelock",)
+BASH = ("bash", "--noprofile", "--norc", "-eo", "pipefail", "-c")  # what `shell: bash` means on a runner
+ROOT = Path(__file__).parent.parent
 LOCK_CHECK = "The lock file in this pull request lists exactly its cases"
 REPLAY = "Replay every case against the graders in this pull request"
 COMPARE = "What changed between the two"
@@ -117,6 +120,17 @@ def benchmark(tmp_path: Path) -> Callable[..., Path]:
     return build
 
 
+@pytest.fixture(scope="session")
+def wheel(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """This checkout built as a wheel, which installs without a network: Gradelock depends on nothing."""
+    if shutil.which("uv") is None:
+        pytest.skip("uv is not installed, so the install step cannot be run")
+    out = tmp_path_factory.mktemp("wheel")
+    subprocess.run(["uv", "build", "--quiet", "--wheel", "--out-dir", str(out), str(ROOT)], check=True)
+    (built,) = out.glob("gradelock-*.whl")
+    return built
+
+
 def pull_request(repo: Path, change: Callable[[Path], None]) -> None:
     """Commit `change` on the pull request's branch, and check out its merge into `main` as GitHub does."""
     branches = git(repo, "branch", "--list", "change")
@@ -145,7 +159,7 @@ def _run_job(job: dict, repo: Path, env: dict[str, str]) -> tuple[dict[str, int]
             continue  # once a step has failed, GitHub skips every later step that does not ask to run anyway
         assert WORKFLOW["defaults"]["run"]["shell"] == "bash"  # which is what makes it -e and -o pipefail
         done = subprocess.run(
-            ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step["run"]],
+            [*BASH, step["run"]],
             cwd=repo,
             env={**env, **_exported(Path(env["GITHUB_ENV"]))},
             capture_output=True,
@@ -200,7 +214,7 @@ def approval_asked_for(run: JobRun) -> str:
 
 
 def without_context(entry: dict) -> dict:
-    return {key: value for key, value in entry.items() if key != "context_sha256"}
+    return {key: value for key, value in entry.items() if key not in ("context_sha256", "excused_until")}
 
 
 def reword(repo: Path, case: str) -> None:
@@ -317,17 +331,69 @@ def test_a_lock_file_that_does_not_list_the_cases_stops_the_job_before_any_repla
     assert REPLAY not in run.steps
 
 
-def test_a_new_task_with_no_case_fails(benchmark: Callable, tmp_path: Path) -> None:
+@pytest.mark.parametrize("name", ["ini-merge", "-n", "-e", "tâche"])
+def test_a_new_task_with_no_case_fails(benchmark: Callable, tmp_path: Path, name: str) -> None:
+    """Whatever it is called. Seen in review: a task folder named -n was swallowed by `echo` and needed no case."""
     repo = benchmark()
     new_task = demo.EXAMPLES / "tasks" / "ini-merge"
-    pull_request(repo, lambda repo: shutil.copytree(new_task, repo / "tasks" / "ini-merge"))
+    pull_request(repo, lambda repo: shutil.copytree(new_task, repo / "tasks" / name))
 
     run = run_workflow(repo, tmp_path)
 
     assert (run.failed, run.steps[REPLAY]) == (True, 2)
-    assert (run.temp / "required-tasks").read_text() == "ini-merge\n"
-    assert "ini-merge" in "".join(run.record("head")["policy_problems"])
+    assert (run.temp / "required-tasks").read_text() == f"{name}\n"
+    assert f"task {name} has no enforced" in "".join(run.record("head")["policy_problems"])
     assert set(run.outcomes().values()) == {"correct_accept", "correct_reject"}  # the cases themselves are fine
+
+
+def test_a_task_that_is_renamed_is_a_new_task_and_needs_a_case(benchmark: Callable, tmp_path: Path) -> None:
+    """Seen in review: git reports a moved folder as a rename, and nothing was 'added'."""
+    uncovered = demo.EXAMPLES / "tasks" / "ini-merge"
+    repo = benchmark(prepare=lambda repo: shutil.copytree(uncovered, repo / "tasks" / "old-name"))
+    pull_request(repo, lambda repo: shutil.move(repo / "tasks" / "old-name", repo / "tasks" / "new-name"))
+
+    run = run_workflow(repo, tmp_path)
+
+    assert (run.failed, run.steps[REPLAY]) == (True, 2)
+    assert (run.temp / "required-tasks").read_text() == "new-name\n"
+
+
+def test_the_replay_is_not_skipped_when_the_job_before_it_fails() -> None:
+    """Seen in review: a skipped job satisfies a required check, and a pull request can make the first job
+    fail (a file name too long to check out). Not executed here: this is an Actions expression."""
+    condition = WORKFLOW["jobs"]["replay"]["if"]
+
+    assert "!cancelled()" in condition and "needs.changes.result != 'success'" in condition
+    assert "needs.changes.outputs.relevant == 'true'" in condition
+
+
+def test_installing_gradelock_reads_no_configuration_from_the_pull_request(tmp_path: Path, wheel: Path) -> None:
+    """Seen in review: uv read a `uv.toml` from the checkout, and one that names its own package index and
+    build tools replaces Gradelock itself. The step is run here as written, beside a `uv.toml` that uv
+    cannot even parse: it must never be opened."""
+    checkout, runner = tmp_path / "checkout", tmp_path / "runner"
+    checkout.mkdir()
+    runner.mkdir()
+    (checkout / "uv.toml").write_text("this is [not toml\n")
+    (checkout / "pyproject.toml").write_text('[tool.uv]\nno-index = true\nfind-links = ["planted"]\n')
+    install = next(step for step in WORKFLOW["jobs"]["replay"]["steps"] if step.get("name") == "Install Gradelock")
+    env = {
+        **{key: value for key, value in os.environ.items() if not key.startswith(("UV_", "VIRTUAL_ENV"))},
+        **{key: str(value) for key, value in WORKFLOW["env"].items() if "${{" not in str(value)},
+        "GRADELOCK": str(wheel),
+        "RUNNER_TEMP": str(runner),
+        "GITHUB_PATH": str(runner / "path"),
+    }
+
+    done = subprocess.run([*BASH, install["run"]], cwd=checkout, env=env, capture_output=True, text=True)
+
+    assert done.returncode == 0, done.stderr
+    assert WORKFLOW["env"]["UV_NO_CONFIG"] == "1"  # for the `uvx` Gradelock starts Harbor with, too
+    assert all("--no-config" in line for line in install["run"].splitlines() if line.strip().startswith("uv "))
+    installed = subprocess.run(
+        [str(runner / "gradelock-venv" / "bin" / "gradelock"), "--version"], capture_output=True, text=True
+    )
+    assert installed.stdout.startswith("gradelock ")
 
 
 def test_a_known_defect_that_was_recorded_as_fixed_and_returns_fails(benchmark: Callable, tmp_path: Path) -> None:

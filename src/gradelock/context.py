@@ -30,7 +30,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from gradelock.cases import CONTEXT_NOTES
-from gradelock.meta import REDACTED, URL_LOGIN
+from gradelock.meta import SENSITIVE_NAME
 
 # Tables of task.toml that say nothing about how a solution runs: the grader's own settings, and descriptions.
 NOT_KEPT = ("verifier", "metadata", "task")
@@ -55,9 +55,11 @@ def _entry(table: str, key: str, value: object) -> tuple[str, str]:
         return f"{name}_names", ",".join(sorted(value)) or NO_NAMES  # what is set, never what it is set to
     if key == "env" or isinstance(value, (Mapping, list)):
         return f"{name}_sha256", _digest(value)  # it may hold a header or a URL with a token in it
-    text = URL_LOGIN.sub(f"://{REDACTED}@", value) if isinstance(value, str) else json.dumps(value, default=str)
-    # A line break or a control character could not be written into a case file as one plain line.
-    return (name, text) if text.isprintable() else (f"{name}_sha256", _digest(value))
+    text = value if isinstance(value, str) else json.dumps(value, default=str)
+    # Kept as a digest, so that a change still shows: a key that is named like a secret, a URL that carries a
+    # login or a query, and text with a line break or a control character, which no case file could hold as a line.
+    carries_a_secret = SENSITIVE_NAME.search(key) or ("://" in text and ("@" in text or "?" in text))
+    return (f"{name}_sha256", _digest(value)) if carries_a_secret or not text.isprintable() else (name, text)
 
 
 def settings(task_dir: Path) -> dict[str, str] | None:

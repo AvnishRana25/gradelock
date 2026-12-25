@@ -295,7 +295,20 @@ def test_a_record_written_by_0_1_0_can_still_be_exported(tmp_path: Path, capsys:
     shared = json.loads(capsys.readouterr().out)
     assert (shared["schema_version"], shared["sanitized"]) == (2, True)
     assert [row["target_evidence"] for row in shared["results"]] == [None] * 4
+    # 0.1.0 did not mark a recording played back, so whether a run was one is not known. "false" would be a guess.
+    assert {run["recorded"] for row in shared["results"] for run in row["runs"]} == {None}
     assert "/work" not in json.dumps(shared)
+
+
+def test_a_login_in_an_image_name_is_hidden_however_it_is_written(record: dict) -> None:
+    """Seen in review: a password with a slash or an at sign in it got past the pattern."""
+    task = next(iter(record["tasks"]))
+    for image in (f"https://u:pa/{SECRET}@reg.example/x", f"https://u:{SECRET}@more@reg.example/x:1"):
+        edited = {**record, "tasks": {task: {**record["tasks"][task], "docker_image": image}}}
+
+        shared = json.dumps(meta.export(edited))
+
+        assert SECRET not in shared and "<redacted>@reg.example/x" in shared
 
 
 def test_an_edited_record_cannot_carry_text_of_its_own_into_an_export(record: dict) -> None:

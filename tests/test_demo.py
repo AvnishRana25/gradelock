@@ -291,22 +291,26 @@ def test_harvest_finds_each_trial_by_the_digest_of_what_it_graded(make_task: Cal
     assert harvested[cases.tree_digest(work)]["run"] == "two-files--reference-1"
 
 
-def test_a_trial_harbor_marked_as_failed_is_never_kept_as_a_recording(make_task: Callable, tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("exception", "kept"),
+    [("AgentTimeoutError", 0), ("VerifierTimeoutError", 0), (harbor.SOLUTION_EXIT_EXCEPTION, 1)],
+)
+def test_a_trial_harbor_marked_as_failed_is_never_kept_as_a_recording(
+    make_task: Callable, tmp_path: Path, exception: str, kept: int
+) -> None:
     """Seen while recording on a busy machine: a trial hit a time limit with a reward of 1 already written.
-    Played back, it would have stood for the grader's answer."""
+    Played back, it would have stood for the grader's answer. A solution script that exits with an error is
+    another matter: that is what the trial showed, and Harbor still grades it."""
     run_dir = tmp_path / "run"
     task_dir = make_task() / "tasks" / "two-files"
     harbor.assemble_task(task_dir, task_dir / "solution", run_dir / "work" / "two-files--reference-1")
-    timed_out = {
-        "exception_info": {"exception_type": "AgentTimeoutError"},
-        "verifier_result": {"rewards": {"reward": 1.0}},
-    }
+    failed = {"exception_info": {"exception_type": exception}, "verifier_result": {"rewards": {"reward": 1.0}}}
     playback.write_trial(
         run_dir / "harbor" / "two-files--reference-1" / "two-files__abc",
-        {"result": timed_out, "reports": {}, "exit_code": None},
+        {"result": failed, "reports": {}, "exit_code": None},
     )
 
-    assert demo.harvest(run_dir) == {}
+    assert len(demo.harvest(run_dir)) == kept
 
 
 def test_the_example_tasks_are_what_the_readme_says_they_are() -> None:

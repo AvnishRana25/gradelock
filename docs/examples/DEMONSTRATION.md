@@ -65,7 +65,15 @@ person has reviewed these cases, and one test checks exactly that.
 | folds away the test a case relies on | exit 2 | fails | `required_test_missing` |
 | makes a wrong solution fail for an unrelated reason | exit 2 | fails | `unrelated_failure` |
 | raises a memory limit and rewrites the record of it | exit 2 | fails | run settings changed since the baseline |
+| leaves a lock file written by 0.1.0 as it is | not reached | fails | the lock does not match; writing it again passes, and needs no approval |
 | touches no task and no case | not run | passes | the first job says there is nothing to replay |
+
+Three more things are checked without a pull request of their own. The step that installs
+Gradelock is run beside a `uv.toml` and a `pyproject.toml` planted in the checkout, and
+must not read either: a pull request that could configure `uv` could replace Gradelock
+itself. The condition on the replay job must let it run when the job before it failed,
+because a skipped job satisfies a required check (an Actions expression: read by a test,
+executed by nothing). And a new task needs a case whatever it is called, `-n` included.
 
 ## The approval, and what it is tied to
 

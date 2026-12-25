@@ -492,7 +492,33 @@ def test_nothing_called_env_and_no_login_is_ever_copied(tmp_path: Path) -> None:
 
     assert SECRET not in json.dumps(settings)
     assert settings["toml_env_names"] == "API_KEY" and len(settings["environment_env_sha256"]) == 64
-    assert settings["environment_docker_image"] == "https://<redacted>@example.test/img:1"
+    # A digest and not a blanked-out login: a login that is replaced must still show as a change.
+    assert "environment_docker_image" not in settings and len(settings["environment_docker_image_sha256"]) == 64
+
+
+@pytest.mark.parametrize(
+    ("line", "name"),
+    [
+        (f'registry_password = "{SECRET}"', "environment_registry_password"),
+        (f'API-Key = "{SECRET}"', "environment_API-Key"),
+        (f'index = "https://example.test/simple?token={SECRET}"', "environment_index"),
+        (f'mirror = "https://user:pa/{SECRET}@example.test/x"', "environment_mirror"),
+        (f'mirror = "https://user:{SECRET[:4]}@{SECRET}@example.test/x"', "environment_mirror"),
+    ],
+)
+def test_a_setting_that_looks_like_a_secret_is_kept_as_a_digest(tmp_path: Path, line: str, name: str) -> None:
+    """Seen in review: a value under a key called password, and a token in a URL, were copied as they are."""
+    (tmp_path / "task.toml").write_text(TASK_TOML.replace("memory_mb = 256", f"memory_mb = 256\n{line}"))
+    (tmp_path / "other").mkdir()
+    (tmp_path / "other" / "task.toml").write_text(
+        TASK_TOML.replace("memory_mb = 256", f"memory_mb = 256\n{line.replace(SECRET, 'another-value')}")
+    )
+
+    settings, other = context.settings(tmp_path), context.settings(tmp_path / "other")
+
+    assert SECRET not in json.dumps(settings)
+    assert name not in settings and len(settings[f"{name}_sha256"]) == 64
+    assert settings[f"{name}_sha256"] != other[f"{name}_sha256"]  # and a change to it still shows
 
 
 def test_a_setting_that_is_not_one_plain_line_is_kept_as_a_digest(

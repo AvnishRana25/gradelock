@@ -16,7 +16,8 @@ from pathlib import Path
 
 REDACTED = "<redacted>"
 SENSITIVE_NAME = re.compile(r"token|secret|password|passwd|credential|auth|api[_-]?key|private[_-]?key", re.IGNORECASE)
-URL_LOGIN = re.compile(r"://[^/@\s]+@")
+# Up to the last @: a password may hold a slash or an @ of its own. Hiding too much is the safe mistake.
+URL_LOGIN = re.compile(r"://\S*@")
 PINNED_HARBOR = re.compile(r"harbor==([0-9][\w.]*)")
 # The folders leading up to a file name, as in /Users/someone/tools/harbor. A URL's slashes are left alone.
 FOLDERS = re.compile(r"(?<![\w.~:/])/(?:[^/]+/)+")
@@ -143,7 +144,7 @@ def _shared_run(run: Mapping[str, object]) -> dict[str, object]:
         "verdict": run["verdict"],
         "evidence": run["evidence"],
         **{key: seen[key] for key in SHARED_OBSERVATION},
-        "recorded": seen.get("recorded", False),  # a recording played back; not known to records before 0.2.0
+        "recorded": seen.get("recorded"),  # a recording played back; a record from before 0.2.0 does not say
         "tests": {status: statuses.count(status) for status in sorted(set(statuses))},
     }
 

@@ -14,6 +14,8 @@
 # - A pull request can edit this file, the cases and the tasks. Require a review for
 #   changes under .github/, cases/ and tasks/ (a CODEOWNERS entry plus branch protection),
 #   or the check can be switched off by the change it is meant to check.
+# - Make "Replay the cases" the required check. It runs whenever the first job did not
+#   succeed, so a pull request cannot get it skipped by breaking that job.
 # - A pull request that changes a task is running its own Dockerfile, solution and grader
 #   in the job that judges it. The verdicts are evidence for the person reviewing that
 #   pull request. They are not proof against an author who sets out to cheat the check.
@@ -49,6 +51,9 @@ defaults:
     shell: bash
 
 env:
+  # uv reads no configuration file. A pull request could otherwise bring a uv.toml that
+  # names its own package index and build tools, and so replace Gradelock itself.
+  UV_NO_CONFIG: "1"
   # Pin a commit you have read, of version 0.2.0 or later. Replace this before use.
   GRADELOCK: "gradelock @ git+https://github.com/AvnishRana25/gradelock@<commit>"
   # What a run must rest on. Both replays below are made under these, and must be: two
@@ -102,7 +107,10 @@ jobs:
   replay:
     name: Replay the cases
     needs: changes
-    if: needs.changes.outputs.relevant == 'true'
+    # Skipped only when the first job succeeded and found nothing to replay. If that job
+    # failed (a pull request can make it fail), this one runs, and fails for the same
+    # reason: a skipped job would satisfy a required check.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.relevant == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -124,10 +132,12 @@ jobs:
 
       - name: Install Gradelock
         # In its own step and its own environment, so that a failed download is never
-        # mistaken for exit code 1 from a replay.
+        # mistaken for exit code 1 from a replay. Outside the checkout and with
+        # --no-config, so that no file in the pull request has a say in what is installed.
         run: |
-          uv venv "$RUNNER_TEMP/gradelock-venv"
-          uv pip install --python "$RUNNER_TEMP/gradelock-venv/bin/python" "$GRADELOCK"
+          cd "$RUNNER_TEMP"
+          uv venv --no-config --python ">=3.12" "$RUNNER_TEMP/gradelock-venv"
+          uv pip install --no-config --python "$RUNNER_TEMP/gradelock-venv/bin/python" "$GRADELOCK"
           echo "$RUNNER_TEMP/gradelock-venv/bin" >> "$GITHUB_PATH"
 
       - name: The lock file in this pull request lists exactly its cases
@@ -162,15 +172,17 @@ jobs:
       - name: Tasks this pull request adds must come with a case
         # Written to a file for the next step. A task the base branch already had is left
         # alone: requiring a case for every task would fail every pull request in a
-        # repository that is adding cases a few at a time.
+        # repository that is adding cases a few at a time. A renamed task is a new task
+        # (--no-renames), and a name is never handed to `echo` or left for git to quote.
         run: |
-          : > "$RUNNER_TEMP/required-tasks"
-          git diff --name-only --diff-filter=A "$BASE_SHA" HEAD -- tasks | cut -d/ -f2 | sort -u |
-            while IFS= read -r task; do
+          git diff --no-renames -z --name-only --diff-filter=A "$BASE_SHA" HEAD -- tasks |
+            while IFS= read -r -d '' path; do
+              task=${path#tasks/}
+              task=${task%%/*}
               if ! git cat-file -e "$BASE_SHA:tasks/$task" 2>/dev/null; then
-                echo "$task" >> "$RUNNER_TEMP/required-tasks"
+                printf '%s\n' "$task"
               fi
-            done
+            done | sort -u > "$RUNNER_TEMP/required-tasks"
 
       - name: Replay every case against the graders in this pull request
         # Exit code 1: a grader gets a reviewed case wrong, and a repeat run agreed. 2: no
@@ -185,7 +197,7 @@ jobs:
         run: |
           required=()
           while IFS= read -r task; do
-            required+=(--require-task "$task")
+            required+=("--require-task=$task")
           done < "$RUNNER_TEMP/required-tasks"
           # shellcheck disable=SC2086
           gradelock replay cases \

@@ -246,6 +246,7 @@ def harvest(run_dir: Path) -> dict[str, dict[str, object]]:
 
     A trial Harbor marked as failed (a time limit hit on a busy machine, Docker not answering) is
     left out: played back, it would stand for the grader's answer for ever, and it is not one.
+    A solution script that exited with an error is kept: that is what the trial showed.
     """
     trials = {}
     for result_file in sorted(run_dir.glob("harbor/*/*/result.json")):
@@ -253,7 +254,8 @@ def harvest(run_dir: Path) -> dict[str, dict[str, object]]:
         (work,) = (path for path in (run_dir / "work" / job).iterdir() if path.is_dir())
         trial = result_file.parent
         result = json.loads(result_file.read_text())
-        if result.get("exception_info"):
+        failure = (result.get("exception_info") or {}).get("exception_type")
+        if failure and failure != harbor.SOLUTION_EXIT_EXCEPTION:  # the same line `harbor.read_trial` draws
             continue
         kept = playback.trial_record(result, trial / "verifier", trial / "agent" / "exit-code.txt")
         trials[tree_digest(work)] = {"task": work.name, "run": job, **kept}
@@ -317,41 +319,10 @@ def _recap(shown: Sequence[tuple[Scenario, int, bool]]) -> str:
     )
 
 
-def run(
-    invoke: Invoke,
-    docker: bool = False,
-    tasks: Sequence[str] = (),
-    out: Path | None = None,
-    record: bool = False,
-    brief: bool = False,
-) -> int:
-    """Run the demo through `invoke`, which is the `gradelock` command line itself.
-
-    `brief` keeps each command's own report off the screen and shows only what it proved.
-    """
-    unknown = sorted(set(tasks) - set(task_names()))
-    if unknown or (record and not docker):
-        problem = f"no such bundled task: {', '.join(unknown)}" if unknown else "--record needs --docker"
-        print(f"gradelock: {problem}. The bundled tasks are {', '.join(task_names())}", file=sys.stderr)
-        return EXIT_COULD_NOT_RUN
-    if docker and not _docker_is_running():
-        print("gradelock: Docker is not running, so no real trial can be made", file=sys.stderr)
-        return EXIT_COULD_NOT_RUN
-    if not docker and not RECORDINGS.is_file():
-        print("gradelock: this copy has no recorded trials; run `gradelock demo --docker`", file=sys.stderr)
-        return EXIT_COULD_NOT_RUN
-    out = out or Path(tempfile.mkdtemp(prefix="gradelock-demo-"))
-    if (out / "tasksets").exists():
-        print(f"gradelock: {out} already holds a demo; give --out a new folder", file=sys.stderr)
-        return EXIT_COULD_NOT_RUN
-    # A real demo uses one task unless more are named: each task adds about fifteen Harbor trials.
-    chosen = list(tasks) or (task_names()[:1] if docker else task_names())
-    build(out, chosen)
-    # -P: never import from the folder the demo happens to be run in.
-    played_back = f"{shlex.quote(sys.executable)} -P -m gradelock.playback {shlex.quote(str(RECORDINGS))}"
-    run_options = ["--confirm", CONFIRM, *(["--build"] if docker else ["--harbor", played_back])]
-    _introduce(docker, chosen)
-    # Later scenarios read what earlier ones wrote, so each is made only when its turn comes.
+def _scenarios(
+    out: Path, chosen: Sequence[str], run_options: Sequence[str], docker: bool
+) -> list[Callable[[], Scenario]]:
+    """The scenarios in order. Later ones read what earlier ones wrote, so each is made only when its turn comes."""
     graders = [*VARIANTS, *(variant for variant in EXTRA_VARIANTS if tasks_with(variant, chosen))]
     makers: list[Callable[[], Scenario]] = [
         *(lambda variant=variant: _replay_scenario(out, chosen, variant, run_options) for variant in graders),
@@ -365,6 +336,49 @@ def run(
             lambda: _edited_scenario(out, chosen, run_options),
             lambda: _unreviewed_scenario(out, chosen, run_options),
         ]
+    return makers
+
+
+def _cannot_run(docker: bool, tasks: Sequence[str], out: Path, record: bool) -> str:
+    """Why the demo cannot start, or nothing."""
+    unknown = sorted(set(tasks) - set(task_names()))
+    if unknown or (record and not docker):
+        problem = f"no such bundled task: {', '.join(unknown)}" if unknown else "--record needs --docker"
+        return f"{problem}. The bundled tasks are {', '.join(task_names())}"
+    if docker and not _docker_is_running():
+        return "Docker is not running, so no real trial can be made"
+    if not docker and not RECORDINGS.is_file():
+        return "this copy has no recorded trials; run `gradelock demo --docker`"
+    if (out / "tasksets").exists():
+        return f"{out} already holds a demo; give --out a new folder"
+    return ""
+
+
+def run(
+    invoke: Invoke,
+    docker: bool = False,
+    tasks: Sequence[str] = (),
+    out: Path | None = None,
+    record: bool = False,
+    brief: bool = False,
+) -> int:
+    """Run the demo through `invoke`, which is the `gradelock` command line itself.
+
+    `brief` keeps each command's own report off the screen and shows only what it proved.
+    """
+    out = out or Path(tempfile.mkdtemp(prefix="gradelock-demo-"))
+    problem = _cannot_run(docker, tasks, out, record)
+    if problem:
+        print(f"gradelock: {problem}", file=sys.stderr)
+        return EXIT_COULD_NOT_RUN
+    # A real demo uses one task unless more are named: each task adds about fifteen Harbor trials.
+    chosen = list(tasks) or (task_names()[:1] if docker else task_names())
+    build(out, chosen)
+    # -P: never import from the folder the demo happens to be run in.
+    played_back = f"{shlex.quote(sys.executable)} -P -m gradelock.playback {shlex.quote(str(RECORDINGS))}"
+    run_options = ["--confirm", CONFIRM, *(["--build"] if docker else ["--harbor", played_back])]
+    _introduce(docker, chosen)
+    makers = _scenarios(out, chosen, run_options, docker)
     shown: list[tuple[Scenario, int, bool]] = []
     for number, make in enumerate(makers, start=1):
         scenario = make()
