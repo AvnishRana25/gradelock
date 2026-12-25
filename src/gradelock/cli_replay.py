@@ -28,6 +28,7 @@ from gradelock.cli_common import (
     new_run_dir,
     not_negative,
 )
+from gradelock.policy import Policy
 
 DEFAULT_CONFIRM = 2
 RESULTS_SCHEMA_VERSION = records.SCHEMA_VERSION
@@ -177,26 +178,35 @@ def _how_it_was_run(
     }
 
 
+def _to_replay(args: argparse.Namespace, ref: str | None) -> tuple[list[Case], list[Case], list[Case], Policy] | str:
+    """The cases found, selected and to be run, and the rules for the run; or why nothing can be replayed."""
+    if ref and ref.startswith("-"):
+        return f"{ref!r} is not a git revision"
+    try:
+        discovered = load_cases(args.cases_dir)
+        rules = _policy(args)
+    except (CaseError, policy.PolicyError) as error:
+        return str(error)
+    selected = [case for case in discovered if fnmatch.fnmatch(case.id, args.only)]
+    # A retired case is kept on file but never run or reported, whatever happens to its task.
+    active = [case for case in selected if case.review_status != RETIRED]
+    if not selected:
+        return f"no cases under {args.cases_dir} match {args.only!r}"
+    if not active:
+        return f"all {len(selected)} matching cases are retired, so there is nothing to replay"
+    return discovered, selected, active, rules
+
+
 def _run_replay(args: argparse.Namespace, ref: str | None) -> tuple[int, dict[str, object] | None, str]:
     """Replay the selected cases against the graders at one revision.
 
     Returns the exit code, the record that was saved, and a Markdown report. When nothing
     could be replayed the record is None, and no file has been written or announced.
     """
-    if ref and ref.startswith("-"):
-        return fail(f"{ref!r} is not a git revision"), None, ""
-    try:
-        discovered = load_cases(args.cases_dir)
-        rules = _policy(args)
-    except (CaseError, policy.PolicyError) as error:
-        return fail(str(error)), None, ""
-    selected = [case for case in discovered if fnmatch.fnmatch(case.id, args.only)]
-    # A retired case is kept on file but never run or reported, whatever happens to its task.
-    active = [case for case in selected if case.review_status != RETIRED]
-    if not selected:
-        return fail(f"no cases under {args.cases_dir} match {args.only!r}"), None, ""
-    if not active:
-        return fail(f"all {len(selected)} matching cases are retired, so there is nothing to replay"), None, ""
+    chosen = _to_replay(args, ref)
+    if isinstance(chosen, str):
+        return fail(chosen), None, ""
+    discovered, selected, active, rules = chosen
     today = date.today()
     started = time.time()
     run_dir = new_run_dir(args.runs_dir)

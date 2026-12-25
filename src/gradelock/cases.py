@@ -388,7 +388,8 @@ def _review(data: dict[str, object], case_file: Path, schema_version: int) -> tu
     )
 
 
-def load_case(case_dir: Path) -> Case:
+def _read_case_file(case_dir: Path) -> tuple[Path, dict, int]:
+    """The case file, what it holds and its schema version, or an error that says what is wrong with it."""
     case_file = case_dir / CASE_FILE
     if not case_file.is_file():
         raise CaseError(f"{case_dir}: {CASE_FILE} is missing, so this folder's claim and review are unknown")
@@ -399,6 +400,11 @@ def load_case(case_dir: Path) -> Case:
     schema_version = data.get("schema_version")
     if schema_version not in (SCHEMA_VERSION, LEGACY_SCHEMA_VERSION):
         raise CaseError(f"{case_file}: schema_version must be {SCHEMA_VERSION}, not {schema_version!r}")
+    return case_file, data, schema_version
+
+
+def _check_folder(case_dir: Path) -> None:
+    """A case is a plain folder with a safe name, a solution script and no links."""
     if not (case_dir / SOLVE_SCRIPT).is_file():
         raise CaseError(f"{case_dir}: {SOLVE_SCRIPT} is missing")
     for name in (case_dir.parent.name, case_dir.name):
@@ -410,6 +416,11 @@ def load_case(case_dir: Path) -> Case:
     links = [path for path in case_dir.rglob("*") if path.is_symlink()]
     if links:
         raise CaseError(f"{links[0]}: a case may not contain links to other files")
+
+
+def load_case(case_dir: Path) -> Case:
+    case_file, data, schema_version = _read_case_file(case_dir)
+    _check_folder(case_dir)
     task = case_dir.parent.name
     validity = _text(data, case_file, "validity", (VALID, INVALID))
     requirement = _text(data, case_file, "requirement")

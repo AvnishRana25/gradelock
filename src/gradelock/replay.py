@@ -348,6 +348,22 @@ def _with_context(
     return tuple(one(result) for result in results)
 
 
+def _control_problem(reference: CaseResult) -> tuple[str, str] | None:
+    """Why no case can be judged behind this run of the reference solution: an outcome and a reason, or None."""
+    if not reference.runs:  # another task used up the runs: the control never started, and was not refused
+        return SKIPPED, OUT_OF_RUNS
+    if reference.outcome != CORRECT_ACCEPT:
+        return INCONCLUSIVE, (
+            "the reference solution was not accepted by this grader in this session, so no case can be judged"
+        )
+    accepted = [run_ for run_ in reference.runs if run_.verdict == ACCEPT]
+    if len({run_.observation.tests for run_ in accepted}) > 1:
+        return INCONCLUSIVE, (
+            "the reference solution's test report differed between its own runs, so no case can be judged"
+        )
+    return None
+
+
 def replay_task(
     task_dir: Path,
     cases: Sequence[Case],
@@ -379,26 +395,14 @@ def replay_task(
     if all(stale.values()):
         return placed(not_run(case, STALE, stale[case.id]) for case in active)
     reference = judge_reference(task_dir, run, confirm, repeat, require_tests, require_complete)
-
-    def none_judged(outcome: str, why: str) -> tuple[CaseResult, ...]:
-        return placed(
-            (
-                reference,
-                *(not_run(case, STALE if stale[case.id] else outcome, stale[case.id] or why) for case in active),
-            )
-        )
-
-    accepted = [run_ for run_ in reference.runs if run_.verdict == ACCEPT]
-    if not reference.runs:  # another task used up the runs: the control never started, and was not refused
-        return none_judged(SKIPPED, OUT_OF_RUNS)
-    if reference.outcome != CORRECT_ACCEPT:
-        blocked = "the reference solution was not accepted by this grader in this session, so no case can be judged"
-        return none_judged(INCONCLUSIVE, blocked)
-    if len({run_.observation.tests for run_ in accepted}) > 1:
-        unsteady = "the reference solution's test report differed between its own runs, so no case can be judged"
-        return none_judged(INCONCLUSIVE, unsteady)
+    blocked = _control_problem(reference)
+    if blocked:
+        outcome, why = blocked
+        unjudged = (not_run(case, STALE if stale[case.id] else outcome, stale[case.id] or why) for case in active)
+        return placed((reference, *unjudged))
+    accepted = next(run_ for run_ in reference.runs if run_.verdict == ACCEPT)
     # One status per id, by the same rule every report is read with: an id listed twice keeps its worst.
-    reference_tests = harbor.statuses(accepted[0].observation.tests)
+    reference_tests = harbor.statuses(accepted.observation.tests)
     judged = (
         not_run(case, STALE, stale[case.id])
         if stale[case.id]
