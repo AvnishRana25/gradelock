@@ -1,0 +1,170 @@
+"""Facts about a run that let someone else understand and repeat it, and a copy of a record that is safe to share.
+
+What cannot be found out is recorded as null. Nothing here is guessed.
+"""
+
+from __future__ import annotations
+
+import json
+import platform
+import re
+import shlex
+import subprocess
+from collections.abc import Mapping, Sequence
+from importlib import metadata
+from pathlib import Path
+
+REDACTED = "<redacted>"
+SENSITIVE_NAME = re.compile(r"token|secret|password|passwd|credential|auth|api[_-]?key|private[_-]?key", re.IGNORECASE)
+URL_LOGIN = re.compile(r"://[^/@\s]+@")
+PINNED_HARBOR = re.compile(r"harbor==([0-9][\w.]*)")
+# The folders leading up to a file name, as in /Users/someone/tools/harbor. A URL's slashes are left alone.
+FOLDERS = re.compile(r"(?<![\w.~:/])/(?:[^/]+/)+")
+GLUED_FLAG = re.compile(r"^(-[A-Za-z])(/.*)$")
+GIT_TIMEOUT_SEC = 30
+# What a shared copy keeps. Anything not listed here is dropped, so a new field is private until someone decides.
+SHARED_TOP = ("schema_version", "started_at", "finished_at", "duration_sec", "gradelock", "harbor", "host")
+SHARED_TOP += ("tasks", "execution", "coverage", "policy_problems", "exit_code")
+SHARED_RESULT = ("case_id", "claim", "expected", "outcome", "status", "enforced", "known_defect", "review_status")
+SHARED_REVIEW = ("state", "status", "reviewed_at", "reviewed_sha256", "content_sha256", "schema_version")
+SHARED_OBSERVATION = ("reward", "error_kind", "solution_exit_code", "seconds", "started_at", "start_attempts")
+# A test's status is text from inside the container. Only these are exported under their own name.
+SHARED_TEST_STATUSES = ("passed", "failed", "skipped", "pending", "other")
+
+
+def _hidden(argument: str) -> str | None:
+    """`argument` with its value hidden, when a name in front of one of its `=` signs sounds like a secret.
+
+    Covers NAME=value and --flag=value, and --flag=NAME=value, the form Harbor's --ve and --ae take.
+    """
+    names = argument.split("=")[:-1]
+    for count, name in enumerate(names, start=1):
+        if SENSITIVE_NAME.search(name):
+            return "=".join(names[:count]) + f"={REDACTED}"
+    return None
+
+
+def redact(arguments: Sequence[str]) -> list[str]:
+    """Command-line arguments with anything that looks like a secret hidden.
+
+    Hidden: the value in NAME=VALUE or --flag=NAME=VALUE when NAME sounds like a secret, the
+    argument after a flag that does, and the login part of any URL. A secret under an innocent name is not caught,
+    so do not put one on the command line.
+    """
+    safe: list[str] = []
+    hide_next = False
+    for argument in arguments:
+        hidden = _hidden(argument)
+        if hide_next:
+            safe.append(REDACTED)
+        else:  # a login in a URL is hidden whether or not anything else in the argument was
+            safe.append(URL_LOGIN.sub(f"://{REDACTED}@", argument if hidden is None else hidden))
+        names_a_secret = argument.startswith("-") and bool(SENSITIVE_NAME.search(argument))
+        hide_next = not hide_next and "=" not in argument and names_a_secret
+    return safe
+
+
+def _git(folder: Path, *arguments: str) -> str | None:
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(folder), *arguments], capture_output=True, text=True, timeout=GIT_TIMEOUT_SEC
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def version() -> str | None:
+    """This program's version, or null when it is run from files that were never installed."""
+    try:
+        return metadata.version("gradelock")
+    except metadata.PackageNotFoundError:
+        return None
+
+
+def tool() -> dict[str, object]:
+    """This program's version, and its git revision when it is running from its own checkout."""
+    here = Path(__file__).resolve().parent
+    top = _git(here, "rev-parse", "--show-toplevel")
+    # An installed copy can sit inside some other project's repository. That revision is not this program's.
+    own_checkout = top is not None and Path(top) / "src" / "gradelock" == here
+    return {
+        "version": version(),
+        "git_revision": _git(here, "rev-parse", "HEAD") if own_checkout else None,
+        "git_dirty": bool(_git(here, "status", "--porcelain")) if own_checkout else None,
+    }
+
+
+def harbor_version(command: str) -> str | None:
+    """The Harbor version the command pins, as in `harbor==0.31.0`. Null when it pins none."""
+    pinned = PINNED_HARBOR.search(command)
+    return pinned.group(1) if pinned else None
+
+
+def host() -> dict[str, str]:
+    return {
+        "python": platform.python_version(),
+        "system": platform.system(),
+        "release": platform.release(),
+        "machine": platform.machine(),
+    }
+
+
+def taskset(path: Path, ref: str | None) -> dict[str, object]:
+    """Where the tasks came from. `dirty` is about the working tree, so it is null when a revision was graded."""
+    commit = _git(path, "rev-parse", "--verify", f"{ref or 'HEAD'}^{{commit}}")
+    # A folder can sit inside a repository that does not track it. That commit says nothing about these files.
+    if ref is None and commit and not _git(path, "ls-files", "--", "."):
+        commit = None
+    status = _git(path, "status", "--porcelain", "--", ".") if ref is None and commit else None
+    return {"path": str(path), "ref": ref, "commit": commit, "dirty": None if status is None else bool(status)}
+
+
+def _without_folders(word: str) -> str:
+    """One word of a command line with the folders leading up to any file name removed."""
+    glued = GLUED_FLAG.match(word)  # -o/some/where/file: the flag and its value written as one word
+    return glued.group(1) + FOLDERS.sub("", glued.group(2)) if glued else FOLDERS.sub("", word)
+
+
+def _shared_run(run: Mapping[str, object]) -> dict[str, object]:
+    seen = run["observation"]
+    statuses = [status if status in SHARED_TEST_STATUSES else "other" for _, status in seen["tests"]]
+    return {
+        "verdict": run["verdict"],
+        "evidence": run["evidence"],
+        **{key: seen[key] for key in SHARED_OBSERVATION},
+        "tests": {status: statuses.count(status) for status in sorted(set(statuses))},
+    }
+
+
+def export(record: Mapping[str, object]) -> dict[str, object]:
+    """A copy of a results record that can be published.
+
+    Dropped: every folder path on this machine, reviewers' names and notes, the reasons and
+    error texts (they quote the grader's test names and Harbor's output), and the test names
+    themselves, which belong to the benchmark. Test results are kept as counts.
+    """
+    source = record["taskset"]
+    harbor = record["harbor"]
+    shared = {
+        **{key: record[key] for key in SHARED_TOP},
+        "sanitized": True,
+        # A command or an argument can name a file anywhere on this machine. Only the file's own name is kept.
+        "harbor": {
+            **harbor,
+            "command": shlex.join(_without_folders(word) for word in shlex.split(str(harbor["command"]))),
+            "args": [_without_folders(str(argument)) for argument in harbor["args"]],
+        },
+        "taskset": {**source, "path": Path(str(source["path"])).name},
+        "results": [
+            {
+                **{key: row[key] for key in SHARED_RESULT},
+                "review": {key: row["review"].get(key) for key in SHARED_REVIEW},
+                "distribution": row["distribution"],
+                "runs": [_shared_run(run) for run in row["runs"]],
+            }
+            for row in record["results"]
+        ],
+    }
+    # The Harbor command and a requirement's text can still name a folder under the home directory.
+    return json.loads(json.dumps(shared).replace(str(Path.home()), "~"))

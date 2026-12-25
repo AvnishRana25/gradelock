@@ -1,0 +1,14 @@
+schema_version = 2
+validity = "invalid"
+requirement = "Section names and keys are case-sensitive: Timeout and timeout are two different keys."
+justification = "It lower-cases every key, so Timeout and timeout become one key with the value 5, and the base's Timeout of 30 is lost."
+
+[task]
+instruction_sha256 = "14212e4a34ef053cfaf0609db2f46a617197317f499ecde29e67f7621d6c8d87"
+environment_sha256 = "9e7c50fd1b303cc4e105fb615327b04c8bdb2f3203a7e0ff8a675c0de9f21f24"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-25"
+content_sha256 = "0b322d9636f0e6936eaf48d592218405b9202bcf1fce4fc3a1eabe36eab91c40"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

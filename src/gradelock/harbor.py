@@ -15,10 +15,12 @@ import shlex
 import shutil
 import subprocess
 import time
+import warnings
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import Path
+from typing import NamedTuple
 
 from gradelock.cases import CASE_FILE
 
@@ -41,10 +43,27 @@ SOLUTION_EXIT_EXCEPTION = "NonZeroAgentExitCodeError"
 START_ATTEMPTS = 3
 START_RETRY_PAUSE_SEC = 30.0
 UNKNOWN_EXIT_CODE = 1
+EXIT_CODE_CHARS = 16
 ACCEPT = "accept"
 REJECT = "reject"
 UNDETERMINED = "undetermined"
 FULL_MARKS = 1.0
+NO_MARKS = 0.0
+
+# Why a trial gave no reward that can be used (Observation.error_kind).
+HARNESS_ERROR = "harness"  # Harbor did not start, did not finish, or left nothing readable
+TRIAL_ERROR = "trial"  # Harbor ran the trial and marked it as failed
+NO_REWARD = "no_reward"  # the trial finished cleanly and the grader still left no reward between 0 and 1
+REPORT_ERROR = "report"  # the grader's test report is there and cannot be trusted
+
+# How good the evidence behind one run's verdict is. This is not the verdict.
+VERIFIED = "verified"  # the reward and the grader's own test report agree
+REWARD_ONLY = "reward_only"  # a reward and no test report at all
+INCONSISTENT = "inconsistent"  # the reward and the report disagree, or the report cannot be trusted
+MISSING = "missing"  # no reward
+SOLUTION_FAILED = "solution_failed"  # the solution script itself exited with an error
+UNSUPPORTED_REWARD = "unsupported_reward"  # partial credit: only graders that give 0 or 1 are judged
+INFRASTRUCTURE_FAILURE = "infrastructure_failure"  # the harness or the trial failed
 
 
 @dataclass(frozen=True)
@@ -59,10 +78,48 @@ class Observation:
     trial_dir: str
     start_attempts: int = 1  # more than 1 when Harbor first failed to start a trial at all
     never_started: bool = False  # Harbor left no trial folder at all: the harness's trouble, not the task's
+    error_kind: str = ""  # which kind of failure `error` describes; empty when there is a reward
+    started_at: str = ""  # when the trial was started, in UTC; empty for a trial that was not run here
+
+
+class Judgement(NamedTuple):
+    verdict: str
+    reason: str
+    evidence: str
+
+
+TASK_PARTS = ("instruction.md", "task.toml", "environment", "tests", "solution")
+COMPOSE_FILES = ("docker-compose.yaml", "docker-compose.yml")
+
+
+def host_reach(task_dir: Path) -> tuple[str, ...]:
+    """Ways this task can reach beyond its container. Its author's code then runs with more than Docker's usual limits.
+
+    Read from Harbor 0.31.0's source, not measured here: Harbor adds a task's own compose
+    file to the one it runs, and fills `${NAME}` in task.toml from this machine's environment.
+    """
+    found: tuple[str, ...] = ()
+    if any((task_dir / "environment" / name).exists() for name in COMPOSE_FILES):
+        found += ("it brings its own docker-compose file, which can mount folders of this machine",)
+    try:
+        reads_environment = "${" in (task_dir / "task.toml").read_text(errors="replace")
+    except OSError:
+        reads_environment = False
+    if reads_environment:
+        found += ("its task.toml reads this machine's environment variables (${...})",)
+    return found
 
 
 def assemble_task(task_dir: Path, solution_dir: Path, work_root: Path) -> Path:
-    """Copy the task into `work_root` with `solution_dir` as its solution. The task folder is not touched."""
+    """Copy the task into `work_root` with `solution_dir` as its solution. The task folder is not touched.
+
+    A link is never followed. Links inside the folders are copied as links. A link standing
+    in for the task, for the solution or for one of the task's own parts would be followed
+    by the copy, and could carry any file of this machine into the container, so it is refused.
+    """
+    for part in (task_dir, solution_dir, *(task_dir / name for name in TASK_PARTS)):
+        if part.is_symlink():
+            raise OSError(f"{part} is a link, and a task is never copied through one")
     work = work_root / task_dir.name
 
     def skip_solution(folder: str, _: list[str]) -> list[str]:
@@ -74,7 +131,9 @@ def assemble_task(task_dir: Path, solution_dir: Path, work_root: Path) -> Path:
     return work
 
 
-def _failed(error: str, seconds: float, trial_dir: str = "", never_started: bool = False) -> Observation:
+def _failed(
+    error: str, seconds: float, trial_dir: str = "", never_started: bool = False, kind: str = HARNESS_ERROR
+) -> Observation:
     return Observation(
         reward=None,
         error=error,
@@ -83,11 +142,16 @@ def _failed(error: str, seconds: float, trial_dir: str = "", never_started: bool
         seconds=seconds,
         trial_dir=trial_dir,
         never_started=never_started,
+        error_kind=kind,
     )
 
 
-def _printable(text: str, limit: int = MAX_TEST_NAME_CHARS) -> str:
-    """Text from inside the container, made safe to print in a terminal or a CI log."""
+def printable(text: str, limit: int = MAX_TEST_NAME_CHARS) -> str:
+    """Text someone else wrote, made safe to print in a terminal or a CI log: one line, nothing unprintable.
+
+    It may come from inside a container or from a case file in a pull request. Left as it is, an
+    escape sequence could repaint the terminal and a new line could start a command a CI runner obeys.
+    """
     return "".join(char if char.isprintable() else "?" for char in text[:limit])
 
 
@@ -108,7 +172,7 @@ def _read_tests(report: Path) -> tuple[tuple[str, str], ...] | None:
         tests = json.loads(report.read_text(errors="replace"))["results"]["tests"]
         if not isinstance(tests, list) or not tests:
             return None
-        return tuple((_printable(str(test["name"])), _printable(str(test["status"]))) for test in tests)
+        return tuple((printable(str(test["name"])), printable(str(test["status"]))) for test in tests)
     except (OSError, ValueError, KeyError, TypeError, RecursionError):
         return None
 
@@ -136,7 +200,7 @@ def _read_reports(verifier: Path) -> tuple[tuple[str, str], ...] | None:
         tests = _read_tests(verifier / name)
         if tests is None:
             return None
-        prefix = "" if name == REPORT_NAME else _printable(Path(name).stem) + REPORT_SEPARATOR
+        prefix = "" if name == REPORT_NAME else printable(Path(name).stem) + REPORT_SEPARATOR
         combined += tuple((prefix + test, status) for test, status in tests)
     return combined
 
@@ -148,8 +212,12 @@ def _without_report_name(test: str) -> str:
 
 
 def _read_exit_code(path: Path, solution_failed: bool) -> int:
+    code = 0
     try:
-        code = int(path.read_text()) if path.is_file() and not path.is_symlink() else 0
+        if path.is_file() and not path.is_symlink():
+            # The container wrote this file. A few characters are read, however large it is.
+            with path.open(errors="replace") as file:
+                code = int(file.read(EXIT_CODE_CHARS))
     except (OSError, ValueError):
         code = 0
     return code or (UNKNOWN_EXIT_CODE if solution_failed else 0)
@@ -159,7 +227,7 @@ def read_trial(job_dir: Path, seconds: float, harbor_output: str) -> Observation
     """Read the single trial Harbor wrote under `job_dir`."""
     results = sorted(job_dir.glob("*/result.json"))
     if len(results) != 1:
-        tail = _printable(" ".join(harbor_output.split())[-OUTPUT_TAIL_CHARS:], OUTPUT_TAIL_CHARS)
+        tail = printable(" ".join(harbor_output.split())[-OUTPUT_TAIL_CHARS:], OUTPUT_TAIL_CHARS)
         never_started = not any(path.is_dir() for path in job_dir.glob("*"))
         problem = f"Harbor wrote {len(results)} trial results, expected 1. Harbor said: {tail}"
         return _failed(problem, seconds, never_started=never_started)
@@ -173,20 +241,21 @@ def read_trial(job_dir: Path, seconds: float, harbor_output: str) -> Observation
     except (OSError, ValueError, AttributeError) as error:
         return _failed(f"Harbor's trial result cannot be read: {error}", seconds, str(trial))
     cause = f"{exception_type}: {exception.get('exception_message')}" if exception else "no cause"
-    cause = _printable(cause, OUTPUT_TAIL_CHARS)
-    usable = isinstance(reward, (int, float)) and not isinstance(reward, bool) and 0 <= reward <= FULL_MARKS
-    if not usable:
-        return _failed(f"Harbor recorded no usable reward ({reward!r}); {cause}", seconds, str(trial))
+    cause = printable(cause, OUTPUT_TAIL_CHARS)
+    usable = isinstance(reward, (int, float)) and not isinstance(reward, bool) and NO_MARKS <= reward <= FULL_MARKS
     solution_failed = exception_type == SOLUTION_EXIT_EXCEPTION
+    trial_failed = bool(exception) and not solution_failed
+    if not usable:
+        kind = TRIAL_ERROR if trial_failed else NO_REWARD
+        return _failed(f"Harbor recorded no usable reward ({reward!r}); {cause}", seconds, str(trial), kind=kind)
     # Harbor grades the container even when the solution never ran in it (a failed upload, a timeout).
-    if reward_valid is not True or (exception and not solution_failed):
-        return _failed(
-            f"the trial did not run cleanly, so its reward of {reward:g} means nothing; {cause}", seconds, str(trial)
-        )
+    if reward_valid is not True or trial_failed:
+        problem = f"the trial did not run cleanly, so its reward of {reward:g} means nothing; {cause}"
+        return _failed(problem, seconds, str(trial), kind=TRIAL_ERROR)
     tests = _read_reports(trial / "verifier")
     if tests is None:
         problem = "the grader's test report is there but lists no test, or cannot be trusted or read"
-        return _failed(problem, seconds, str(trial))
+        return _failed(problem, seconds, str(trial), kind=REPORT_ERROR)
     return Observation(
         reward=float(reward),
         error="",
@@ -207,9 +276,13 @@ def run_solution(
     started and then died is not: that may be the task's own doing, and is reported as it is.
     """
     jobs = run_dir / "harbor"
+    started_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     for attempt in range(1, START_ATTEMPTS + 1):
         job = name if attempt == 1 else f"{name}-start{attempt}"
         started = time.monotonic()  # only the last attempt is timed: a pause is not the task being slow
+        if (jobs / job).exists():
+            # Harbor refuses a job name it has seen and writes nothing. What is in the folder is another run's result.
+            return _failed(f"a Harbor job called {job} is already in {jobs}; its result is not this run's", 0.0)
         try:
             work = assemble_task(task_dir, solution_dir, run_dir / "work" / job)
         except (OSError, shutil.Error) as error:
@@ -229,7 +302,7 @@ def run_solution(
         if not seen.never_started or attempt == START_ATTEMPTS:
             break
         time.sleep(START_RETRY_PAUSE_SEC)
-    return dataclasses.replace(seen, start_attempts=attempt)
+    return dataclasses.replace(seen, start_attempts=attempt, started_at=started_at)
 
 
 def _listed(names: Sequence[str]) -> str:
@@ -240,64 +313,80 @@ def _listed(names: Sequence[str]) -> str:
 def _statuses(tests: Sequence[tuple[str, str]]) -> dict[str, str]:
     """One status per test name. A name reported twice counts as failed if either report failed."""
     statuses: dict[str, str] = {}
-    for name, status in tests:
-        statuses = {**statuses, name: "failed" if "failed" in (status, statuses.get(name)) else status}
+    for name, status in tests:  # filled in place: a copy for every test made a large report take minutes
+        statuses[name] = "failed" if "failed" in (status, statuses.get(name)) else status
     return statuses
 
 
+def _judge_full_marks(
+    reward: str, statuses: Mapping[str, str], reference_tests: Mapping[str, str] | None, require_tests: bool
+) -> Judgement:
+    failed = [name for name, status in statuses.items() if status == "failed"]
+    if failed:
+        problem = f"{reward}, but the grader's report shows failed tests: {_listed(failed)}"
+        return Judgement(UNDETERMINED, problem, INCONSISTENT)
+    if statuses and "passed" not in statuses.values():
+        return Judgement(UNDETERMINED, f"{reward}, but the grader's report shows no test that passed", INCONSISTENT)
+    differing = [name for name, status in (reference_tests or {}).items() if statuses.get(name) != status]
+    if differing:
+        problem = f"{reward}, but these tests did not end as they did for the reference solution: {_listed(differing)}"
+        return Judgement(UNDETERMINED, problem, INCONSISTENT)
+    if statuses:
+        return Judgement(ACCEPT, f"{reward}, {len(statuses)} of {len(statuses)} tests reported", VERIFIED)
+    if require_tests:
+        problem = f"{reward}, but the grader wrote no test report, and test evidence is required"
+        return Judgement(UNDETERMINED, problem, REWARD_ONLY)
+    return Judgement(ACCEPT, f"{reward}, the grader writes no report", REWARD_ONLY)
+
+
+def _judge_no_marks(reward: str, statuses: Mapping[str, str], reference_tests: Mapping[str, str] | None) -> Judgement:
+    failed = [name for name, status in statuses.items() if status == "failed"]
+    # For the reference solution itself any failed test counts. For a case, only one the reference passed.
+    counted = failed if reference_tests is None else [name for name in failed if reference_tests.get(name) == "passed"]
+    if counted:
+        return Judgement(REJECT, f"{reward}, failed tests: {_listed(counted)}", VERIFIED)
+    if failed:
+        problem = f"{reward}, but the only failures are in tests the reference did not pass: {_listed(failed)}"
+        return Judgement(UNDETERMINED, problem, INCONSISTENT)
+    problem = f"{reward}, but no test ran and failed; the grader may not have run"
+    return Judgement(UNDETERMINED, problem, INCONSISTENT if statuses else REWARD_ONLY)
+
+
 def judge(
-    observation: Observation, reference_tests: Mapping[str, str] | None, solution_may_fail: bool = False
-) -> tuple[str, str]:
-    """Turn one trial into a verdict and the reason for it.
+    observation: Observation,
+    reference_tests: Mapping[str, str] | None,
+    solution_may_fail: bool = False,
+    require_tests: bool = False,
+) -> Judgement:
+    """Turn one trial into a verdict, the reason for it, and how good the evidence is.
 
     `reference_tests` is the test report from the reference solution's run with the same grader
-    in the same session, or None when judging the reference solution itself. A reward alone is
-    never enough:
+    in the same session, or None when judging the reference solution itself.
 
-    - a solution script that itself failed shows nothing about the grader, unless
-      `solution_may_fail` says that is expected (a script with a step removed often fails);
-    - full marks count only if some test passed and every test the reference reported ended the same way;
-    - anything less counts as a rejection only if a test the reference passed ran and failed.
-      Otherwise the grader may simply not have run (these graders install their tools from the network).
-      So a grader that writes no test report can show an acceptance, but never a rejection.
+    - A solution script that itself failed shows nothing about the grader, unless
+      `solution_may_fail` says that is expected (a script with a step removed often fails).
+    - A reward strictly between 0 and 1 is partial credit. It is never read as a rejection.
+    - Full marks count only if every test the reference reported ended the same way. With no
+      report at all, full marks are believed on the reward alone, unless `require_tests`.
+    - No marks count as a rejection only if a test the reference passed ran and failed.
+      Otherwise the grader may simply not have run (these graders install their tools from
+      the network). So a grader that writes no test report can never show a rejection.
     """
     if observation.reward is None:
-        return UNDETERMINED, observation.error
+        evidence = {NO_REWARD: MISSING, REPORT_ERROR: INCONSISTENT}.get(observation.error_kind, INFRASTRUCTURE_FAILURE)
+        return Judgement(UNDETERMINED, observation.error, evidence)
     if observation.solution_exit_code != 0 and not solution_may_fail:
         code = observation.solution_exit_code
-        return (
-            UNDETERMINED,
-            f"the solution script failed (exit code {code}), so this run shows nothing about the grader",
-        )
-    statuses = _statuses(observation.tests)
-    failed = [name for name, status in statuses.items() if status == "failed"]
+        problem = f"the solution script failed (exit code {code}), so this run shows nothing about the grader"
+        return Judgement(UNDETERMINED, problem, SOLUTION_FAILED)
     reward = f"reward {observation.reward:g}"
+    statuses = _statuses(observation.tests)
     if observation.reward == FULL_MARKS:
-        if failed:
-            return UNDETERMINED, f"{reward}, but the grader's report shows failed tests: {_listed(failed)}"
-        if statuses and "passed" not in statuses.values():
-            return UNDETERMINED, f"{reward}, but the grader's report shows no test that passed"
-        differing = [name for name, status in (reference_tests or {}).items() if statuses.get(name) != status]
-        if differing:
-            return (
-                UNDETERMINED,
-                f"{reward}, but these tests did not end as they did for the reference solution: {_listed(differing)}",
-            )
-        evidence = f"{len(statuses)} of {len(statuses)} tests reported" if statuses else "the grader writes no report"
-        return ACCEPT, f"{reward}, {evidence}"
-    if reference_tests is None:  # the reference solution itself
-        if failed:
-            return REJECT, f"{reward}, failed tests: {_listed(failed)}"
-        return UNDETERMINED, f"{reward}, but no test ran and failed; the grader may not have run"
-    known_failures = [name for name in failed if reference_tests.get(name) == "passed"]
-    if known_failures:
-        return REJECT, f"{reward}, failed tests: {_listed(known_failures)}"
-    if failed:
-        return (
-            UNDETERMINED,
-            f"{reward}, but the only failures are in tests the reference did not pass: {_listed(failed)}",
-        )
-    return UNDETERMINED, f"{reward}, but no test ran and failed; the grader may not have run"
+        return _judge_full_marks(reward, statuses, reference_tests, require_tests)
+    if observation.reward == NO_MARKS:
+        return _judge_no_marks(reward, statuses, reference_tests)
+    problem = f"{reward} is partial credit; only graders that give 0 or 1 are judged"
+    return Judgement(UNDETERMINED, problem, UNSUPPORTED_REWARD)
 
 
 def unexecuted_tests(tests_dir: Path, reported: Sequence[str]) -> tuple[str, ...]:
@@ -315,7 +404,9 @@ def unexecuted_tests(tests_dir: Path, reported: Sequence[str]) -> tuple[str, ...
         if not source.resolve().is_relative_to(tests_dir.resolve()):
             continue
         try:
-            tree = ast.parse(source.read_text())
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", SyntaxWarning)  # the grader's own style is not ours to report
+                tree = ast.parse(source.read_text())
         except (OSError, SyntaxError, ValueError):
             continue
         functions = [node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]

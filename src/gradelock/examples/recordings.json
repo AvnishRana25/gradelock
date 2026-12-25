@@ -1,0 +1,1586 @@
+{
+ "about": "Harbor trials of the bundled example tasks, kept for `gradelock demo` without Docker. Made by `gradelock demo --docker --record`. Each is found by the digest of the task folder it graded.",
+ "harbor": "0.31.0",
+ "recorded_at": "2026-12-25T15:44:28Z",
+ "host": {
+  "python": "3.13.1",
+  "system": "Darwin",
+  "release": "25.4.0",
+  "machine": "arm64"
+ },
+ "trials": {
+  "0a7f96ec21c558f2161082cd3927bf31eedf52c49b45fa2b4ca8b5753aab240a": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--open-counts-as-committed-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "0af0f6871d394cd8c0cfdbf13ab23552d8e7f5ae03d6a87aa280618427701e93": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--reference-2",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {},
+   "exit_code": null
+  },
+  "107b7285da3913f89e35a99d3303cf080f9feb416a703fa1f6cbf807e2c669ce": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--awk-no-final-newline-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_kept_rows_are_unchanged_and_in_order",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_first_row_for_an_address_is_the_one_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "1992dacab24dce06054a6931e05eece20c8ea89578537f3162aa08ff7945fbed": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--counts-everything-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_nothing_else_is_left_in_the_folder",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "22bf644c62971530e0757040c0f2d368b8f7fa79a273a0796ed94b13175d7f4e": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--reference-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_kept_rows_are_unchanged_and_in_order",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_first_row_for_an_address_is_the_one_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "2eba6d3d37d71c04fe4c0fbdde74f4754a1770f67240706b57e6ef51708b8331": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--keeps-last-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_kept_rows_are_unchanged_and_in_order",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_file_is_the_reference_output_byte_for_byte",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_first_row_for_an_address_is_the_one_kept",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "324a185158a0e9a45425c2f8aa9bcb6746885176ed96a769408112c962e0d40a": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--reference-2",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {},
+   "exit_code": null
+  },
+  "338cf2ead6aa8c97b1e57314eafafe67a28d4ffcee4da0e66476c86df83c9388": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--reference-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_kept_rows_are_unchanged_and_in_order",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_file_is_the_reference_output_byte_for_byte",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_first_row_for_an_address_is_the_one_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "38ab2b71f07d09576a7c0175868134109eb6546659cc04622fe17c95e028c9c4": {
+   "task": "ini-merge",
+   "run": "ini-merge--lowercased-keys-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_keys_are_case_sensitive",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_nothing_else_is_there",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_output_is_sections_of_string_values",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_override_wins",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_base_sets_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_override_sets_is_kept",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "41d1e6494b58b70665449afbd7b2d922a6443c4a4a2d8f22b0c35149811ec675": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--awk-no-final-newline-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "4d59a4aa884ad47448ad4864e09f12428902924dca971e9d5bb1ad3924d41cda": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--case-sensitive-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "50bdff45cf2a237986479508fe041159bf7d228124d3a1a744b923d69480663f": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--case-sensitive-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_kept_rows_are_unchanged_and_in_order",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_file_is_the_reference_output_byte_for_byte",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_first_row_for_an_address_is_the_one_kept",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "583e42d26dc5d18b4377fe8dee938e3a693978bbb341fb88d8dcd00b7c88fbea": {
+   "task": "ini-merge",
+   "run": "ini-merge--configparser-compact-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_keys_are_case_sensitive",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_nothing_else_is_there",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_sections_of_string_values",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_override_wins",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_base_sets_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_override_sets_is_kept",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "597efb9556970b3c4348bc19815d240451144fdae832a5253b24cf962bf3725a": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--keeps-last-2",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "5de68e726729e3653f6320d063142f62e10f246f221af38b1b0ff44bc0250025": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--open-counts-as-committed-2",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "64a4d5a5d8ab568ab5bee5aecb8d7d29ab741a2ef76c348a19cd36503fc9ed9c": {
+   "task": "ini-merge",
+   "run": "ini-merge--shallow-merge-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_output_is_sections_of_string_values",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_override_wins",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_base_sets_is_kept",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_override_sets_is_kept",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "656ad30e88a6e8b67c3e83ffc10dcde27b2a5002c30ffb71373aad7919386df8": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--awk-no-final-newline-2",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_kept_rows_are_unchanged_and_in_order",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_file_is_the_reference_output_byte_for_byte",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_first_row_for_an_address_is_the_one_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "7177cc88ce4892377b66230d33ab3587048a68bbfd5688b622db7f49f15be128": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--reference-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "812f367d1b9b2ba6ccd1dc17c43d34311e6afc36148b29722a45df2f6b38323e": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--two-pass-scratch-file-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "82c79dc83971bd495434b854758721334718f5059f71bf8063d95c6e87cf5709": {
+   "task": "ini-merge",
+   "run": "ini-merge--lowercased-keys-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_keys_are_case_sensitive",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_nothing_else_is_there",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_output_is_sections_of_string_values",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_file_is_laid_out_like_the_reference_output",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_override_wins",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_base_sets_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_override_sets_is_kept",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "8e785ed578fbee740092c7ae486089be36c7295f0eca93e03fa59554529080ae": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--counts-everything-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "9ae8674689c7fd95b47cc28ac51bc530ade62fdd82eebe622f8b415c980a60d0": {
+   "task": "ini-merge",
+   "run": "ini-merge--reference-2",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {},
+   "exit_code": null
+  },
+  "a279574ca29beda56266a1a05dc7a03a0e91145db17b2e56cc629d67f22f580d": {
+   "task": "ini-merge",
+   "run": "ini-merge--shallow-merge-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_keys_are_case_sensitive",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_nothing_else_is_there",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_output_is_sections_of_string_values",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_file_is_laid_out_like_the_reference_output",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_override_wins",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_base_sets_is_kept",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_override_sets_is_kept",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "a30f29f710e9cc6e73a9172ee0e45e00939991791f3ecfde13d2c9b05fb0a1ad": {
+   "task": "ini-merge",
+   "run": "ini-merge--shallow-merge-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_keys_are_case_sensitive",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_nothing_else_is_there",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_output_is_sections_of_string_values",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_override_wins",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_base_sets_is_kept",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_override_sets_is_kept",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "a3c70d74828a8a5fe6c9a09585a35a4b00d58bdf3cac87c153755f6aacdb8d51": {
+   "task": "ini-merge",
+   "run": "ini-merge--configparser-compact-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_output_is_sections_of_string_values",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_override_wins",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_base_sets_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_override_sets_is_kept",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "af5f57e5b380374d84cec1a5c58282d61cf83f2cbd2021bdf3fece512cf10954": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--reference-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "b0a0000532b18a41379656aa8a4860f1b91b33e73d61bb7bc94bd47394af5647": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--counts-everything-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "c2bfc8a7a13a0ececff062e8cf4e898d975d7108d9fc8741797f7f59c7a09097": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--open-counts-as-committed-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_nothing_else_is_left_in_the_folder",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "c459b814350b51dd1c148150fbd0a9a486927bd909e15782992902291ccc4d1d": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--keeps-last-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_kept_rows_are_unchanged_and_in_order",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_first_row_for_an_address_is_the_one_kept",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "ca2b9d5152776ff92805831ee377fc620d7798a73aa96e8df80f77c7d42c461e": {
+   "task": "ini-merge",
+   "run": "ini-merge--reference-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_output_is_sections_of_string_values",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_override_wins",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_base_sets_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_override_sets_is_kept",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "cafec46469bf5feab8ab4cf8713b8e8a53eb97db41ddfd64bc1c2330e3832b2e": {
+   "task": "ini-merge",
+   "run": "ini-merge--reference-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_keys_are_case_sensitive",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_nothing_else_is_there",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_sections_of_string_values",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_file_is_laid_out_like_the_reference_output",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_override_wins",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_base_sets_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_override_sets_is_kept",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "cc35223dac7aebded4ac6840aa37d20aac0ec6cc1d4afcd2039c47a6a3181c15": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--two-pass-scratch-file-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "dcb7d1ee745c9819110eac102a00311ab2bf49bd9b45fbc938fddea4380bbb0c": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--two-pass-scratch-file-2",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_nothing_else_is_left_in_the_folder",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "df1efbd26c5234932850fcb27b6ed7182d1f38f1e219a2709ec2c9a36226aaab": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--reference-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "e4fb0e6fb8ee1349117be7321d5bba3c0edf853d3dad0935e5db477eae7fc9d2": {
+   "task": "ini-merge",
+   "run": "ini-merge--lowercased-keys-2",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_output_is_sections_of_string_values",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_override_wins",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_base_sets_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_override_sets_is_kept",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "e58b25057b8f93300443f44439056e2b70d925c219c966fb11ac311352ec4d22": {
+   "task": "ini-merge",
+   "run": "ini-merge--reference-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_keys_are_case_sensitive",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_nothing_else_is_there",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_sections_of_string_values",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_override_wins",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_base_sets_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_override_sets_is_kept",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "eabd57df7e5b335cb00d2f4a07f7e90ff1ad5a67bbaaae7baf823ba8e136c23e": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--reference-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_nothing_else_is_left_in_the_folder",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "f06ebd21915d6027188a7d3e50573098feee1e31845aac7883b135cb559ead09": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--case-sensitive-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_kept_rows_are_unchanged_and_in_order",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_first_row_for_an_address_is_the_one_kept",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "f51f6af648255557ff091bdfe57f941efc38107d58bf77b405fbbc4587a5e2da": {
+   "task": "ini-merge",
+   "run": "ini-merge--configparser-compact-2",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_keys_are_case_sensitive",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_nothing_else_is_there",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_sections_of_string_values",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_file_is_laid_out_like_the_reference_output",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_override_wins",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_base_sets_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_what_only_the_override_sets_is_kept",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  }
+ }
+}

@@ -48,7 +48,7 @@ def test_a_case_without_a_solve_script_is_refused(make_task: Callable, make_case
     ("old", "new", "message"),
     [
         ('validity = "invalid"', 'validity = "probably wrong"', "validity"),
-        ("schema_version = 1", "schema_version = 99", "schema_version"),
+        ("schema_version = 2", "schema_version = 99", "schema_version"),
         ('status = "reviewed"', 'status = "approved"', "review.status"),
         ('justification = "Written for the test suite."', 'justification = ""', "justification"),
         ('requirement = "Both files must exist with the right content."', "", "requirement"),

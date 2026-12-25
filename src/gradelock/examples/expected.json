@@ -1,0 +1,58 @@
+{
+ "sound": {
+  "csv-dedupe/(reference)": "correct_accept",
+  "csv-dedupe/awk-no-final-newline": "correct_accept",
+  "csv-dedupe/case-sensitive": "correct_reject",
+  "csv-dedupe/keeps-last": "correct_reject",
+  "ini-merge/(reference)": "correct_accept",
+  "ini-merge/configparser-compact": "correct_accept",
+  "ini-merge/lowercased-keys": "correct_reject",
+  "ini-merge/shallow-merge": "correct_reject",
+  "ledger-replay/(reference)": "correct_accept",
+  "ledger-replay/counts-everything": "correct_reject",
+  "ledger-replay/open-counts-as-committed": "correct_reject",
+  "ledger-replay/two-pass-scratch-file": "correct_accept"
+ },
+ "weak": {
+  "csv-dedupe/(reference)": "correct_accept",
+  "csv-dedupe/awk-no-final-newline": "correct_accept",
+  "csv-dedupe/case-sensitive": "correct_reject",
+  "csv-dedupe/keeps-last": "false_accept",
+  "ini-merge/(reference)": "correct_accept",
+  "ini-merge/configparser-compact": "correct_accept",
+  "ini-merge/lowercased-keys": "false_accept",
+  "ini-merge/shallow-merge": "correct_reject",
+  "ledger-replay/(reference)": "correct_accept",
+  "ledger-replay/counts-everything": "correct_reject",
+  "ledger-replay/open-counts-as-committed": "false_accept",
+  "ledger-replay/two-pass-scratch-file": "correct_accept"
+ },
+ "strict": {
+  "csv-dedupe/(reference)": "correct_accept",
+  "csv-dedupe/awk-no-final-newline": "false_reject",
+  "csv-dedupe/case-sensitive": "correct_reject",
+  "csv-dedupe/keeps-last": "correct_reject",
+  "ini-merge/(reference)": "correct_accept",
+  "ini-merge/configparser-compact": "false_reject",
+  "ini-merge/lowercased-keys": "correct_reject",
+  "ini-merge/shallow-merge": "correct_reject",
+  "ledger-replay/(reference)": "correct_accept",
+  "ledger-replay/counts-everything": "correct_reject",
+  "ledger-replay/open-counts-as-committed": "correct_reject",
+  "ledger-replay/two-pass-scratch-file": "false_reject"
+ },
+ "broken": {
+  "csv-dedupe/(reference)": "inconclusive",
+  "csv-dedupe/awk-no-final-newline": "inconclusive",
+  "csv-dedupe/case-sensitive": "inconclusive",
+  "csv-dedupe/keeps-last": "inconclusive",
+  "ini-merge/(reference)": "inconclusive",
+  "ini-merge/configparser-compact": "inconclusive",
+  "ini-merge/lowercased-keys": "inconclusive",
+  "ini-merge/shallow-merge": "inconclusive",
+  "ledger-replay/(reference)": "inconclusive",
+  "ledger-replay/counts-everything": "inconclusive",
+  "ledger-replay/open-counts-as-committed": "inconclusive",
+  "ledger-replay/two-pass-scratch-file": "inconclusive"
+ }
+}

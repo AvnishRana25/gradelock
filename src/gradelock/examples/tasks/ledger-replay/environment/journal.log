@@ -1,0 +1,17 @@
+BEGIN t1
+ADD t1 alice 100
+ADD t1 bob 50
+COMMIT t1
+BEGIN t2
+ADD t2 alice -30
+BEGIN t3
+ADD t3 bob 500
+ABORT t3
+ADD t2 carol 30
+COMMIT t2
+BEGIN t4
+ADD t4 carol 999
+ADD t4 dave 7
+BEGIN t5
+ADD t5 bob -20
+COMMIT t5

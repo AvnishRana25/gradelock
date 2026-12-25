@@ -1,0 +1,175 @@
+# An example for a benchmark repository that keeps Harbor tasks under tasks/ and Gradelock
+# cases under cases/, with the lock file at cases/gradelock.lock.json. Copy it to
+# .github/workflows/ in that repository and adjust the paths.
+#
+# This file has not been run on GitHub. Its shell steps were tried on a scratch
+# repository on a Mac with a stand-in for Harbor; the Actions syntax around them was not.
+# Treat it as a starting point and check a first run by hand. Gradelock is not on PyPI; it
+# is installed from a pinned commit.
+#
+# What this check can and cannot show:
+#
+# - A pull request can edit this file, the cases and the tasks. Require a review for
+#   changes under .github/, cases/ and tasks/ (a CODEOWNERS entry plus branch protection),
+#   or the check can be switched off by the change it is meant to check.
+# - A pull request that changes a task is running its own Dockerfile, solution and grader
+#   in the job that judges it. The verdicts are evidence for the person reviewing that
+#   pull request. They are not proof against an author who sets out to cheat the check.
+# - A task with no case is not protected at all, and nothing here says so. Name the
+#   tasks that must have one with --require-task.
+# - Every pull request that touches a task or a case replays every case. `--only` cannot
+#   narrow a run that has a baseline.
+name: Grader check
+
+on:
+  pull_request:
+    # No `paths:` filter. A required check that is filtered out waits for ever on a pull
+    # request that touches nothing listed. The first job decides instead, and a skipped
+    # job counts as passed.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+# pull_request, never pull_request_target: a fork's code runs with a read-only token and
+# no secrets. Nothing here needs one.
+permissions:
+  contents: read
+
+concurrency:
+  group: grader-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Pin a commit you have read, of version 0.1.0 or later. Replace this before use.
+  GRADELOCK: "gradelock @ git+https://github.com/AvnishRana25/gradelock@<commit>"
+  # The base commit the event names. The jobs use it only when what is checked out is not
+  # GitHub's merge commit; see "Find the base commit".
+  EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  # A pull request that changes, retires or removes an enforced case fails against the
+  # base branch's lock file, on purpose. A maintainer who has read that change adds this
+  # label, and the pull request's own lock file is used instead. Only people with triage
+  # rights can label a pull request; an author working from a fork cannot.
+  BASELINE_CHANGE_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'gradelock-baseline-change') }}
+
+jobs:
+  changes:
+    name: Does this pull request touch a task or a case?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      relevant: ${{ steps.diff.outputs.relevant }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Find the base commit
+        # The default checkout is GitHub's merge of the pull request into the base branch.
+        # Its first parent is the base commit that merge was made on, which can be newer
+        # than the one the event names. Anything else checked out: use the event's.
+        run: |
+          if git rev-parse --quiet --verify "HEAD^2" >/dev/null; then
+            echo "BASE_SHA=$(git rev-parse "HEAD^1")" >> "$GITHUB_ENV"
+          else
+            echo "BASE_SHA=$EVENT_BASE_SHA" >> "$GITHUB_ENV"
+          fi
+      - id: diff
+        run: |
+          if git diff --quiet "$BASE_SHA" HEAD -- tasks cases; then
+            echo "relevant=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  replay:
+    name: Replay the cases
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the base commit is needed for the baseline and for the comparison
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Find the base commit
+        # The default checkout is GitHub's merge of the pull request into the base branch.
+        # Its first parent is the base commit that merge was made on, which can be newer
+        # than the one the event names. Anything else checked out: use the event's.
+        run: |
+          if git rev-parse --quiet --verify "HEAD^2" >/dev/null; then
+            echo "BASE_SHA=$(git rev-parse "HEAD^1")" >> "$GITHUB_ENV"
+          else
+            echo "BASE_SHA=$EVENT_BASE_SHA" >> "$GITHUB_ENV"
+          fi
+
+      - name: Install Gradelock
+        # In its own step and its own environment, so that a failed download is never
+        # mistaken for exit code 1 from a replay.
+        run: |
+          uv venv "$RUNNER_TEMP/gradelock-venv"
+          uv pip install --python "$RUNNER_TEMP/gradelock-venv/bin/python" "$GRADELOCK"
+          echo "$RUNNER_TEMP/gradelock-venv/bin" >> "$GITHUB_PATH"
+
+      - name: The lock file in this pull request lists exactly its cases
+        # Without this, one change could empty the lock file and a later one delete the
+        # cases, each passing. It also catches a new case that was not added to the lock.
+        run: gradelock cases lock cases --check
+
+      - name: Choose the baseline
+        run: |
+          if [ "$BASELINE_CHANGE_APPROVED" = "true" ]; then
+            echo "A maintainer labelled this pull request: its own lock file is the baseline." >> "$GITHUB_STEP_SUMMARY"
+            cp cases/gradelock.lock.json "$RUNNER_TEMP/trusted.lock.json"
+          elif git cat-file -e "$BASE_SHA:cases/gradelock.lock.json" 2>/dev/null; then
+            git show "$BASE_SHA:cases/gradelock.lock.json" > "$RUNNER_TEMP/trusted.lock.json"
+          else
+            echo "The base branch has no lock file yet: this pull request's own is the baseline." >> "$GITHUB_STEP_SUMMARY"
+            cp cases/gradelock.lock.json "$RUNNER_TEMP/trusted.lock.json"
+          fi
+
+      - name: Replay every case against the graders in this pull request
+        # Exit code 1: a grader gets a reviewed case wrong, and a repeat run agreed. 2: no
+        # verdict, or a requirement not met (nothing enforced, a case with no review by a
+        # person, a case gone or weakened). Both fail the job.
+        #
+        # --require-reviewed fails the run while any case is a draft or is marked
+        # synthetic. Leave it out while drafts are still being reviewed.
+        run: |
+          gradelock replay cases \
+            --taskset . --build \
+            --ci --require-reviewed --require-both-claims \
+            --baseline "$RUNNER_TEMP/trusted.lock.json" \
+            --runs-dir "$RUNNER_TEMP/gradelock/head" \
+            --summary "$GITHUB_STEP_SUMMARY"
+
+      # The two steps below are a report, not a gate: the step above is the gate. They
+      # replay the same cases against the base branch's graders, which doubles the Harbor
+      # runs. Drop them if the job is too slow.
+      - name: The same cases against the base branch's graders
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          gradelock replay cases \
+            --taskset . --build --ref "$BASE_SHA" \
+            --runs-dir "$RUNNER_TEMP/gradelock/base"
+
+      - name: What changed between the two
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          gradelock compare \
+            --base-results "$(ls "$RUNNER_TEMP"/gradelock/base/*/results.json)" \
+            --head-results "$(ls "$RUNNER_TEMP"/gradelock/head/*/results.json)" \
+            --output "$RUNNER_TEMP/gradelock/comparison.json" \
+            --summary "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: gradelock-results
+          # results.json names reviewers and quotes test names. Use `gradelock export` first
+          # if the artifact of a public repository should not carry them.
+          path: |
+            ${{ runner.temp }}/gradelock/*/*/results.json
+            ${{ runner.temp }}/gradelock/comparison.json
+          if-no-files-found: warn

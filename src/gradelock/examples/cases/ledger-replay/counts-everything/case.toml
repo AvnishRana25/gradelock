@@ -1,0 +1,14 @@
+schema_version = 2
+validity = "invalid"
+requirement = "A transaction counts only if the journal holds its COMMIT line."
+justification = "It adds up every ADD line, so the aborted t3 and the open t4 are counted: bob 530, carol 1029 and dave 7."
+
+[task]
+instruction_sha256 = "7be9bb6d9f6512a731419168b2a712a2d555ce0a3e6ce53ebe52569ce9f68dc6"
+environment_sha256 = "c19a62e45cf549589dd895c3aadad6918de9ceee3e417b8c0091c040751df62d"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-25"
+content_sha256 = "4642499d5d874005b4811571322ff6380cff31d1a62dc2d6285da982baedcf60"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."
