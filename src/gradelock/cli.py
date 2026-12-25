@@ -15,7 +15,6 @@ import tomllib
 import uuid
 from collections.abc import Iterator
 from datetime import date
-from importlib import metadata
 from pathlib import Path
 
 from gradelock import casefile, compare, demo, discover, harbor, importers, meta, policy, replay, report
@@ -381,6 +380,13 @@ def _cases_lock(args: argparse.Namespace) -> int:
     if not cases:
         return _fail(f"no cases under {args.cases_dir}")
     output = args.output or args.cases_dir / LOCK_FILE
+    if args.check:
+        drifted = policy.lock_drift(output, cases, date.today())
+        if drifted:
+            names = harbor.printable(", ".join(drifted), SHOWN_CHARS)
+            return _fail(f"{output} does not match the cases: {names}. Write it again with `gradelock cases lock`")
+        print(f"baseline: {output} matches the {len(cases)} cases")
+        return replay.EXIT_OK
     policy.write_lock(output, cases, date.today())
     print(f"baseline: {output} ({len(cases)} cases, {sum(case.enforced(date.today()) for case in cases)} enforced)")
     return replay.EXIT_OK
@@ -563,7 +569,7 @@ def _add_policy_options(command: argparse.ArgumentParser) -> None:
     command.add_argument(
         "--require-both-claims",
         action="store_true",
-        help="exit 2 unless every task has an enforced valid case and an enforced invalid one",
+        help="exit 2 unless every task that has a case has an enforced valid one and an enforced invalid one",
     )
     command.add_argument(
         "--baseline", type=Path, help="exit 2 if a case in this `gradelock cases lock` file is gone, changed or weaker"
@@ -643,6 +649,11 @@ def _add_case_commands(commands: argparse._SubParsersAction) -> None:
     command = group.add_parser("lock", help="write the inventory of cases, for `replay --baseline`")
     command.add_argument("cases_dir", type=Path)
     command.add_argument("--output", type=Path, help=f"default: <cases_dir>/{LOCK_FILE}")
+    command.add_argument(
+        "--check",
+        action="store_true",
+        help="write nothing: exit 2 unless the file already lists exactly the cases as they are now",
+    )
     command.set_defaults(handler=_cases_lock)
 
 
@@ -719,7 +730,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Regression testing for AI benchmark graders: replay reviewed valid and invalid solutions "
         "through Harbor, and fail when a grader gets one wrong.",
     )
-    parser.add_argument("--version", action="version", version=f"%(prog)s {metadata.version('gradelock')}")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {meta.version() or 'not installed'}")
     commands = parser.add_subparsers(dest="command", required=True)
     _add_replay_commands(commands)
     _add_case_commands(commands)

@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from conftest import GRADE_BOTH_FILES, GRADE_ONLY_A, SOLVE_ONLY_A, TASK_NAME, results_files, saved_results
 
-from gradelock import cli, harbor, replay
+from gradelock import cli, harbor, meta, replay
 from gradelock.cli import main
 
 
@@ -951,3 +951,39 @@ def test_cases_new_says_which_of_its_two_files_is_missing(
 
     message = capsys.readouterr().err
     assert "no-such.sh" in message and "instruction.md" not in message
+
+
+def test_cases_lock_check_notices_a_lock_that_no_longer_matches_the_cases(
+    make_task: Callable, make_case: Callable, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Seen in review: one change empties the lock, the next deletes the cases, and both checks pass."""
+    taskset = make_task()
+    cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset)
+    lock = cases_dir / "gradelock.lock.json"
+    assert main(["cases", "lock", str(cases_dir)]) == 0
+    assert main(["cases", "lock", str(cases_dir), "--check"]) == 0
+    written = lock.read_text()
+
+    make_case("newer", "invalid", SOLVE_ONLY_A, taskset)
+    assert main(["cases", "lock", str(cases_dir), "--check"]) == replay.EXIT_UNDETERMINED
+    assert f"{TASK_NAME}/newer" in capsys.readouterr().err
+    assert lock.read_text() == written  # a check writes nothing
+
+    lock.write_text('{"schema_version": 1, "cases": {}}')
+    assert main(["cases", "lock", str(cases_dir), "--check"]) == replay.EXIT_UNDETERMINED
+    lock.unlink()
+    assert main(["cases", "lock", str(cases_dir), "--check"]) == replay.EXIT_UNDETERMINED
+
+
+def test_a_copy_that_was_never_installed_still_builds_its_command_line(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A crash while building the parser would end the program with exit code 1, which means a wrong verdict."""
+
+    def not_installed(name: str) -> str:
+        raise meta.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(meta.metadata, "version", not_installed)
+
+    with pytest.raises(SystemExit) as stopped:
+        cli.build_parser().parse_args(["--version"])
+
+    assert stopped.value.code == 0

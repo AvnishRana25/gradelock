@@ -269,6 +269,7 @@ def test_a_case_added_since_the_baseline_is_fine(locked: tuple, make_case: Calla
         ('{"schema_version": 1}', "not a baseline"),
         ('{"schema_version": 9, "cases": {}}', "schema_version must be 1"),
         ('{"schema_version": 1, "cases": []}', "not a table of case records"),
+        ('{"schema_version": 1, "cases": {}}', "lists no case"),
         ('{"schema_version": 1, "cases": {"a/b": true}}', "not a table of case records"),
     ],
 )

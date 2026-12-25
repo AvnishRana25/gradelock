@@ -68,16 +68,38 @@ def test_docker_tests_that_cannot_run_are_an_error_where_they_are_required(monke
         conftest.pytest_collection_modifyitems(None, [Item("docker")])
 
 
-def test_the_ci_workflow_runs_untrusted_code_without_secrets_or_write_access() -> None:
-    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
+WORKFLOWS = (".github/workflows/ci.yml", "docs/examples/grader-check.yml")
 
-    assert "pull_request_target" not in workflow.replace("never pull_request_target", "")
+
+def without_comments(name: str) -> str:
+    """A workflow file's own lines, with no comment line: what a comment says is not what the file does."""
+    lines = (ROOT / name).read_text().splitlines()
+    return "\n".join(line for line in lines if not line.lstrip().startswith("#")) + "\n"
+
+
+@pytest.mark.parametrize("name", WORKFLOWS)
+def test_a_workflow_runs_untrusted_code_without_secrets_or_write_access(name: str) -> None:
+    workflow = without_comments(name)
+
+    assert "pull_request_target" not in workflow
     assert "secrets." not in workflow
     assert "permissions:\n  contents: read\n" in workflow
-    assert 'GRADELOCK_REQUIRE_DOCKER: "1"' in workflow
     # Every action is pinned to a commit, not to a tag someone could move.
     uses = re.findall(r"uses: (\S+)", workflow)
     assert uses and all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", action) for action in uses)
+
+
+def test_this_repositorys_docker_tests_cannot_pass_by_being_skipped() -> None:
+    assert 'GRADELOCK_REQUIRE_DOCKER: "1"' in (ROOT / WORKFLOWS[0]).read_text()
+
+
+def test_the_example_workflow_checks_the_lock_before_it_trusts_a_baseline() -> None:
+    """The order matters: a lock that has drifted from its cases must stop the job before any replay."""
+    workflow = without_comments(WORKFLOWS[1])
+
+    check, baseline = workflow.index("cases lock cases --check"), workflow.index('--baseline "$RUNNER_TEMP')
+    assert check < baseline
+    assert "paths:" not in workflow  # a required check that is filtered out by path never reports
 
 
 DOCUMENTS = ("README.md", "CLAUDE.md", "docs/REFERENCE.md")

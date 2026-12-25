@@ -19,19 +19,24 @@ that decides whether an AI agent solved a benchmark task.
 - **Synthetic evidence:** three original example tasks in `src/gradelock/examples/`, with
   sound, weak, strict and broken graders. `gradelock demo --docker` ran them through real
   Harbor; `gradelock demo` plays those 39 recorded trials back without Docker.
-- **Real evidence:** two Terminal-Bench 2.1 tasks, `configure-git-webserver` (five cases)
-  and `db-wal-recovery` (one). All six are `proposed`: no person has reviewed one, so none
-  is enforced. Four wrong solutions from three open upstream reports reproduce as false
-  accepts. See "What has been shown" in the plan.
-- **Not yet run:** the GitHub Actions workflow, and anything on Linux. The branch
-  `production-readiness` holds version 0.1.0 and is not pushed.
+- **Real evidence:** five Terminal-Bench 2.1 tasks and sixteen draft cases: six drafted
+  here (`.gradelock/cases/`) and ten of KernelMind's published scripts, imported
+  (`.gradelock/imported/kernelmind/`). All are `proposed`: no person has reviewed one, so
+  none is enforced. Thirteen scripts claimed invalid get full marks at the pinned commit,
+  after six open upstream reports; none is a new finding. See "What has been shown" in
+  the plan.
+- **Not yet run:** either workflow on GitHub, and real Harbor on Linux. The fast tests and
+  the recorded demo pass in a Linux container. The branch `production-readiness` holds
+  version 0.1.0 and is not pushed.
 - **Experimental and frozen:** `gradelock discover` (step removal). Measured on 6 tasks:
   69 shortened solutions, none judged a grader defect (an AI reading no person has checked).
   Spend no more time on it.
 - **Next:** the owner reviews the six cases (`.gradelock/REVIEW-QUEUE.md`); the owner
-  decides whether to push the branch, which first runs CI on Linux.
-- Public on GitHub since 25 Dec 2026 under the MIT licence. Nothing has been posted to any
-  upstream project. Cases, run logs and benchmark files are not in the repository.
+  decides whether to push the branch and open a pull request, which is what first runs CI
+  (it runs on pull requests and on pushes to `main`, not on a bare branch push).
+- Version 0.0.1 has been public on GitHub since 25 Dec 2026 under the MIT licence; 0.1.0
+  is local. Nothing has been posted to any upstream project. Cases, run logs and benchmark
+  files are not in the repository.
 - Open decisions are listed under "Decisions waiting on the owner" in the plan.
 
 ## Commands
@@ -86,8 +91,9 @@ determined or a requirement was not met. On a slow network add
 - `src/gradelock/cli.py`: the `gradelock` command
 - `tests/`: unit tests on a tiny hand-written task, plus two tests that drive real Harbor
 - `.github/workflows/ci.yml`: this repository's checks; `docs/examples/grader-check.yml`: a workflow for a benchmark repository
-- `.gradelock/`: git-ignored working data: task-set checkout, cases, run results, logs,
-  the owner's review queue, and the retired first runner (`retired/`)
+- `.gradelock/`: git-ignored working data: task-set checkout, cases, imported cases, a
+  checkout of KernelMind (`sources/`), run results, redacted exports, logs, the owner's
+  review queue, and the retired first runner (`retired/`)
 
 ## Rules
 

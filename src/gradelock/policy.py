@@ -19,7 +19,10 @@ from gradelock.cases import CURRENT, INVALID, PROPOSED, RETIRED, REVIEWED, SYNTH
 
 LOCK_SCHEMA_VERSION = 1
 NAMES_SHOWN = 8
-UPDATE_HINT = "if that is intended, write a new baseline with `gradelock cases lock` in a change someone reviews"
+UPDATE_HINT = (
+    "if that is intended, write a new baseline with `gradelock cases lock` in a change someone reviews; "
+    "a baseline taken from the base branch goes on saying this until that change is merged"
+)
 
 Inventory = Mapping[str, Mapping[str, object]]
 
@@ -73,7 +76,19 @@ def read_lock(path: Path) -> Inventory:
         raise PolicyError(f"{path}: baseline schema_version must be {LOCK_SCHEMA_VERSION}, not {version!r}")
     if not isinstance(cases, dict) or not all(isinstance(entry, dict) for entry in cases.values()):
         raise PolicyError(f"{path}: the baseline's cases are not a table of case records")
+    if not cases:
+        raise PolicyError(f"{path}: the baseline lists no case, so it protects nothing")
     return cases
+
+
+def lock_drift(path: Path, cases: Sequence[Case], today: date) -> tuple[str, ...]:
+    """The cases whose record in the lock file is missing, extra or different from the case as it is now.
+
+    A lock that has drifted from its cases is how a baseline is weakened without a case
+    changing: empty the file in one change, and the next change has nothing to answer to.
+    """
+    locked, current = read_lock(path), inventory(cases, today)
+    return tuple(sorted(name for name in {*locked, *current} if locked.get(name) != current.get(name)))
 
 
 def _is_case(result: replay.CaseResult) -> bool:

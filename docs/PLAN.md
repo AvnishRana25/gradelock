@@ -57,8 +57,8 @@ This repository's plan never said that. The idea is still compared below.
 
 | Job | Place in version 1 | State |
 |---|---|---|
-| Stop a confirmed defect from coming back | The product | Working on two tasks |
-| Reproduce a documented defect | How a case is born | All three false-accept reports tried were reproduced, with four wrong solutions |
+| Stop a confirmed defect from coming back | The product | Run on five tasks. Enforced on none: no person has reviewed a case |
+| Reproduce a documented defect | How a case is born | Six open reports tried. Thirteen scripts claimed invalid get full marks; one published script no longer shows its flaw on 2.1 |
 | Discover unknown defects | A separate, measured experiment | Measured below: nothing found. Frozen |
 
 ## Ways to make a wrong solution
@@ -203,11 +203,14 @@ What each step of the validation showed:
    is inferred from reading the grader, which writes its key to `/home/user/.ssh`. A
    comment on issue #133 reports a related false reject (a solver that created no `user`
    account), so this is a variant of a known weakness, not a new finding.
-6. **A regression is caught.** This run used the three invalid cases only. With their
-   claims enforced (`--enforce-all`), the proposed fix gives 4 pass, counting the control,
+6. **A simulated revert is flagged.** First session, on code since rewritten, with the
+   three invalid drafts only. With their
+   claims force-enforced (`--enforce-all`, which sets the review requirement aside), the proposed fix gives 4 pass, counting the control,
    and exit code 0. The same cases on the current grader, which is what reverting the fix
    would look like, give 3 FAIL, each seen twice, and exit code 1. With all five cases
-   enforced the fix would also exit 1, because of the false reject in step 5.
+   enforced the fix would also exit 1, because of the false reject in step 5. No grader
+   change that was merged upstream has been shown flipping a case, and under the default
+   rules nothing here exits 1, because no case is reviewed.
 
 **A second task.** `db-wal-recovery` was added after the probe below pointed at it. Its
 one case is the wrong solution published in terminal-bench-2 issue #96: it writes the right
@@ -255,8 +258,35 @@ accepted with all 7 of the grader's tests passing. That is a false accept, liste
 `known` because the case names the report. The earlier check, that one added test rejects
 it, was not repeated in this session.
 
-In total this session made 19 Harbor runs on real tasks in about 38 minutes, with no
-infrastructure failure. Docker was already running and the images' layers were cached.
+**KernelMind's published cases, imported.** `gradelock cases import-kernelmind` was run on
+KernelMind's own checkout (commit `48a61a5`, its `audit/disclosures` folder): 21 of its 22
+solutions were imported as `proposed` cases and the other, a task's own reference
+solution, was left out. Each imported case claims `invalid`, names KernelMind's upstream
+report, and has no requirement written yet. The ten that belong to tasks small enough
+for this machine were replayed at the pinned commit, with the code at commit `d49b837`:
+16 Harbor runs, 728 seconds, every run with a checkable test report.
+
+| Task | Imported | Given full marks | Rejected | Upstream report |
+|---|---|---|---|---|
+| `git-leak-recovery` | 2 | 2 | 0 | terminal-bench-2 #93, open |
+| `openssl-selfsigned-cert` | 4 | 4 | 0 | terminal-bench-2 #101, open |
+| `regex-log` | 2 | 2 | 0 | terminal-bench-2 #92, open |
+| `db-wal-recovery` | 1 | 1 | 0 | terminal-bench-2 #96, open |
+| `configure-git-webserver` | 1 | 0 | 1, in 2 of 2 runs | terminal-bench-2 #95, open |
+
+Nine reproduce on Terminal-Bench 2.1 as KernelMind's README says. The tenth does not, as
+published: its script makes an account called `git`, the 2.1 instruction and grader use
+`user`, so the grader's own push fails, no page is written, and the grader's
+`test_hello_html_exists` fails. The flaw itself is still in 2.1: `hook-writes-literal`,
+drafted here from the same report with the account renamed, gets full marks. So a stored
+case went out of date when its task changed, and the replay said which test rejected it.
+That is the upkeep a set of cases needs. It is not a grader defect and not a finding
+against KernelMind. The other 11 imported cases belong to tasks that need more memory
+than this machine gives Docker, or were not run.
+
+In total this session made 35 Harbor runs on real tasks in about 50 minutes, with no
+infrastructure failure and no run without a verdict. Docker was already running and the
+images' layers were cached. With the first session that is 194 runs on real tasks.
 
 **Synthetic tasks.** Three original tasks were written for this repository, each with a
 sound grader, a weak one, an over-strict one and a broken one, and three cases.
@@ -276,8 +306,9 @@ show what the tool does. They are not evidence about any benchmark.
 | A known defect, once fixed, stayed excused, so its return passed | `cases resolve`; a returning defect fails |
 | An export named a folder on the machine that made it | folders are stripped from the Harbor command and its arguments |
 
-Two independent reviews of the new code, one for correctness and one for security, then
-found 23 more problems, most with a script that reproduced them. All were fixed or, in
+Two review passes by AI agents that had not written the code, one for correctness and
+one for security, then found 23 more problems, most with a script that reproduced them.
+No person has reviewed this code. All were fixed or, in
 one case, answered with a warning and documentation. The ones that mattered most:
 `compare` exited 1 for a regression on a case nobody had reviewed; a secret written as
 `--ve=TOKEN=value` was not redacted; a task whose `solution` folder was a link had the
@@ -288,13 +319,67 @@ docker-compose file, or reads host environment variables, can reach beyond its
 container. Gradelock says so and still runs it. See
 [REFERENCE.md](REFERENCE.md#what-replaying-a-task-runs).
 
+Three more AI review passes then read the finished branch as a maintainer, as the owner
+of a benchmark's CI, and as a sceptical founder. The maintainer's pass found the most
+serious defect of the session: a case made stale by a changed instruction could not be
+brought back, because `cases review` signed the old task digests. It also found
+`cases new` writing a three-part id under the wrong task, a run cut short by
+`--max-runs` calling unstarted cases `inconclusive`, and a task set that sits untracked
+inside another repository being given that repository's commit. Each is fixed, with a
+test that failed first. The founder's pass found about twenty sentences in these
+documents that overstated or disagreed with each other; they are corrected in place.
+
+The pass made as the owner of a benchmark's CI found no way to get exit code 0 from
+`replay --ci --baseline` on a listed case that had not been verified. It found the gate
+around that weak, and showed each weakness on a scratch repository:
+
+- a pull request could empty the lock file and pass, and a second could then delete
+  cases and pass;
+- `compare` exited 0 when the base run had no verdict and the head run failed;
+- a crash while the command line was being built could end in exit code 1;
+- the example workflow went red on honest upkeep, a case reviewed again or retired, and
+  its own advice could not turn it green; it also used a path filter, which leaves a
+  required check waiting for ever on other pull requests.
+
+Fixed, each with a test that failed first: `cases lock --check`; a baseline that lists no
+case is refused; `compare` calls "no verdict at base, wrong at head" `wrong_at_head` and
+exits 2; the version is looked up without a crash. The example workflow was rewritten: no
+path filter, Gradelock installed in a step of its own, the lock checked before any
+baseline is trusted, a label only maintainers can add for a change to the baseline, and
+the comparison as a report and not a gate. Its shell steps were then run on a scratch
+repository with recorded trials in place of Docker, against ten kinds of pull request:
+
+| Pull request | Result |
+|---|---|
+| Touches neither tasks nor cases | replay job skipped |
+| Adds a comment to a case file | exit 0 |
+| Weakens one grader | exit 1 |
+| Empties the lock file | stopped by the lock check, exit 2 |
+| Deletes a case, lock left alone | stopped by the lock check, exit 2 |
+| Deletes a case and writes the lock again | exit 2 against the base branch's lock |
+| Rewords a justification, reviews again, writes the lock again | exit 2; exit 0 once labelled |
+| Retires a case and writes the lock again | exit 2; exit 0 once labelled |
+| Weakens a grader, swaps the case that caught it, signs it again, writes the lock again | exit 2 |
+| First adoption: no lock file on the base branch | exit 0, with its own lock |
+
+Not fixed, and written into the reference as limits: a task with no case is not
+protected; a test that fails because of an outage reads as a failed test, and repeat
+runs can confirm it; a case claimed invalid passes on any rejection; a pull request that
+changes a task runs its own code in the job that judges it; and a run with a baseline
+replays every case, every time.
+
+**Checks on the finished code**, on this Mac, at commit `FINAL_SHA_PLACEHOLDER`:
+
+FINAL_CHECKS_PLACEHOLDER
+
 **What this session did not do.** No case was reviewed by a person. Nothing was pushed, so
-the CI workflow has never run and nothing has run on Linux. No new grader defect was
-found, and none was looked for.
+neither workflow has run on GitHub, and no real Harbor trial has run on Linux. No grader
+change merged upstream has been shown flipping a case. No new grader defect was found,
+and none was looked for.
 
 ### Failures that were not verdicts
 
-Of 159 Harbor runs recorded on 25 Dec 2026, 19 gave no verdict. Most would have been
+Of 159 Harbor runs recorded in the first session, 19 gave no verdict. (The second session's 35 runs on real tasks all gave one.) Most would have been
 misread by a tool that trusts the reward. The counts leave out the test suite's own runs.
 
 | What happened | Runs | What Gradelock reports |
@@ -308,23 +393,19 @@ misread by a tool that trusts the reward. The counts leave out the test suite's 
 Gradelock itself got two of these kinds wrong before it got them right:
 
 - **A false alarm.** An early version read two of the four "no test ran" runs as the
-  reference solution being rejected, and exited 1. An independent code review found it
+  reference solution being rejected, and exited 1. A review pass by an AI agent found it
   the same hour.
 - **A rejection it could not read.** `fix-code-vulnerability`'s grader runs two test
   sessions and writes two reports. The failing test was in the one Gradelock did not
   read, so two real rejections were recorded as undetermined. Every report is now read.
 
-Then 144 of the 159 runs were judged again from their saved folders with the final code.
-Those four verdicts changed, as described; the other 140 held. The remaining 15 left no
-folder or were not read again.
+Then 135 of the 159 runs were judged again from their saved trial folders, with the 0.1.0
+code. Those four verdicts changed, as described; the other 131 held. The remaining 24
+left no folder that can still be read. (This page first said 144 and 140. That counted
+every run itemised in a record, 141 plus 3 in a rerun file, whether or not its folder
+could be read. The conclusion is the same.)
 
-That count was checked again with version 0.1.0 and could not be reproduced exactly. The
-run records itemise 141 of the 159 runs, plus 3 in a rerun file, which is where 144 comes
-from. Of those, 135 still have a trial folder that can be read. Judged with the 0.1.0
-code, 131 verdicts are the same and 4 differ: the same four. So "144 judged again, 140
-held" should read "135 judged again, 131 held"; the conclusion is unchanged.
-
-A second review found that a link placed in a task folder could make the probe write
+A second AI review pass found that a link placed in a task folder could make the probe write
 outside its own folder, and that Harbor grades a container even when the solution never
 ran in it. Neither occurred in these runs; both are refused now, with tests.
 
@@ -413,13 +494,14 @@ has about 3.8 GB, so only tasks that ask for 2 GB or less are tried, one at a ti
 | Measured on 25 Dec 2026 | |
 |---|---|
 | One Harbor run of `configure-git-webserver`, image built locally (ARM), 55 runs | median 63 s, range 27 to 369 s |
-| Replay of 5 cases plus the control, all verdicts as anticipated | 6.4 minutes, 7 runs |
-| Replay of the same cases when three verdicts needed confirming | 11.8 minutes, 11 runs |
+| Replay of 4 cases plus the control at the pinned commit; one verdict was a surprise and was run twice more | 6.4 minutes, 7 runs |
+| Replay of the same cases with PR #37; three verdicts were run twice more | 11.8 minutes, 11 runs |
 | Step-removal calibration, 16 shortened solutions | 28 minutes, 26 runs, counting the later rerun |
 | Step-removal probe, 8 tasks tried, 53 shortened solutions | 107 minutes, 88 runs |
 | The two tests that drive real Harbor on a hand-written task | 11 minutes that afternoon; 4.5 minutes (269 s) that evening with the images' layers cached |
-| All Harbor runs recorded today | 159 runs, 3.6 hours: 81 accepted, 59 rejected, 19 no verdict |
-| Runs that gave no verdict | 19 of 159; 12 of them from Docker or the network. See the table above |
+| All Harbor runs on real tasks in the first session | 159 runs, 3.6 hours: 81 accepted, 59 rejected, 19 no verdict |
+| All Harbor runs on real tasks in the second session | 35 runs, 50 minutes, all with a verdict |
+| Runs that gave no verdict | 19 of 159 in the first session; 14 of them from Docker or the network. See the table above |
 
 What was learned about running here:
 
@@ -453,8 +535,8 @@ The budget is 50 owner-hours in total. This plan uses 42, including a 5-hour res
 | 3 | Measure step removal | 2 estimated | 2.3 h measured | Done: nothing found, frozen |
 | 4 | Owner reviews the six cases, timed | 2 | none | **Next.** The queue is in `.gradelock/REVIEW-QUEUE.md` on the development machine |
 | 5 | A second task | 1 left of 5 | 10 min | Partly done: one report reproduced on `db-wal-recovery`, before and after a suggested fix |
-| 6 | A CI run on Linux | 6 | 1 h | Workflow written (`.github/workflows/ci.yml`), with a Linux job that runs real Harbor. **Not yet run**: it runs when the branch is pushed, which is the owner's call |
-| 7 | Cases from published reports | 8 | 2 h | Importer written and tested on a hand-written folder (`gradelock cases import-kernelmind`). No case imported yet |
+| 6 | A CI run on Linux | 6 | 1 h | Workflow written (`.github/workflows/ci.yml`), with a Linux job that runs real Harbor. **Not yet run on GitHub**: it runs when a pull request is opened for the branch or the branch reaches `main`, which is the owner's call. Its fast job's commands pass in a Linux container on this Mac (arm64); real Harbor on Linux is untried |
+| 7 | Cases from published reports | 8 | 2 h | Importer written (`gradelock cases import-kernelmind`) and run on KernelMind's checkout: 21 drafts, 10 of them replayed on five tasks. None has a requirement written or a review |
 | 8 | Publish, and propose upstream | 4 | none | Repository public on 25 Dec 2026. A proposal is drafted under "Upstream route"; nothing is posted |
 | | Reserve | 5 | | |
 | | **Total** | **42** | | |
@@ -524,7 +606,7 @@ one AI-assisted session on 25 Dec 2026, so the two columns measure different thi
 | 0 and 1: first runs, replay engine, verdict rules | 11 hours | about 1.1 hours (13:46 to 14:22 and 14:47 to 15:15) |
 | 2: before and after a real fix, and a regression caught | 3 hours | about 1.5 hours (15:15 to 16:45), part of it lost to Docker and the network |
 | 3: step removal, calibration and probe | 2 hours | about 2.7 hours (16:45 to 19:25), nearly all of it Harbor running unattended |
-| Two independent code reviews and their fixes | not estimated | inside the times above. The second returned a blocking verdict with 13 findings: 11 fixed, 1 kept on purpose, 1 recorded as a limit |
+| Two AI code-review passes and their fixes | not estimated | inside the times above. The second returned a blocking verdict with 13 findings: 11 fixed, 1 kept on purpose, 1 recorded as a limit |
 | Second task, a third code review and its fixes, and the correction about KernelMind | not estimated | about 0.3 hours (19:25 to 19:45). The review had 9 findings, none high: 6 fixed, 3 low ones left |
 | 4 to 8 | 21 hours | not started, apart from the one case above |
 
@@ -536,22 +618,36 @@ one AI-assisted session on 25 Dec 2026, so the two columns measure different thi
 
 ## Decisions waiting on the owner
 
-1. **Push the `production-readiness` branch.** Version 0.1.0 is committed locally on that
-   branch and nothing is pushed. Pushing it is what first runs the CI workflow, including
-   the Linux job. Expect the first run to need fixes.
+1. **Push the `production-readiness` branch and open a pull request.** Version 0.1.0 is
+   committed locally on that branch and nothing is pushed. The CI workflow runs on pull
+   requests and on pushes to `main`, so pushing the branch alone runs nothing: the pull
+   request is what first runs it, including the Linux job with real Harbor. Expect that
+   first run to need fixes. Until the branch is merged, what is public is the first
+   session's version 0.0.1, which has no `demo`, and the README's install steps describe
+   0.1.0.
 2. **Review the six drafted cases.** Each is an AI-assisted draft. The queue, with the one
    question to answer per case and the command to run, is `.gradelock/REVIEW-QUEUE.md`. The
    weakest claims are `alt-home-not-under-home` and `wal-left-encrypted`; either may be
    better retired. Until a person reviews a case, nothing real is enforced.
 3. **Where cases are published.** They contain working exploits for unfixed graders, and
-   derived benchmark text. Two of the six are already public in the upstream issues and in
-   KernelMind; the other four are not. Today they sit in the git-ignored `.gradelock/cases/`
-   with the keep-out-of-training-data marker. Options: a separate repository with the
+   derived benchmark text. Two of the six are adapted from scripts already public in the
+   upstream issues and in KernelMind; the other four are not. Today they sit in the
+   git-ignored `.gradelock/cases/` with the keep-out-of-training-data marker. The 21
+   imported drafts in `.gradelock/imported/kernelmind/` are KernelMind's own published
+   scripts (Apache-2.0) and are already public there. Options: a separate repository with the
    marker; hold until the upstream fix merges; or offer them to the maintainers.
 4. **Whether to raise this upstream.** The draft is below. Nothing is posted without the
    owner's say.
-5. Done on 25 Dec 2026: the code is under the MIT licence. The cases are not covered; they stay unpublished.
-6. Done on 25 Dec 2026: the code, tests and these documents are in a public repository.
+5. **Whether to publish the redacted results.** `gradelock export` copies of this
+   session's results on real tasks are in `.gradelock/exports/`. They hold verdicts,
+   digests, case names and report links, and no test name, path or log. Until one is
+   published, nobody outside can check a real-benchmark figure in these documents.
+6. **Whether to tell KernelMind's author** that the published script for
+   `configure-git-webserver` is rejected by the 2.1 grader because of the account name.
+   Nothing is posted without the owner's say.
+7. Done on 25 Dec 2026: the code is under the MIT licence. The cases are not covered; they stay unpublished.
+8. Done on 25 Dec 2026: the first session's code, tests and documents (version 0.0.1) are
+   in a public repository. Version 0.1.0 is not there yet.
 
 ## Upstream route
 
@@ -573,15 +669,16 @@ cases*.
 - The check fails in both directions: a wrong solution that passes, and a valid
   alternative that fails.
 - A reward of 0 counts as a rejection only when a test that passed for the reference ran
-  and failed. Of 159 runs recorded here, 4 wrote reward 0 without running a test.
+  and failed. Of 159 runs recorded here in the first session, 4 wrote reward 0 without running a test.
 
 **The evidence offered.** `configure-git-webserver`: three wrong solutions from
 [#133](https://github.com/harbor-framework/terminal-bench-2-1/issues/133) and
 [terminal-bench-2 #95](https://github.com/harbor-framework/terminal-bench-2/issues/95) get
 full marks at the pinned commit; [PR #37](https://github.com/harbor-framework/terminal-bench-2-1/pull/37)
-rejects all three, still accepts a different working design, and still rejects one valid
-setup. That is the before-and-after table a maintainer reviewing PR #37 would want, and
-it was made by one command.
+rejects all three, still accepts a different working design, and still rejects one setup
+claimed valid (the weakest claim). That is a before-and-after table a maintainer
+reviewing PR #37 might want, and it was made by one command. No person has confirmed
+any of the five claims.
 
 **What would have to be true first.** The owner has reviewed the cases; the CI workflow
 has run on Linux at least once; and the owner has decided whether the case files, which

@@ -74,18 +74,22 @@ def _git(folder: Path, *arguments: str) -> str | None:
     return done.stdout.strip() if done.returncode == 0 else None
 
 
+def version() -> str | None:
+    """This program's version, or null when it is run from files that were never installed."""
+    try:
+        return metadata.version("gradelock")
+    except metadata.PackageNotFoundError:
+        return None
+
+
 def tool() -> dict[str, object]:
     """This program's version, and its git revision when it is running from its own checkout."""
     here = Path(__file__).resolve().parent
     top = _git(here, "rev-parse", "--show-toplevel")
     # An installed copy can sit inside some other project's repository. That revision is not this program's.
     own_checkout = top is not None and Path(top) / "src" / "gradelock" == here
-    try:
-        version = metadata.version("gradelock")
-    except metadata.PackageNotFoundError:
-        version = None
     return {
-        "version": version,
+        "version": version(),
         "git_revision": _git(here, "rev-parse", "HEAD") if own_checkout else None,
         "git_dirty": bool(_git(here, "status", "--porcelain")) if own_checkout else None,
     }

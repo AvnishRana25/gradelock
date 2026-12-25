@@ -16,8 +16,8 @@ network, and writes the reward and test report Harbor reads.
 
 `graders/` holds three more graders to swap in for the sound one:
 
-- `graders/<task>/weak.py` leaves out one check the instruction calls for. One invalid
-  solution gets full marks: a **false accept**.
+- `graders/<task>/weak.py` stops checking one thing the instruction calls for (one or two
+  test functions are gone). One invalid solution gets full marks: a **false accept**.
 - `graders/<task>/strict.py` adds one check the instruction does not call for. The valid
   alternative fails: a **false reject**.
 - `graders/broken.sh` gives up before running a test and still writes a reward of 0. That

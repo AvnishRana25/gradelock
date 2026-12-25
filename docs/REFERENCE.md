@@ -47,8 +47,17 @@ Write these with the commands, not by hand:
 gradelock cases new CASES TASK/CASE --taskset TASKSET --validity invalid \
   --requirement "…" --justification "…" --solve draft.sh
 gradelock cases review CASES TASK/CASE --reviewer "Your Name"
+gradelock cases review CASES TASK/CASE --reviewer "Your Name" --taskset TASKSET   # after the task changed
 gradelock cases list CASES
 ```
+
+`cases review --synthetic` signs a case with no reviewer. It is for a task and solution
+written together, where the claim holds by construction; the bundled examples use it. A
+benchmark's own cases should not: add `--require-reviewed` to the check and a synthetic
+case fails it.
+
+`cases list` reads the case files only. Whether a task has changed since a case was
+reviewed is checked by `replay`, which has the task set in front of it.
 
 | `review.status` | Meaning | Run? | Enforced? |
 |---|---|---|---|
@@ -81,13 +90,16 @@ File names are compared in Unicode NFC form.
 | `solve.sh` edited, or any other file edited, added, removed or renamed | review void: `stale`, not run |
 | `validity`, `requirement` or `justification` changed | review void: `stale`, not run |
 | The case folder renamed, or copied under another name | review void: `stale`, not run. A copy of a reviewed case is not a reviewed case |
-| The task's instruction or environment changed | `stale`, not run |
+| The task's instruction or environment changed | `stale`, not run. Read the task as it is now, then review with `--taskset`, which records the new digests and signs them |
 | The task's grader (`tests/`) changed | nothing: the grader is the thing under test |
 | `[review]` fields, `known_defect`, `[resolution]` changed | nothing: they are not part of the digest |
 
 The last row means the review record does not hash itself, and that recording a known
 defect or resolving one does not undo a review. It also means those fields are not
-protected by the digest. They are protected by the [baseline](#requirements-for-ci).
+protected by the digest. The [baseline](#requirements-for-ci) covers what they decide:
+a case's status, whether it is enforced, and whether it carries an open known defect.
+It does not hold the reviewer's name, the date, the notes or the defect's link, so a
+change to one of those alone goes unnoticed.
 
 Not covered: file modes, and line endings. Keep case files as LF (`* text=auto eol=lf` in
 `.gitattributes`). Also not covered: the task's `task.toml`, which names the image Harbor
@@ -172,7 +184,9 @@ not accept it in this session, no case is judged.
 | 2 | something could not be determined, a requirement was not met, or the command could not run | the comparison cannot vouch for head, or the only regressions are on cases that are not enforced | it could not run |
 
 Exit code 1 is reserved for a confirmed wrong verdict. A crash, a bad argument, a missing
-file and an unreadable case all exit 2.
+file and an unreadable case all exit 2. So does a case that got no verdict, whether or
+not it is enforced: a draft's wrong verdict never fails a run, and a draft that could not
+be judged still leaves the run undetermined.
 
 A results file is announced only after it is written. When nothing could be replayed (no
 case matched, or every matching case is retired) the command exits 2 and writes no file.
@@ -236,7 +250,7 @@ Without these, a run in which nothing was enforced exits 0.
 | `--min-reviewed N` | at least N of the selected cases carry a current review by a person |
 | `--require-reviewed` | every case that is not retired carries one |
 | `--require-task TASK` | TASK has an enforced case (repeatable) |
-| `--require-both-claims` | every task has an enforced valid case and an enforced invalid one |
+| `--require-both-claims` | every task that has a case has an enforced valid one and an enforced invalid one |
 | `--baseline FILE` | every case in FILE is still there, unchanged, no weaker, and not left out of this run |
 
 "Enforced" means: the review is current, there is no open known defect, and the case
@@ -245,7 +259,11 @@ count as enforced or reviewed. Under `--ci` it does not excuse an unresolved fix
 
 `--only` selects what is run. It does not narrow a requirement: "every case" and "every
 task" mean every one found in the cases folder, so leaving a case out of a run is never a
-way to pass.
+way to pass. The price is that a run with a baseline replays every case, every time.
+
+"Every task" means every task that has a case. A task with none is not protected, and no
+requirement notices a change to its grader. `--require-task` names tasks that must have
+an enforced case.
 
 **The baseline.** `gradelock cases lock CASES` writes `gradelock.lock.json`: each case's
 claim, status, content digest and whether it is enforced. With `--baseline`, a run exits
@@ -255,12 +273,25 @@ marked `synthetic`, or was left out with `--only`. `cases lock` refuses to write
 a link.
 
 The baseline protects only if it comes from somewhere the change under test cannot edit.
-In a pull request, read it from the base branch:
+In a pull request, read it from the base branch, and check that the lock file in the pull
+request still lists exactly its cases:
 
 ```bash
-git show "origin/$GITHUB_BASE_REF:cases/gradelock.lock.json" > "$RUNNER_TEMP/trusted.lock.json"
+gradelock cases lock cases --check
+git show "$BASE_SHA:cases/gradelock.lock.json" > "$RUNNER_TEMP/trusted.lock.json"
 gradelock replay cases --taskset . --ci --baseline "$RUNNER_TEMP/trusted.lock.json"
 ```
+
+`cases lock --check` writes nothing and exits 2 when the file is missing, lists no case,
+or differs from the cases as they are now. Without it the base branch's lock can be
+weakened without a case changing: one change empties the file, and the next deletes the
+cases with nothing left to answer to. A baseline that lists no case is refused.
+
+So a pull request that changes, retires or removes an enforced case fails with exit code
+2, even when it writes a new lock: the base branch's lock still says otherwise. That is
+the point, and it means such a change needs a person to say it is meant. The example
+workflow does that with a label only maintainers can add; the pull request's own lock is
+then the baseline. A person with the right to merge past a failed check is the other way.
 
 Each run prints one line of what it protected:
 
@@ -281,7 +312,8 @@ gradelock compare --base-results a/results.json --head-results b/results.json
 | wrong | correct | `fixed` |
 | wrong | wrong | `stable_defect` |
 | correct or wrong | no verdict | `newly_inconclusive` |
-| no verdict | correct or wrong | `previously_inconclusive` |
+| no verdict | correct | `previously_inconclusive` |
+| no verdict | wrong | `wrong_at_head`: not known to be a regression, and not vouched for |
 | no verdict | no verdict | `still_inconclusive` |
 | flaky on either side | | `flaky` |
 | only in head / only in base | | `added` / `removed` |
@@ -296,8 +328,10 @@ Exit 1 on a `regression` that the head run itself failed on (status `FAIL`): a c
 current review, a reference solution, or any case under `--enforce-all`. A regression on a
 draft nobody has reviewed, or on a case an open known defect excuses, is listed as a
 regression and exits 2: its claim was never confirmed, so it is not a confirmed wrong
-verdict. Otherwise 2 on `newly_inconclusive`, `still_inconclusive`, `flaky`, `incompatible`
-or `removed`; otherwise 0. A `stable_defect` exits 0 here: nothing got worse. It is
+verdict. Otherwise 2 on `newly_inconclusive`, `still_inconclusive`, `wrong_at_head`,
+`flaky`, `incompatible` or `removed`; otherwise 0. A case whose task is not there at base,
+because the change adds the task, is `incompatible`: the comparison has nothing to set it
+against. A `stable_defect` exits 0 here: nothing got worse. It is
 `replay`'s job to fail on it.
 
 `comparison.json` holds `schema_version`, `exit_code` and one `{case_id, base, head,
@@ -305,7 +339,9 @@ change, note, enforced}` per case.
 
 ## The results file
 
-`results.json`, `schema_version` 2. What cannot be found out is `null`, never guessed.
+`results.json`, `schema_version` 2. What cannot be found out is `null`, never guessed. A
+task set that sits untracked inside some other repository has no commit of its own, so
+its commit is `null`.
 
 | Field | Holds |
 |---|---|
@@ -344,8 +380,9 @@ them:
 - kept: versions, digests, settings, coverage, and for every case its claim, outcome,
   status, review state and dates, distribution, and each run's verdict, evidence, reward
   and timing;
-- dropped: every folder path, reviewers' names and notes, reasons, error texts and trial
-  folders;
+- dropped: the folders of every absolute path, reviewers' names and notes, reasons,
+  error texts and trial folders (a relative path on the Harbor command line is kept as
+  written);
 - test names become counts per status, and a status that is not one of `passed`,
   `failed`, `skipped`, `pending` is counted as `other`.
 
@@ -371,6 +408,17 @@ and Gradelock adds no sandbox of its own to Harbor's.
 - A pull request can edit the workflow that checks it, and the baseline file. Protect
   `.github/` and the cases folder with required reviews (a CODEOWNERS entry and branch
   protection), and read the baseline from the base branch.
+- A pull request that changes a task runs its own Dockerfile, solution and grader in the
+  job that judges it, and `task.toml` and the reference solution are in no review's
+  digest. The verdicts on such a pull request are evidence for the person reviewing it.
+  They are not proof against an author who sets out to cheat the check. The throwaway
+  runner protects your machine; only review of the diff protects the result.
+- A test that fails because the network or the runner let it down is a failed test as
+  far as Gradelock can see. Repeat runs follow at once on the same machine, so an outage
+  that fails a test can confirm itself and end in exit code 1.
+- A case claimed invalid is satisfied by any rejection. If its script stops working for
+  a reason of its own, it goes on passing and no longer guards what it was written for.
+  The failed test is named in the output, so a reader can tell.
 - Text from a case file or from inside a container is printed on one line with
   unprintable characters shown as `?`, and is escaped in the Markdown summary.
 - A Harbor job folder that already exists is never read as this run's result.

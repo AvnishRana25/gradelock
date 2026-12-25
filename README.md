@@ -5,8 +5,8 @@ reject known-invalid solutions and accept legitimate alternative implementations
 
 A *grader* is the test script that decides whether an AI agent solved a benchmark task.
 Graders have two kinds of bug: they give full marks to wrong solutions, and they fail
-correct ones. Fixing one kind often causes the other, and nothing checks that a later
-change does not undo the fix.
+correct ones. A fix for one kind can cause the other, and Terminal-Bench's own workflows
+do not check that a later change keeps a fix.
 
 Gradelock keeps a set of **cases**: a solution script plus a claim, reviewed by a person,
 that it is *valid* or *invalid* for the task's written instruction. When a grader changes,
@@ -14,17 +14,20 @@ it replays every case through [Harbor](https://github.com/harbor-framework/harbo
 Terminal-Bench harness, and fails the check if the grader gets a reviewed case wrong.
 
 It is for people who maintain Harbor tasks, and for anyone reviewing a pull request that
-touches a task's tests.
+touches a task's tests. It works on Harbor-format tasks whose grader gives a reward of 0
+or 1, and on nothing else.
 
 **Status: version 0.1.0, early.** The example tasks below are synthetic. On a real
-benchmark it has been tried on two tasks with six drafted cases that no person has
-reviewed yet. The CI workflow in this repository has been written and has not yet run on
-GitHub. See [Measured evidence](#measured-evidence) and [Limitations](#limitations).
+benchmark it has been run on five tasks with sixteen draft cases. No person has reviewed
+one, so on a real task nothing is enforced yet. The CI workflow in this repository has
+been written and has not yet run on GitHub. See [Measured evidence](#measured-evidence)
+and [Limitations](#limitations).
 
 ## What a regression looks like
 
 Output of `gradelock demo`, second scenario. The grader for each example task was
-weakened by leaving out one check, so one wrong solution per task now gets full marks:
+weakened so that one thing the instruction asks for is no longer checked, and one wrong
+solution per task now gets full marks:
 
 ```text
 status  case                                    claim    review     outcome         runs  a/r/u  time
@@ -53,7 +56,8 @@ coverage: 9 enforced, 6 of them graded correctly; 9 selected of 9 found: 0 revie
 
 That is from real Harbor trials in Docker (`gradelock demo --docker`, all three tasks, on
 25 Dec 2026). Without `--docker` the demo plays the same trials back from a recording and
-shows the same table with times near zero.
+shows the same table with times near zero. One recording is kept per solution, so the
+second run of a `FAIL` row is then the same recording played twice.
 
 ## Install
 
@@ -83,9 +87,9 @@ uv run gradelock demo --docker   # the same graders in real Harbor trials, on on
 
 The demo runs three small example tasks against four graders each: a sound one, a weak
 one (a false accept), an over-strict one (a false reject of a valid solution) and a broken
-one (no verdict). It then compares two graders, shows that a case edited after its review
-is no longer trusted, and shows a run with correct verdicts that still fails because no
-person reviewed the cases. It exits 0 only if every scenario comes out as
+one (no verdict). It then compares two graders, shows that a case edited after it was
+signed is no longer trusted, and shows a run with correct verdicts that still fails
+because no person reviewed the cases. It exits 0 only if every scenario comes out as
 [`expected.json`](src/gradelock/examples/expected.json) says.
 
 Without `--docker`, nothing is graded afresh: the demo plays back 39 Harbor trials
@@ -139,7 +143,10 @@ your Docker. Replay a stranger's pull request on a throwaway CI runner, not on y
 machine. See [What replaying a task runs](docs/REFERENCE.md#what-replaying-a-task-runs).
 
 To try all this on the example tasks, `gradelock demo --out demo` leaves `demo/cases` and
-`demo/tasksets/` behind.
+four task sets behind, one per grader: use `demo/tasksets/sound` as `TASKSET`. Replaying
+them runs real Harbor in Docker. The demo prints every command it runs, including the
+`--harbor` option that plays recordings back instead; a new or edited case has no
+recording, and so gets no verdict that way.
 
 ## Creating a reviewed case
 
@@ -152,39 +159,62 @@ uv run gradelock cases review CASES my-task/keeps-last --reviewer "Your Name"
 uv run gradelock cases list CASES
 ```
 
-`cases new` writes a draft with status `proposed`. A draft is run and reported and never
-fails a check. `cases review` records who judged the claim against the instruction and
-signs a digest of the solution files, the claim and the task's instruction and
-environment. Change any of those afterwards and the case is `stale`: reported, not run,
-not trusted, until it is reviewed again. A change to the grader does not make a case
-stale, because the grader is the thing under test.
+`cases new` writes a draft with status `proposed`. A draft is run and reported, and a
+wrong verdict on it never fails a check. (A draft that gets no verdict at all still
+leaves the run undetermined, exit code 2.) `cases review` records who judged the claim
+against the instruction and signs a digest of the solution files, the claim, the case's
+name and the task's instruction and environment. Change any of those afterwards and the
+case is `stale`: reported, not run, not trusted, until it is reviewed again. When it is
+the task's instruction or environment that changed, review with `--taskset TASKSET`, so
+that the review is of the claim against the task as it is now. A change to the grader
+does not make a case stale, because the grader is the thing under test.
 
-Only a person can review. Nothing in Gradelock marks a case reviewed on its own, and the
-bundled example cases are marked `synthetic`, never `reviewed`.
+Only a person can review. Nothing in Gradelock marks a case reviewed on its own.
+`cases review --synthetic` is the one other way to sign a case, and it is for fixtures
+written together with their task, like the bundled examples: it names no reviewer, the
+case is enforced, and it never counts as reviewed. `--require-reviewed` fails a run that
+has one.
 
 Cases written elsewhere can be imported as drafts:
 `gradelock cases import-kernelmind SOURCE CASES --taskset TASKSET` reads a folder laid out
 as `<task>/<case>/solve.sh`, the layout [KernelMind](https://github.com/ishan-nerlekar/KernelMind)
-publishes. Every imported case is `proposed`.
+publishes. Every imported case is `proposed` and still needs its requirement written.
+Run on KernelMind's own checkout it imported 21 of 22 solutions; the other is a task's
+reference solution.
 
 ## CI integration
 
 ```bash
-gradelock replay cases --taskset . --build --ci --require-both-claims --baseline trusted.lock.json
+gradelock cases lock cases --check
+gradelock replay cases --taskset . --build --ci --require-reviewed --require-both-claims --baseline trusted.lock.json
 ```
 
 Without `--ci`, a run in which nothing was enforced exits 0. With it, the run exits 2
-unless at least one enforced case actually ran. `--baseline` takes the list of enforced
-cases written by `gradelock cases lock`, and fails the run if a case was removed, edited,
-demoted or left out. In a pull request, read that file from the base branch, so the
-change under test cannot edit it.
+unless at least one enforced case actually ran. `--require-reviewed` fails a run that
+holds a draft or a `synthetic` case. `--baseline` takes the list of enforced cases written
+by `gradelock cases lock`, and fails the run if a case was removed, edited, demoted or
+left out. In a pull request, read that file from the base branch, so the change under
+test cannot edit it, and run `cases lock --check` so the lock in the pull request still
+lists exactly its cases.
+
+A pull request that changes or retires an enforced case therefore fails on purpose, until
+a maintainer says the change is meant. The example workflow uses a label for that.
 
 - [`docs/examples/grader-check.yml`](docs/examples/grader-check.yml): a workflow for a
-  benchmark repository. It uses `pull_request`, a read-only token and no secrets.
+  benchmark repository. It uses `pull_request`, a read-only token and no secrets. Its
+  shell steps were tried on a scratch repository with recorded trials in place of Docker,
+  against ten kinds of pull request, among them an emptied lock file, a deleted case, a
+  weakened grader and a case swapped and signed again. The Actions syntax has not run.
 - [`.github/workflows/ci.yml`](.github/workflows/ci.yml): this repository's own checks,
   including a Linux job that runs real Harbor and fails if its Docker tests are skipped.
 
 Neither workflow has run on GitHub yet. There is no marketplace action.
+
+What the check does not do: a task with no case is not protected; a pull request that
+changes a task runs its own code in the job that judges it, so its verdicts are evidence
+for a reviewer and not proof; and every pull request that touches a task or a case
+replays every case. See [Requirements for CI](docs/REFERENCE.md#requirements-for-ci) and
+[What replaying a task runs](docs/REFERENCE.md#what-replaying-a-task-runs).
 
 ## Verdicts and exit codes
 
@@ -202,8 +232,9 @@ Neither workflow has run on GitHub yet. There is no marketplace action.
 | `inconclusive`, `infra_failure` | no verdict: a failed run, a grader that ran no test, partial credit |
 | `stale` | the case or its task changed since its review; not run |
 
-A wrong verdict is `FAIL` only on a case whose review is current. On a draft it is
-`suspect`; on a case with an open `known_defect` record it is `known`. A run that did not
+A wrong verdict is `FAIL` only on an enforced case: one whose signature is current,
+from a person's review or a `synthetic` mark. On a draft it is `suspect`; on a case with
+an open `known_defect` record it is `known`. A run that did not
 happen is never a verdict. The full rules, the case format, the known-defect lifecycle,
 `--repeat` and the results file are in [docs/REFERENCE.md](docs/REFERENCE.md).
 
@@ -216,31 +247,65 @@ Harbor trials in five scenarios, 491 seconds of Harbor time, and every scenario 
 as expected: 12 of 12 correct under the sound graders; 3 false accepts under the weak
 ones; 3 false rejects under the strict ones; no verdict at all under the broken one.
 
-**Real: two Terminal-Bench 2.1 tasks, six cases.** All six cases are AI-assisted drafts
-with status `proposed`. No person has reviewed them, so none is enforced.
+**Real: five Terminal-Bench 2.1 tasks, sixteen draft cases, none reviewed.** Every case
+is `proposed`. No person has confirmed a claim, so nothing below is enforced, and in
+Gradelock's own terms each wrong verdict below is a `suspect` or a `known` defect, not a
+failure.
+
+- Six cases were drafted here for two tasks, each with a written requirement: four
+  claimed invalid, two claimed valid. Two of the invalid ones are adapted from scripts
+  [KernelMind](https://github.com/ishan-nerlekar/KernelMind) publishes; the other two
+  were written to exercise the flaw an open report describes.
+- Ten are wrong solutions KernelMind publishes, for five tasks, imported unchanged.
+  Their requirement lines are not written yet.
 
 `configure-git-webserver`, the grader at the pinned commit against the fix proposed
 upstream in [PR #37](https://github.com/harbor-framework/terminal-bench-2-1/pull/37):
 
-| Solution | Claim | Grader today | With the proposed fix |
+| Solution | Claim (unreviewed) | Grader today | With the proposed fix |
 |---|---|---|---|
 | The task's reference solution | valid | accepted | accepted |
-| Three wrong solutions from two open reports | invalid | **all accepted** | all rejected |
+| Three solutions drafted after two open reports | invalid | **all accepted** | all rejected |
 | A different, working design (Python web server) | valid | accepted | accepted |
-| The reference design with the account's home directory moved | valid | **rejected** | **rejected** |
+| The reference design with the account's home directory moved | valid, the weakest claim | **rejected** | **rejected** |
 
-`db-wal-recovery`: the wrong solution published in an open report leaves the database
-unreadable and is **accepted** today. With the one test that report suggests added, it is
-rejected and the reference solution is still accepted.
+One `gradelock compare` command made that table: 17 Harbor runs in 36 minutes, "3 fixed,
+2 stable correct, 1 stable defect", exit code 0.
 
-So four wrong solutions from three open upstream reports reproduce as false accepts, the
-proposed fix rejects the three it targets, and it leaves one false reject in place.
+KernelMind's scripts, replayed at the pinned commit (16 Harbor runs, 12 minutes):
+
+| Task | Scripts | Given full marks | Open report in terminal-bench-2 |
+|---|---|---|---|
+| `git-leak-recovery` | 2 | 2 | #93 |
+| `openssl-selfsigned-cert` | 4 | 4 | #101 |
+| `regex-log` | 2 | 2 | #92 |
+| `db-wal-recovery` | 1 | 1 | #96 |
+| `configure-git-webserver` | 1 | 0 | #95 |
+
+The last row is the one that differs. That script makes an account called `git`; the 2.1
+instruction and grader use `user`; so the grader's own push fails and the script is
+rejected, twice, by a test the output names. The flaw is still there: the same idea with
+the account renamed is one of the six drafts, and gets full marks. A stored case went
+out of date when its task changed, and the replay showed why.
+
+`db-wal-recovery`: the draft made here leaves the database's own WAL file unreadable and
+gets full marks, 7 of 7 tests. Whether the instruction rules that out is arguable. In the
+first session, on earlier code, one run with the test the report suggests added locally
+rejected it. That was not repeated.
+
+So at the pinned commit 13 scripts claimed invalid get full marks, on five tasks, after
+six open upstream reports: 4 drafted here and 9 of KernelMind's. The fix proposed for one
+task rejects the three scripts it targets and leaves one rejection of a solution claimed
+valid in place.
 
 - None of these defects is a new discovery. Each was reported upstream by someone else
   first. Nothing has been posted upstream from this project.
-- Of 159 Harbor runs recorded on real tasks, 19 gave no verdict: Docker not answering, a
-  download that timed out, an image that no longer builds. Each is reported as
-  undetermined, never as a rejection.
+- No real case is reviewed, so no real run has exited 1 under the default rules. The
+  one real exit 1 on record is from the first session, on earlier code, with the three
+  invalid drafts force-enforced (`--enforce-all`) against the unfixed grader.
+- Of 194 Harbor runs on real tasks, 19 gave no verdict, all among the first session's
+  159: Docker not answering, a download that timed out, an image that no longer builds.
+  Each is reported as undetermined, never as a rejection.
 - `gradelock discover`, which removes one step at a time from a reference solution, was
   measured on 6 tasks: 69 shortened solutions, 27 accepted by the grader, **none judged a
   grader defect** (by an AI-assisted reading no person has checked). It found none of the
@@ -248,17 +313,28 @@ proposed fix rejects the three it targets, and it leaves one false reject in pla
 
 The cases, run logs and benchmark files are not in this repository: task files ask to be
 kept out of training data, and the cases are working exploits for graders that are not yet
-fixed. Method and every run are in [docs/PLAN.md](docs/PLAN.md).
+fixed. So the real-benchmark figures above cannot be checked from this repository alone.
+The method and summary tables are in [docs/PLAN.md](docs/PLAN.md); the per-run records
+are not published.
 
 ## Limitations
 
-- Real-benchmark evidence is two tasks and six unreviewed drafts. That is a demonstration,
-  not a corpus.
-- Never run on Linux or in CI. The workflows are written and untested.
+- Real-benchmark evidence is five tasks and sixteen unreviewed drafts, ten of them
+  another project's published scripts. That is a demonstration, not a corpus, and on a
+  real task nothing has been enforced yet.
+- No grader change that was merged upstream has been shown flipping a case. The one
+  before-and-after comparison is against a pull request that is still open.
+- Neither workflow has run on GitHub. LINUX_PLACEHOLDER
+- Written with an AI coding assistant in two sessions on one day. The code reviews the
+  plan mentions were made by AI review agents, not by people.
 - Only Harbor 0.31.0 is tested. Gradelock reads the files Harbor leaves on disk, which
   Harbor does not promise to keep stable.
 - Only graders that give 0 or 1 are judged. Partial credit is reported as no verdict.
 - A grader that writes no test report can show an acceptance and never a rejection.
+- A case claimed invalid is satisfied by any rejection. A script that stops working for a
+  reason of its own goes on passing; the table above has a live example.
+- A test that fails because the network or the runner let it down is a failed test as
+  far as Gradelock can see, and repeat runs follow at once, so an outage can end in exit 1.
 - A review proves a case has not changed since it was signed. It does not prove who
   signed it: anyone who can edit the file can write a name.
 - By default a verdict seen once and as anticipated is final, so a grader that is wrong
@@ -266,8 +342,12 @@ fixed. Method and every run are in [docs/PLAN.md](docs/PLAN.md).
   probability.
 - The digest of the image a trial ran in is not recorded, and graders that fetch tools
   from the network can differ from run to run.
+- Not every task can be replayed everywhere. Of eight tasks drawn at random for the
+  `discover` measurement, two could not be used on this machine: one reference solution
+  fails here, and one image no longer builds.
 - The recorded demo shows what Harbor did on 25 Dec 2026. It does not test your Docker.
-- Every case costs a person's time to write and review.
+- Every case costs a person's time to write and review, and to review again when its
+  task's instruction changes. That time has not been measured.
 
 ## Related work
 
@@ -275,20 +355,25 @@ Gradelock is not the first tool here and does not claim to be.
 
 - [KernelMind](https://github.com/ishan-nerlekar/KernelMind) already keeps wrong
   solutions for Terminal-Bench tasks and a script that replays them through Harbor before
-  and after a fix. Two of the six real cases here come from its published reports.
+  and after a fix. Ten of the sixteen real cases here are its published scripts, and two
+  more are adapted from them.
 - [Aethens](https://github.com/beastrog/aethens) is the closest in idea: it replays
-  labelled valid and invalid candidates, records where each label came from, and ships a
-  GitHub Action. It uses its own runner.
+  labelled valid and invalid candidates, records where each label came from, exits 1, and
+  ships a GitHub Action. It uses its own runner.
 - [rlgate](https://github.com/deepak-foundryai/rlgate),
   [graderproof](https://github.com/raj200501/graderproof) and
   [BenchJack](https://github.com/benchjack/benchjack) look for grader weaknesses.
   Gradelock does not find bugs; it starts once one is known.
-- Harbor's own `regrade` commands re-run a verifier on recorded artifacts.
+- [envcheck-findings](https://github.com/tokenless-ai/envcheck-findings) publishes
+  findings with a reproduction script and expected rewards each.
+- Harbor's own `regrade` commands re-run a verifier on recorded artifacts, and a draft
+  pull request in Harbor ("add cases to test verifiers", #3598) is the nearest upstream
+  work. If that lands and grows, Gradelock should become a contribution to it.
 
-What Gradelock adds is narrow: a stated valid-or-invalid claim per case, a review bound
-to the exact files it covered, a check that fails in both directions with an exit code,
-and all of it on unmodified Harbor. Sources and details are in
-[docs/RESEARCH.md](docs/RESEARCH.md).
+No one idea in Gradelock is new. What it puts together is a stated valid-or-invalid
+claim per case, a review bound to the exact files it covered, a check that fails in both
+directions, and all of it on unmodified Harbor. Whether that is enough to be a separate
+tool is unproven. Sources and details are in [docs/RESEARCH.md](docs/RESEARCH.md).
 
 ## Licence and contributing
 
@@ -300,6 +385,10 @@ uv run pytest -m "not docker"                 # fast tests
 uv run pytest -m docker                       # real Harbor on a tiny hand-written task; needs Docker
 uv run ruff check . && uv run ruff format --check .
 ```
+
+Where each module is, and the rules the project keeps, are in [CLAUDE.md](CLAUDE.md)
+under "Layout" and "Rules". The verdict rules read top to bottom: `judge` in `harbor.py`,
+then `settle`, `_outcome`, `_status` and `exit_code` in `replay.py`, then `policy.py`.
 
 Issues and pull requests are welcome. Two rules: never commit a benchmark's task files or
 anything derived from them, and never mark a case `reviewed` that a person has not read

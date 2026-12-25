@@ -19,7 +19,8 @@ FIXED = "fixed"  # graded wrongly at base, correctly at head
 STABLE_CORRECT = "stable_correct"
 STABLE_DEFECT = "stable_defect"  # graded wrongly in both: a defect that is still there
 NEWLY_INCONCLUSIVE = "newly_inconclusive"
-PREVIOUSLY_INCONCLUSIVE = "previously_inconclusive"  # no verdict at base, one at head
+PREVIOUSLY_INCONCLUSIVE = "previously_inconclusive"  # no verdict at base, graded correctly at head
+WRONG_AT_HEAD = "wrong_at_head"  # no verdict at base, graded wrongly at head: not known to be a regression
 STILL_INCONCLUSIVE = "still_inconclusive"
 FLAKY = "flaky"
 INCOMPATIBLE = "incompatible"  # something other than the grader differs, so the pair proves nothing
@@ -35,12 +36,12 @@ TRANSITIONS = {
     (WRONG, WRONG): STABLE_DEFECT,
     (WRONG, UNKNOWN): NEWLY_INCONCLUSIVE,
     (UNKNOWN, CORRECT): PREVIOUSLY_INCONCLUSIVE,
-    (UNKNOWN, WRONG): PREVIOUSLY_INCONCLUSIVE,
+    (UNKNOWN, WRONG): WRONG_AT_HEAD,
     (UNKNOWN, UNKNOWN): STILL_INCONCLUSIVE,
 }
 # Changes that leave the comparison unable to say the head grader is no worse than the base.
-UNSETTLED = (NEWLY_INCONCLUSIVE, STILL_INCONCLUSIVE, FLAKY, INCOMPATIBLE, REMOVED)
-EXPLAINED_BY_HEAD = (REGRESSION, NEWLY_INCONCLUSIVE, STILL_INCONCLUSIVE, FLAKY)
+UNSETTLED = (NEWLY_INCONCLUSIVE, STILL_INCONCLUSIVE, WRONG_AT_HEAD, FLAKY, INCOMPATIBLE, REMOVED)
+EXPLAINED_BY_HEAD = (REGRESSION, NEWLY_INCONCLUSIVE, STILL_INCONCLUSIVE, WRONG_AT_HEAD, FLAKY)
 ABSENT = "-"
 TASK_PARTS = (
     ("instruction_sha256", "instruction"),

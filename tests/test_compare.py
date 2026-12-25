@@ -21,7 +21,9 @@ def expected_change(base: str, head: str) -> str:
         return "stable_correct" if head in CORRECT else "regression" if head in WRONG else "newly_inconclusive"
     if base in WRONG:
         return "fixed" if head in CORRECT else "stable_defect" if head in WRONG else "newly_inconclusive"
-    return "still_inconclusive" if head in UNKNOWN else "previously_inconclusive"
+    if head in UNKNOWN:
+        return "still_inconclusive"
+    return "previously_inconclusive" if head in CORRECT else "wrong_at_head"
 
 
 def row(
@@ -71,6 +73,7 @@ def test_every_pair_of_outcomes_is_named(base: str, head: str) -> None:
         ("added", replay.EXIT_OK),
         ("regression", replay.EXIT_REGRESSION),
         ("newly_inconclusive", replay.EXIT_UNDETERMINED),
+        ("wrong_at_head", replay.EXIT_UNDETERMINED),  # the base run cannot say it was ever right
         ("still_inconclusive", replay.EXIT_UNDETERMINED),
         ("flaky", replay.EXIT_UNDETERMINED),
         ("incompatible", replay.EXIT_UNDETERMINED),
@@ -183,3 +186,14 @@ def test_a_task_run_in_a_different_environment_is_incompatible(setting: dict) ->
     (change,) = compare.compare(base, head)
 
     assert change.change == "incompatible" and "task.toml" in change.note
+
+
+def test_a_wrong_verdict_at_head_is_not_vouched_for_just_because_the_base_run_gave_none() -> None:
+    """A base run lost to an outage used to make compare exit 0 on a head run that failed."""
+    base = record(row("infra_failure", status="undetermined"))
+    head = record(row("false_accept", status="FAIL", reason="reward 1, 3 of 3 tests reported"))
+
+    (change,) = compare.compare(base, head)
+
+    assert (change.change, compare.exit_code([change])) == ("wrong_at_head", replay.EXIT_UNDETERMINED)
+    assert "reward 1" in change.note
