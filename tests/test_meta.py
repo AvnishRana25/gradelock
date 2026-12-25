@@ -232,3 +232,33 @@ def test_a_status_the_container_made_up_is_not_exported(record: dict) -> None:
     shared = meta.export(made_up)
 
     assert shared["results"][-1]["runs"][0]["tests"] == {"other": 1, "passed": 1}
+
+
+VARIES_BY_RUN = ("started_at", "finished_at", "duration_sec", "seconds", "trial_dir")
+
+
+def without_times(value: object) -> object:
+    if isinstance(value, dict):
+        return {key: without_times(item) for key, item in value.items() if key not in VARIES_BY_RUN}
+    return [without_times(item) for item in value] if isinstance(value, list) else value
+
+
+def test_two_runs_of_the_same_cases_write_the_same_record_apart_from_times(
+    make_task: Callable, make_case: Callable, replay_args: Callable, tmp_path: Path
+) -> None:
+    """The record is the machine-readable result. Nothing in it may depend on the order things happened to load."""
+    taskset = make_task(grader=GRADE_ONLY_A)
+    for name in ("zeta", "alpha", "mid"):
+        cases_dir = make_case(name, "invalid", SOLVE_ONLY_A, taskset)
+
+    assert main(replay_args(cases_dir, taskset, "--ci")) == 1
+    assert main(replay_args(cases_dir, taskset, "--ci")) == 1
+
+    first, second = (json.loads(path.read_text()) for path in results_files(tmp_path))
+    assert without_times(first) == without_times(second)
+    assert [row["case_id"] for row in first["results"]] == [
+        f"{TASK_NAME}/(reference)",
+        f"{TASK_NAME}/alpha",
+        f"{TASK_NAME}/mid",
+        f"{TASK_NAME}/zeta",
+    ]

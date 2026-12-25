@@ -138,6 +138,32 @@ def _policy(args: argparse.Namespace) -> policy.Policy:
     )
 
 
+def _how_it_was_run(
+    args: argparse.Namespace, ref: str | None, results: tuple[replay.CaseResult, ...]
+) -> dict[str, object]:
+    """What someone needs to know to make the same run again."""
+    return {
+        "gradelock": meta.tool(),
+        "harbor": {
+            "command": shlex.join(meta.redact(shlex.split(args.harbor))),
+            "version": meta.harbor_version(args.harbor),
+            "args": meta.redact(_harbor_args(args)),
+        },
+        "host": meta.host(),
+        "taskset": meta.taskset(args.taskset, ref),
+        "execution": {
+            "only": args.only,
+            "confirm": args.confirm,
+            "repeat": args.repeat,
+            "max_runs": args.max_runs,
+            "runs_made": sum(len(result.runs) for result in results),
+            "require_test_evidence": args.require_test_evidence,
+            "enforce_all": args.enforce_all,
+            "max_memory_mb": args.max_memory_mb,
+        },
+    }
+
+
 def _run_replay(args: argparse.Namespace, ref: str | None) -> tuple[int, dict[str, object] | None, str]:
     """Replay the selected cases against the graders at one revision.
 
@@ -176,25 +202,8 @@ def _run_replay(args: argparse.Namespace, ref: str | None) -> tuple[int, dict[st
         "started_at": _utc(started),
         "finished_at": _utc(finished),
         "duration_sec": round(finished - started, 1),
-        "gradelock": meta.tool(),
-        "harbor": {
-            "command": shlex.join(meta.redact(shlex.split(args.harbor))),
-            "version": meta.harbor_version(args.harbor),
-            "args": meta.redact(_harbor_args(args)),
-        },
-        "host": meta.host(),
-        "taskset": meta.taskset(args.taskset, ref),
+        **_how_it_was_run(args, ref, results),
         "tasks": {task: digests for task, (digests, _) in replayed.items()},
-        "execution": {
-            "only": args.only,
-            "confirm": args.confirm,
-            "repeat": args.repeat,
-            "max_runs": args.max_runs,
-            "runs_made": sum(len(result.runs) for result in results),
-            "require_test_evidence": args.require_test_evidence,
-            "enforce_all": args.enforce_all,
-            "max_memory_mb": args.max_memory_mb,
-        },
         "policy": {**dataclasses.asdict(rules), "baseline": str(args.baseline) if args.baseline else None},
         "coverage": coverage,
         "policy_problems": list(unmet),
@@ -616,13 +625,7 @@ def _add_case_commands(commands: argparse._SubParsersAction) -> None:
     command.set_defaults(handler=_cases_lock)
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        prog="gradelock",
-        description="Regression testing for AI benchmark graders: replay reviewed valid and invalid solutions "
-        "through Harbor, and fail when a grader gets one wrong.",
-    )
-    commands = parser.add_subparsers(dest="command", required=True)
+def _add_replay_commands(commands: argparse._SubParsersAction) -> None:
     command = commands.add_parser(
         "replay",
         help="grade every case with Harbor and compare the verdicts with the reviewed claims",
@@ -653,8 +656,8 @@ def main(argv: list[str] | None = None) -> int:
     _add_run_options(command, DEFAULT_CONFIRM, taskset_required=False)
     command.set_defaults(handler=_compare, **NO_POLICY)
 
-    _add_case_commands(commands)
 
+def _add_other_commands(commands: argparse._SubParsersAction) -> None:
     command = commands.add_parser("export", help="print a copy of a results file that is safe to publish")
     command.add_argument("results", type=Path)
     command.add_argument("--output", type=Path)
@@ -687,6 +690,17 @@ def main(argv: list[str] | None = None) -> int:
     _add_run_options(command, 1)
     command.set_defaults(handler=_discover)
 
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="gradelock",
+        description="Regression testing for AI benchmark graders: replay reviewed valid and invalid solutions "
+        "through Harbor, and fail when a grader gets one wrong.",
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    _add_replay_commands(commands)
+    _add_case_commands(commands)
+    _add_other_commands(commands)
     args = parser.parse_args(argv)
     try:
         return args.handler(args)
