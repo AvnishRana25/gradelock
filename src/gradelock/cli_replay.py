@@ -1,0 +1,343 @@
+"""The `replay` and `compare` commands: run the cases, save the record, and report what changed."""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import fnmatch
+import hashlib
+import itertools
+import json
+import shlex
+import sys
+import time
+import tomllib
+from collections.abc import Iterator
+from datetime import date
+from pathlib import Path
+
+from gradelock import compare, harbor, meta, policy, replay, report
+from gradelock.cases import RETIRED, Case, CaseError, file_digest, load_cases, tree_digest
+from gradelock.cli_common import (
+    EXIT_USAGE_ERROR,
+    add_run_options,
+    append,
+    at_least_one,
+    fail,
+    harbor_args,
+    new_run_dir,
+    not_negative,
+)
+
+DEFAULT_CONFIRM = 2
+RESULTS_SCHEMA_VERSION = compare.RECORD_SCHEMA_VERSION
+NO_POLICY = {
+    "ci": False,
+    "min_enforced": 0,
+    "min_reviewed": 0,
+    "require_reviewed": False,
+    "require_task": [],
+    "require_both_claims": False,
+    "baseline": None,
+}
+NOT_THE_SOLUTIONS_SETTINGS = ("verifier", "metadata")  # tables of task.toml that say nothing about how a solution runs
+
+
+def _utc(seconds: float) -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(seconds))
+
+
+def _task_environment(task_dir: Path) -> dict[str, object]:
+    try:
+        environment = tomllib.loads((task_dir / "task.toml").read_text()).get("environment")
+    except (OSError, ValueError):
+        return {}
+    return environment if isinstance(environment, dict) else {}
+
+
+def _declared_memory_mb(task_dir: Path) -> float:
+    memory_mb = _task_environment(task_dir).get("memory_mb")
+    return float(memory_mb) if isinstance(memory_mb, (int, float)) else 0.0
+
+
+def _settings_digest(task_dir: Path) -> str | None:
+    """A digest of task.toml without its verifier and metadata tables: what a solution runs in, and for how long."""
+    try:
+        settings = tomllib.loads((task_dir / "task.toml").read_text())
+    except (OSError, ValueError):
+        return None
+    kept = {key: value for key, value in settings.items() if key not in NOT_THE_SOLUTIONS_SETTINGS}
+    return hashlib.sha256(json.dumps(kept, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def _task_digests(task_dir: Path) -> dict[str, object]:
+    """Digests of what was graded. The grader is the thing under test, so its digest goes with every result."""
+    task_toml = task_dir / "task.toml"
+    return {
+        "instruction_sha256": file_digest(task_dir / "instruction.md"),
+        "environment_sha256": tree_digest(task_dir / "environment"),
+        "tests_sha256": tree_digest(task_dir / "tests"),
+        "solution_sha256": tree_digest(task_dir / "solution"),
+        "task_toml_sha256": file_digest(task_toml) if task_toml.is_file() else None,
+        "settings_sha256": _settings_digest(task_dir),
+        # Without --build Harbor pulls this image. Its tag can be moved, so it is recorded, not trusted.
+        "docker_image": str(_task_environment(task_dir).get("docker_image", "")),
+        # Harbor removes the image when a trial ends, so the digest it ran cannot be looked up afterwards.
+        "docker_image_digest": None,
+    }
+
+
+def _replay_task(
+    args: argparse.Namespace, ref: str | None, task: str, cases: list[Case], run_dir: Path, made: Iterator[int]
+) -> tuple[dict[str, object], tuple[replay.CaseResult, ...]]:
+    """Replay one task's cases. Returns the digests of what was graded, and the results."""
+    task_dir = replay.task_at(args.taskset, task, ref, run_dir / "tasks")
+    if task_dir is None or not (task_dir / "instruction.md").is_file():
+        where = f"{args.taskset} at {ref}" if ref else str(args.taskset)
+        missing = f"task {task} was not found in {where}"
+        return {}, tuple(replay.not_run(case, replay.STALE, missing) for case in cases)
+    digests = _task_digests(task_dir)
+    for reach in harbor.host_reach(task_dir):
+        print(f"warning: {task}: {reach}. Replay it only if you trust whoever wrote it.", file=sys.stderr)
+    memory_mb = _declared_memory_mb(task_dir)
+    if args.max_memory_mb and memory_mb > args.max_memory_mb:
+        reason = f"the task asks for {memory_mb:g} MB of memory; the limit given here is {args.max_memory_mb:g} MB"
+        return digests, tuple(replay.not_run(case, replay.UNSUPPORTED, reason) for case in cases)
+
+    def run(solution_dir: Path, name: str) -> harbor.Observation:
+        if args.max_runs and next(made) > args.max_runs:
+            raise replay.BudgetExhausted
+        print(f"  running {name} ...", file=sys.stderr, flush=True)
+        return harbor.run_solution(task_dir, solution_dir, run_dir, name, args.harbor, harbor_args(args))
+
+    results = replay.replay_task(
+        task_dir, cases, run, args.confirm, args.enforce_all, args.repeat, args.require_test_evidence
+    )
+    return digests, results
+
+
+def _policy(args: argparse.Namespace) -> policy.Policy:
+    return policy.Policy(
+        ci=args.ci,
+        min_enforced=args.min_enforced,
+        min_reviewed=args.min_reviewed,
+        require_reviewed=args.require_reviewed,
+        require_tasks=tuple(args.require_task),
+        require_both_claims=args.require_both_claims,
+        baseline=policy.read_lock(args.baseline) if args.baseline else None,
+    )
+
+
+def _how_it_was_run(
+    args: argparse.Namespace, ref: str | None, results: tuple[replay.CaseResult, ...]
+) -> dict[str, object]:
+    """What someone needs to know to make the same run again."""
+    return {
+        "gradelock": meta.tool(),
+        "harbor": {
+            "command": shlex.join(meta.redact(shlex.split(args.harbor))),
+            "version": meta.harbor_version(args.harbor),
+            "args": meta.redact(harbor_args(args)),
+        },
+        "host": meta.host(),
+        "taskset": meta.taskset(args.taskset, ref),
+        "execution": {
+            "only": args.only,
+            "confirm": args.confirm,
+            "repeat": args.repeat,
+            "max_runs": args.max_runs,
+            "runs_made": sum(len(result.runs) for result in results),
+            "require_test_evidence": args.require_test_evidence,
+            "enforce_all": args.enforce_all,
+            "max_memory_mb": args.max_memory_mb,
+        },
+    }
+
+
+def _run_replay(args: argparse.Namespace, ref: str | None) -> tuple[int, dict[str, object] | None, str]:
+    """Replay the selected cases against the graders at one revision.
+
+    Returns the exit code, the record that was saved, and a Markdown report. When nothing
+    could be replayed the record is None, and no file has been written or announced.
+    """
+    if ref and ref.startswith("-"):
+        return fail(f"{ref!r} is not a git revision"), None, ""
+    try:
+        discovered = load_cases(args.cases_dir)
+        rules = _policy(args)
+    except (CaseError, policy.PolicyError) as error:
+        return fail(str(error)), None, ""
+    selected = [case for case in discovered if fnmatch.fnmatch(case.id, args.only)]
+    # A retired case is kept on file but never run or reported, whatever happens to its task.
+    active = [case for case in selected if case.review_status != RETIRED]
+    if not selected:
+        return fail(f"no cases under {args.cases_dir} match {args.only!r}"), None, ""
+    if not active:
+        return fail(f"all {len(selected)} matching cases are retired, so there is nothing to replay"), None, ""
+    today = date.today()
+    started = time.time()
+    run_dir = new_run_dir(args.runs_dir)
+    made = itertools.count(1)
+    replayed = {
+        task: _replay_task(args, ref, task, [case for case in active if case.task == task], run_dir, made)
+        for task in sorted({case.task for case in active})
+    }
+    results = tuple(result for _, task_results in replayed.values() for result in task_results)
+    coverage = policy.coverage(discovered, selected, results, today)
+    unmet = policy.problems(rules, discovered, selected, results, today)
+    code = policy.exit_code(results, unmet)
+    finished = time.time()
+    record = {
+        "schema_version": RESULTS_SCHEMA_VERSION,
+        "started_at": _utc(started),
+        "finished_at": _utc(finished),
+        "duration_sec": round(finished - started, 1),
+        **_how_it_was_run(args, ref, results),
+        "tasks": {task: digests for task, (digests, _) in replayed.items()},
+        "policy": {**dataclasses.asdict(rules), "baseline": str(args.baseline) if args.baseline else None},
+        "coverage": coverage,
+        "policy_problems": list(unmet),
+        "exit_code": code,
+        "results": [
+            {**dataclasses.asdict(result), "distribution": replay.distribution(result.runs)} for result in results
+        ],
+    }
+    run_dir.mkdir(parents=True, exist_ok=True)
+    (run_dir / "results.json").write_text(json.dumps(record, indent=1))
+    print(report.render(results, coverage, unmet))
+    print(f"results: {run_dir / 'results.json'}")
+    title = f"Gradelock replay at {ref}" if ref else "Gradelock replay"
+    return code, record, report.markdown(title, results, coverage, unmet, code)
+
+
+def _replay(args: argparse.Namespace) -> int:
+    code, _, summary = _run_replay(args, args.ref)
+    return append(args.summary if summary else None, summary, code)
+
+
+def _records_to_compare(args: argparse.Namespace) -> tuple[object, object] | int:
+    """The base and head records: read from two saved files, or made now by replaying at two revisions."""
+    if args.base_results or args.head_results:
+        if not (args.base_results and args.head_results):
+            return fail("give both --base-results and --head-results")
+        try:
+            return tuple(json.loads(path.read_text()) for path in (args.base_results, args.head_results))
+        except (OSError, ValueError) as error:
+            return fail(f"a results file cannot be read: {error}")
+    if not (args.cases_dir and args.taskset and args.base):
+        return fail("give a cases folder with --taskset and --base, or give --base-results and --head-results")
+    print(f"base: the graders at {args.base}")
+    _, base, _ = _run_replay(args, args.base)
+    print(f"\nhead: the graders {'at ' + args.head if args.head else 'in the working tree'}")
+    _, head, _ = _run_replay(args, args.head)
+    if base is None or head is None:
+        return EXIT_USAGE_ERROR
+    return base, head
+
+
+def _compare(args: argparse.Namespace) -> int:
+    records = _records_to_compare(args)
+    if isinstance(records, int):
+        return records
+    try:
+        changes = compare.compare(*records)
+    except compare.CompareError as error:
+        return fail(str(error))
+    code = compare.exit_code(changes)
+    output = args.output or new_run_dir(args.runs_dir, "-compare") / "comparison.json"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    comparison = {
+        "schema_version": RESULTS_SCHEMA_VERSION,
+        "exit_code": code,
+        "changes": [dataclasses.asdict(change) for change in changes],
+    }
+    output.write_text(json.dumps(comparison, indent=1))
+    print("\n" + report.render_comparison(changes))
+    print(f"comparison: {output}")
+    return append(args.summary, report.markdown_comparison("Gradelock: base against head", changes, code), code)
+
+
+def _add_replay_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument("--only", default="*", help="only cases whose id matches this pattern, e.g. 'my-task/*'")
+    command.add_argument(
+        "--enforce-all",
+        action="store_true",
+        help="judge every case as reviewed and without a known defect: does this grader get them all right? "
+        "It does not make a case count as reviewed for --ci or --min-reviewed",
+    )
+    command.add_argument("--max-memory-mb", type=float, default=0, help="skip tasks that ask for more memory than this")
+    command.add_argument(
+        "--repeat", type=at_least_one, default=1, help="runs every solution gets, whatever they show (default: 1)"
+    )
+    command.add_argument(
+        "--max-runs",
+        type=not_negative,
+        default=0,
+        help="stop starting Harbor runs after this many (default: no limit)",
+    )
+    command.add_argument(
+        "--require-test-evidence",
+        action="store_true",
+        help="never believe full marks from a grader that wrote no test report",
+    )
+    command.add_argument("--summary", type=Path, help="append a Markdown report to this file ($GITHUB_STEP_SUMMARY)")
+
+
+def _add_policy_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--ci",
+        action="store_true",
+        help="strict: exit 2 unless at least one case was enforced, and when a known defect is seen fixed "
+        "but not resolved",
+    )
+    command.add_argument("--min-enforced", type=not_negative, default=0, help="exit 2 with fewer enforced cases")
+    command.add_argument(
+        "--min-reviewed", type=not_negative, default=0, help="exit 2 with fewer cases reviewed by a person"
+    )
+    command.add_argument(
+        "--require-reviewed", action="store_true", help="exit 2 if any case lacks a current review by a person"
+    )
+    command.add_argument(
+        "--require-task", action="append", default=[], metavar="TASK", help="exit 2 unless TASK has an enforced case"
+    )
+    command.add_argument(
+        "--require-both-claims",
+        action="store_true",
+        help="exit 2 unless every task that has a case has an enforced valid one and an enforced invalid one",
+    )
+    command.add_argument(
+        "--baseline", type=Path, help="exit 2 if a case in this `gradelock cases lock` file is gone, changed or weaker"
+    )
+
+
+def add_commands(commands: argparse._SubParsersAction) -> None:
+    command = commands.add_parser(
+        "replay",
+        help="grade every case with Harbor and compare the verdicts with the reviewed claims",
+        description="Exit code: 0 nothing wrong and every requirement met, 1 a confirmed wrong verdict on an "
+        "enforced case or on a task's own reference solution, 2 something could not be determined or a "
+        "requirement was not met.",
+    )
+    command.add_argument("cases_dir", type=Path, help="folder of cases: <cases_dir>/<task>/<case>/case.toml")
+    command.add_argument("--ref", help="grade the tasks as they are at this git revision of the task set")
+    _add_replay_options(command)
+    _add_policy_options(command)
+    add_run_options(command, DEFAULT_CONFIRM)
+    command.set_defaults(handler=_replay)
+
+    command = commands.add_parser(
+        "compare",
+        help="replay at two revisions of the graders, or read two saved results, and report what changed",
+        description="Exit code: 1 an enforced case graded correctly at base is graded wrongly at head, 2 the "
+        "comparison cannot vouch for head (no verdict, flaky, a regression on a case that is not enforced, or "
+        "the two runs are not comparable), 0 otherwise.",
+    )
+    command.add_argument("cases_dir", type=Path, nargs="?", help="folder of cases, when replaying at two revisions")
+    command.add_argument("--base", help="git revision of the task set to compare from")
+    command.add_argument("--head", help="git revision to compare to (default: the working tree)")
+    command.add_argument("--base-results", type=Path, help="a saved results.json to compare from")
+    command.add_argument("--head-results", type=Path, help="a saved results.json to compare to")
+    command.add_argument("--output", type=Path, help="where to write comparison.json (default: under --runs-dir)")
+    _add_replay_options(command)
+    add_run_options(command, DEFAULT_CONFIRM, taskset_required=False)
+    command.set_defaults(handler=_compare, **NO_POLICY)

@@ -1,0 +1,205 @@
+"""The `cases` commands: list, start, import, review, resolve and lock case files."""
+
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import json
+from datetime import date
+from pathlib import Path
+
+from gradelock import casefile, harbor, importers, policy, replay
+from gradelock.cases import load_case, load_cases
+from gradelock.cli_common import SHOWN_CHARS, fail
+
+LOCK_FILE = "gradelock.lock.json"
+CASE_LIST_HEADERS = ("case", "claim", "status", "review", "enforced", "reviewed by", "known defect")
+
+
+def _cases_list(args: argparse.Namespace) -> int:
+    today = date.today()
+    cases = [case for case in load_cases(args.cases_dir) if fnmatch.fnmatch(case.id, args.only)]
+    rows = [
+        (
+            case.id,
+            case.validity,
+            case.review_status,
+            case.review_state,
+            "yes" if case.enforced(today) else "no",
+            harbor.printable(case.reviewed_by) or "-",
+            ("resolved" if case.resolved_by else "active" if case.exemption(today) else "expired")
+            if case.known_defect
+            else "-",
+        )
+        for case in cases
+    ]
+    widths = [max(len(row[column]) for row in (CASE_LIST_HEADERS, *rows)) for column in range(len(CASE_LIST_HEADERS))]
+    for row in (CASE_LIST_HEADERS, *rows):
+        print("  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip())
+    print(f"\n{len(cases)} cases, {sum(case.enforced(today) for case in cases)} enforced")
+    return replay.EXIT_OK
+
+
+def _cases_new(args: argparse.Namespace) -> int:
+    task, _, name = args.case_id.partition("/")
+    if not task or not name or "/" in name:
+        return fail(f"{args.case_id!r} is not a case id: write it as <task>/<case>")
+    task_dir = replay.task_at(args.taskset, task, None, Path())
+    if task_dir is None:
+        return fail(f"task {task} was not found in {args.taskset}: it must hold tasks/{task}/task.toml")
+    case = casefile.new_case(
+        args.cases_dir / args.case_id,
+        task_dir,
+        args.validity,
+        args.requirement,
+        args.justification,
+        args.solve,
+        args.comment,
+    )
+    print(f"{case.id}: written to {case.path} as a proposed case. A person reviews it with `gradelock cases review`.")
+    return replay.EXIT_OK
+
+
+def _cases_import(args: argparse.Namespace) -> int:
+    done = importers.import_kernelmind(args.source, args.cases_dir, args.taskset, args.comment)
+    for case_id, outcome in done:
+        print(harbor.printable(f"{case_id}: {outcome}", SHOWN_CHARS))
+    imported = sum(outcome == importers.IMPORTED for _, outcome in done)
+    print(f"\n{imported} of {len(done)} imported as proposed cases. Each needs its requirement written and a review.")
+    return replay.EXIT_OK if done else fail(f"no <task>/<case>/solve.sh was found under {args.source}")
+
+
+def _cases_review(args: argparse.Namespace) -> int:
+    case = load_case(args.cases_dir / args.case_id)
+    task_dir = replay.task_at(args.taskset, case.task, None, Path()) if args.taskset else None
+    if args.taskset and task_dir is None:
+        return fail(f"task {case.task} was not found in {args.taskset}: it must hold tasks/{case.task}/task.toml")
+    files = sorted(path.relative_to(case.path).as_posix() for path in case.path.rglob("*") if path.is_file())
+    print(f"{case.id}: this solution is claimed to be {case.validity} for the task's instruction")
+    # What is shown is what the reviewer signs for. Text that could repaint the terminal is shown as "?".
+    print(f"  requirement:   {harbor.printable(case.requirement, SHOWN_CHARS)}")
+    print(f"  justification: {harbor.printable(case.justification.strip(), SHOWN_CHARS)}")
+    print(f"  files:         {harbor.printable(', '.join(name for name in files if name != 'case.toml'), SHOWN_CHARS)}")
+    signed = casefile.review_case(case.path, date.today(), args.reviewer or "", args.notes, args.synthetic, task_dir)
+    moved = (signed.instruction_sha256, signed.environment_sha256) != (case.instruction_sha256, case.environment_sha256)
+    if moved:
+        print("  task:          its instruction or environment has changed; this review is of the claim against it now")
+    who = "as a synthetic case" if args.synthetic else f"as reviewed by {harbor.printable(signed.reviewed_by)}"
+    print(f"  recorded {who} on {signed.reviewed_at}, signing content digest {signed.content_sha256}")
+    return replay.EXIT_OK
+
+
+def _cases_resolve(args: argparse.Namespace) -> int:
+    revision = args.revision
+    if args.results:
+        try:
+            record = json.loads(args.results.read_text())
+            statuses = {row["case_id"]: row["status"] for row in record["results"]}
+            revision = revision or str(record["taskset"]["commit"] or "")
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            return fail(f"{args.results}: not a results file this version wrote: {error}")
+        if statuses.get(args.case_id) != replay.FIXED:
+            seen = statuses.get(args.case_id, "not in that run")
+            return fail(f"{args.case_id}: that run does not show the defect as fixed (status: {seen})")
+    case = casefile.resolve_case(args.cases_dir / args.case_id, date.today(), args.by, revision)
+    by = harbor.printable(case.resolved_by)
+    print(f"{case.id}: its known defect is recorded as fixed by {by}. It is enforced from now on.")
+    return replay.EXIT_OK
+
+
+def _cases_lock(args: argparse.Namespace) -> int:
+    cases = load_cases(args.cases_dir)
+    if not cases:
+        return fail(f"no cases under {args.cases_dir}")
+    output = args.output or args.cases_dir / LOCK_FILE
+    if args.check:
+        drifted = policy.lock_drift(output, cases, date.today())
+        if drifted:
+            names = harbor.printable(", ".join(drifted), SHOWN_CHARS)
+            return fail(f"{output} does not match the cases: {names}. Write it again with `gradelock cases lock`")
+        print(f"baseline: {output} matches the {len(cases)} cases")
+        return replay.EXIT_OK
+    policy.write_lock(output, cases, date.today())
+    print(f"baseline: {output} ({len(cases)} cases, {sum(case.enforced(date.today()) for case in cases)} enforced)")
+    return replay.EXIT_OK
+
+
+def add_commands(commands: argparse._SubParsersAction) -> None:
+    group = commands.add_parser("cases", help="write and inspect case files").add_subparsers(
+        dest="cases_command", required=True
+    )
+    command = group.add_parser(
+        "list",
+        help="every case, what its review is worth now, and whether it is enforced",
+        description="Reads the case files only. Whether a task has changed since a case was reviewed is "
+        "checked by `replay`, which has the task set in front of it.",
+    )
+    command.add_argument("cases_dir", type=Path)
+    command.add_argument("--only", default="*", help="only cases whose id matches this pattern")
+    command.set_defaults(handler=_cases_list)
+
+    command = group.add_parser("new", help="start a proposed case, with the task's digests filled in")
+    command.add_argument("cases_dir", type=Path)
+    command.add_argument("case_id", help="<task>/<case>")
+    command.add_argument("--taskset", type=Path, required=True, help="a checkout holding tasks/<task>/task.toml")
+    command.add_argument("--validity", choices=("valid", "invalid"), required=True)
+    command.add_argument("--requirement", required=True, help="the part of the instruction this case is about")
+    command.add_argument("--justification", required=True, help="why the claim holds")
+    command.add_argument("--solve", type=Path, required=True, help="the solution script to copy in as solve.sh")
+    command.add_argument("--comment", default="", help="a first-line comment, such as a keep-out-of-training marker")
+    command.set_defaults(handler=_cases_new)
+
+    command = group.add_parser(
+        "import-kernelmind",
+        help="draft proposed cases from a folder in KernelMind's layout: <task>/<case>/solve.sh",
+        description="Every imported case is proposed and claims the solution is invalid, as KernelMind does. "
+        "A person writes its requirement and reviews it before it counts for anything.",
+    )
+    command.add_argument("source", type=Path, help="e.g. a checkout's audit/disclosures folder")
+    command.add_argument("cases_dir", type=Path)
+    command.add_argument("--taskset", type=Path, required=True)
+    command.add_argument("--comment", default="", help="a first-line comment, such as a keep-out-of-training marker")
+    command.set_defaults(handler=_cases_import)
+
+    command = group.add_parser(
+        "review",
+        help="record a person's review of a case as it is on disk now",
+        description="The review signs a digest of the solution files, the claim and its reason, the case's "
+        "name, and the digests of the task's instruction and environment. Change any of them afterwards and "
+        "the case is reported as stale until it is reviewed again. When it is the task that changed, pass "
+        "--taskset: the review is then of the claim against the task as it is now.",
+    )
+    command.add_argument("cases_dir", type=Path)
+    command.add_argument("case_id", help="<task>/<case>")
+    who = command.add_mutually_exclusive_group(required=True)
+    who.add_argument("--reviewer", help="the name of the person who judged the claim against the instruction")
+    who.add_argument(
+        "--synthetic",
+        action="store_true",
+        help="the task and this solution were written together, so nobody had to judge the claim",
+    )
+    command.add_argument("--notes", default="")
+    command.add_argument(
+        "--taskset",
+        type=Path,
+        help="record the task's instruction and environment as they are now in this checkout, and sign that",
+    )
+    command.set_defaults(handler=_cases_review)
+
+    command = group.add_parser("resolve", help="record that a case's known defect is fixed, so it is enforced again")
+    command.add_argument("cases_dir", type=Path)
+    command.add_argument("case_id", help="<task>/<case>")
+    command.add_argument("--by", required=True, help="the name of the person confirming the fix")
+    command.add_argument("--results", type=Path, help="a results.json that shows this case as fixed")
+    command.add_argument("--revision", default="", help="the grader revision the fix was seen at")
+    command.set_defaults(handler=_cases_resolve)
+
+    command = group.add_parser("lock", help="write the inventory of cases, for `replay --baseline`")
+    command.add_argument("cases_dir", type=Path)
+    command.add_argument("--output", type=Path, help=f"default: <cases_dir>/{LOCK_FILE}")
+    command.add_argument(
+        "--check",
+        action="store_true",
+        help="write nothing: exit 2 unless the file already lists exactly the cases as they are now",
+    )
+    command.set_defaults(handler=_cases_lock)

@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from conftest import GRADE_BOTH_FILES, GRADE_ONLY_A, SOLVE_ONLY_A, TASK_NAME, results_files, saved_results
 
-from gradelock import cli, harbor, meta, replay
+from gradelock import cli, cli_replay, harbor, meta, replay
 from gradelock.cli import main
 
 
@@ -892,16 +892,16 @@ def test_the_settings_digest_follows_what_a_solution_runs_in_and_not_the_verifie
     task_dir = make_task() / "tasks" / TASK_NAME
     task_toml = task_dir / "task.toml"
     original = task_toml.read_text()
-    before = cli._settings_digest(task_dir)
+    before = cli_replay._settings_digest(task_dir)
 
     task_toml.write_text(original.replace("[verifier]\ntimeout_sec = 60.0", "[verifier]\ntimeout_sec = 900.0"))
-    verifier_changed = cli._settings_digest(task_dir)
+    verifier_changed = cli_replay._settings_digest(task_dir)
     task_toml.write_text(original.replace("memory_mb = 256", "memory_mb = 4096"))
-    memory_changed = cli._settings_digest(task_dir)
+    memory_changed = cli_replay._settings_digest(task_dir)
     task_toml.write_text("not = [toml")
 
     assert before == verifier_changed != memory_changed
-    assert cli._settings_digest(task_dir) is None
+    assert cli_replay._settings_digest(task_dir) is None
 
 
 def test_a_case_made_stale_by_a_changed_instruction_is_brought_back_by_a_review_against_the_task(
