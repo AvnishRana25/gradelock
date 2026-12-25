@@ -1,0 +1,107 @@
+# The workflow on a small benchmark repository
+
+[`grader-check.yml`](grader-check.yml) is a GitHub Actions workflow for a repository that
+keeps Harbor tasks under `tasks/` and Gradelock cases under `cases/`. This page shows it
+at work on one of Gradelock's own example tasks, and says exactly how far that showing
+goes.
+
+**It has not run on GitHub.** Everything below was run on a developer's machine by
+`tests/test_workflow.py`, which takes each `run:` block out of the workflow file and
+executes it with bash, as written, in a temporary git repository checked out the way
+GitHub checks out a pull request (at a merge of the pull request into the base branch).
+Harbor is replaced by a stand-in that plays back trials recorded earlier from real
+Harbor, so every verdict comes from a real trial, and none is made afresh. Not executed
+by anything: the `uses:` steps (checkout, setup-uv, upload-artifact), the step that
+installs Gradelock, the `${{ }}` expressions, the `if:` conditions, the permissions and
+the concurrency group. A first run on GitHub may still fail for reasons this cannot see.
+
+## Run it yourself
+
+```bash
+uv sync
+uv run pytest tests/test_workflow.py -v
+```
+
+To try the gate by hand with real Harbor (this needs Docker, and exits 1 because the
+grader in `tasksets/weak` gives full marks to three wrong solutions):
+
+```bash
+uv run gradelock demo --out /tmp/gradelock-demo          # leaves cases and one task set per grader
+uv run gradelock cases lock /tmp/gradelock-demo/cases
+uv run gradelock replay /tmp/gradelock-demo/cases --taskset /tmp/gradelock-demo/tasksets/weak \
+  --build --ci --require-both-claims --require-context \
+  --require-test-evidence --require-complete-reports \
+  --baseline /tmp/gradelock-demo/cases/gradelock.lock.json
+```
+
+## What the repository holds
+
+One task, `csv-dedupe` (keep one row per email address, the first one), with three
+cases marked `synthetic`: a valid alternative solution and two invalid ones. Each invalid
+case names the test that must reject it. The base branch holds the sound grader and a
+lock file listing the three cases.
+
+Because the cases are synthetic, the workflow's `REVIEW_RULE` is emptied, as the file
+says to do for a repository of examples. With the workflow's own setting
+(`--require-reviewed`) every scenario below fails with exit code 2, which is right: no
+person has reviewed these cases, and one test checks exactly that.
+
+## What each kind of pull request gets
+
+| A pull request that | Replay step | Job | What it is told |
+|---|---|---|---|
+| rewrites the grader without changing what it checks | exit 0 | passes | 4 stable correct |
+| weakens the grader, so a wrong solution gets full marks | exit 1 | fails | `REGRESSION`, the case and the test names |
+| makes the grader reject a valid alternative solution | exit 1 | fails | `false_reject` on the valid case |
+| fixes a grader that the base branch has wrong | exit 0 | passes | the comparison reports 1 fixed |
+| removes an enforced case and writes the lock again | exit 2 | fails | "enforced in the baseline and gone", and the label that would approve it |
+| edits a reviewed solution without a new review | exit 2 | fails | the case is `stale` |
+| adds a case and does not write the lock again | not reached | fails | the lock does not list the cases |
+| adds a task with no case | exit 2 | fails | the task has no enforced case |
+| brings back a defect that was recorded as fixed | exit 1 | fails | "recorded as fixed … and it is back" |
+| changes a case on purpose and signs it again | exit 2, then exit 0 with the approval label, then exit 2 after a further change | fails, passes, fails | an approval names one lock file |
+| is interrupted while Harbor runs | exit 2 | fails | no results file is left |
+| swaps in a grader that runs no test | exit 2 | fails | no verdict; the comparison counts 4 inconclusive and no regression |
+| folds away the test a case relies on | exit 2 | fails | `required_test_missing` |
+| makes a wrong solution fail for an unrelated reason | exit 2 | fails | `unrelated_failure` |
+| raises a memory limit and rewrites the record of it | exit 2 | fails | run settings changed since the baseline |
+| touches no task and no case | not run | passes | the first job says there is nothing to replay |
+
+## The approval, and what it is tied to
+
+A pull request that changes, retires or removes an enforced case fails against the base
+branch's lock file even when it writes a new lock. The job summary then names one label,
+`gradelock-baseline:` followed by the first 24 characters of the SHA-256 of the lock file
+in the checkout. A maintainer who has read the change adds that label, and the pull
+request's own lock becomes the baseline.
+
+The label names the inventory that was read. Push another change to any case and the
+lock file is another file: the old label approves nothing, and the summary names a new
+one. Only people with triage rights can label a pull request. The labels reach the
+script through an environment variable and are never pasted into it.
+
+Two things this does not do. It does not check who added the label. And what is checked
+out is GitHub's merge of the pull request into the base branch, so if another change to
+the cases lands on the base branch first, the approval has to be given again.
+
+## The proposed public demonstration
+
+Not done. It needs a public repository, which only the owner can decide to create. What
+it would be, so that it can be run without further design:
+
+1. A new public repository holding `tasks/csv-dedupe`, `cases/csv-dedupe/*` and their
+   lock file from `src/gradelock/examples/`, a copy of `grader-check.yml` with
+   `GRADELOCK` pinned to a commit and `REVIEW_RULE` emptied, and a README saying the
+   task is synthetic and the cases were reviewed by nobody.
+2. One pull request per row of the table above that needs no secret and no approval:
+   the rewritten grader (expected: passes), the weakened grader (expected: fails, exit
+   1), the over-strict grader (fails, exit 1), the folded-away test (fails, exit 2), the
+   removed case (fails, exit 2; then passes once the named label is added).
+3. Expected cost: each run builds one small image and makes 8 to 10 Harbor trials. The
+   first real run of this repository's own CI made 16 trials of these tasks in about 8
+   minutes on a GitHub runner.
+4. What it would settle that nothing here does: whether the Actions syntax is right,
+   whether a fork's pull request gets the labels and a read-only token as assumed, and
+   whether Harbor 0.31.0 behaves on the runner as it did for 0.1.0.
+
+Until that has run, this workflow is an example that passes its own tests, and no more.

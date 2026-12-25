@@ -2,8 +2,10 @@
 # cases under cases/, with the lock file at cases/gradelock.lock.json. Copy it to
 # .github/workflows/ in that repository and adjust the paths.
 #
-# This file has not been run on GitHub. Its shell steps were tried on a scratch
-# repository on a Mac with a stand-in for Harbor; the Actions syntax around them was not.
+# This file has not been run on GitHub. Gradelock's own tests (tests/test_workflow.py) run
+# every `run:` block below, as written, in a temporary repository with a stand-in that
+# plays recorded Harbor trials back. Nothing here has executed the Actions syntax around
+# those blocks: the expressions, the `if:` conditions, the `uses:` steps, the permissions.
 # Treat it as a starting point and check a first run by hand. Gradelock is not on PyPI; it
 # is installed from a pinned commit.
 #
@@ -15,8 +17,11 @@
 # - A pull request that changes a task is running its own Dockerfile, solution and grader
 #   in the job that judges it. The verdicts are evidence for the person reviewing that
 #   pull request. They are not proof against an author who sets out to cheat the check.
-# - A task with no case is not protected at all, and nothing here says so. Name the
-#   tasks that must have one with --require-task.
+# - A task this pull request adds must come with an enforced case. A task that was
+#   already there with no case is not protected at all, and nothing here says so: add
+#   --require-task for each task that must have one.
+# - The test report a grader writes says which tests were reported as passed. It cannot
+#   show that an assertion ran.
 # - Every pull request that touches a task or a case replays every case. `--only` cannot
 #   narrow a run that has a baseline.
 name: Grader check
@@ -37,17 +42,32 @@ concurrency:
   group: grader-check-${{ github.ref }}
   cancel-in-progress: true
 
+# Named, so that every script runs with -e and -o pipefail: a failed command in a pipeline
+# stops the step.
+defaults:
+  run:
+    shell: bash
+
 env:
-  # Pin a commit you have read, of version 0.1.0 or later. Replace this before use.
+  # Pin a commit you have read, of version 0.2.0 or later. Replace this before use.
   GRADELOCK: "gradelock @ git+https://github.com/AvnishRana25/gradelock@<commit>"
+  # What a run must rest on. Both replays below are made under these, and must be: two
+  # runs judged under different evidence rules cannot be compared.
+  EVIDENCE_RULES: "--require-test-evidence --require-complete-reports"
+  # Fails the run while any case is a draft or is marked synthetic. Empty it while drafts
+  # are still being reviewed, or for a repository of examples nobody had to judge.
+  REVIEW_RULE: "--require-reviewed"
   # The base commit the event names. The jobs use it only when what is checked out is not
   # GitHub's merge commit; see "Find the base commit".
   EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
   # A pull request that changes, retires or removes an enforced case fails against the
-  # base branch's lock file, on purpose. A maintainer who has read that change adds this
-  # label, and the pull request's own lock file is used instead. Only people with triage
-  # rights can label a pull request; an author working from a fork cannot.
-  BASELINE_CHANGE_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'gradelock-baseline-change') }}
+  # base branch's lock file, on purpose. A maintainer who has read that change approves it
+  # with a label that names the lock file they read: gradelock-baseline:<the first 24
+  # characters of its SHA-256>. The job summary prints the exact label. A later change to
+  # any case gives another lock file, and the old label approves nothing. Only people
+  # with triage rights can label a pull request; an author working from a fork cannot.
+  # The labels reach the script through the environment and are never pasted into it.
+  PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
 
 jobs:
   changes:
@@ -116,28 +136,62 @@ jobs:
         run: gradelock cases lock cases --check
 
       - name: Choose the baseline
+        # The base branch's lock file, unless a maintainer approved exactly the one in this
+        # pull request. What is checked out is GitHub's merge of the pull request into the
+        # base branch, so the approval is of the inventory as it would be once merged: if
+        # the base branch's cases change meanwhile, it has to be given again.
         run: |
-          if [ "$BASELINE_CHANGE_APPROVED" = "true" ]; then
-            echo "A maintainer labelled this pull request: its own lock file is the baseline." >> "$GITHUB_STEP_SUMMARY"
-            cp cases/gradelock.lock.json "$RUNNER_TEMP/trusted.lock.json"
-          elif git cat-file -e "$BASE_SHA:cases/gradelock.lock.json" 2>/dev/null; then
-            git show "$BASE_SHA:cases/gradelock.lock.json" > "$RUNNER_TEMP/trusted.lock.json"
-          else
+          lock=cases/gradelock.lock.json
+          approval="gradelock-baseline:$(sha256sum "$lock" | cut -c1-24)"
+          if ! git cat-file -e "$BASE_SHA:$lock" 2>/dev/null; then
             echo "The base branch has no lock file yet: this pull request's own is the baseline." >> "$GITHUB_STEP_SUMMARY"
-            cp cases/gradelock.lock.json "$RUNNER_TEMP/trusted.lock.json"
+            cp "$lock" "$RUNNER_TEMP/trusted.lock.json"
+            exit 0
           fi
+          git show "$BASE_SHA:$lock" > "$RUNNER_TEMP/trusted.lock.json"
+          if cmp -s "$lock" "$RUNNER_TEMP/trusted.lock.json"; then
+            exit 0
+          fi
+          if grep -qF "\"$approval\"" <<< "$PR_LABELS"; then
+            echo "A maintainer approved exactly this inventory of cases (label \`$approval\`): this pull request's own lock file is the baseline." >> "$GITHUB_STEP_SUMMARY"
+            cp "$lock" "$RUNNER_TEMP/trusted.lock.json"
+          else
+            echo "This pull request changes the inventory of cases, and is checked against the base branch's. Adding a case passes. If the run fails because a case was changed, retired or removed, and that is intended, a maintainer who has read the change adds the label \`$approval\`. The label names this exact inventory: after any further change to a case it approves nothing." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Tasks this pull request adds must come with a case
+        # Written to a file for the next step. A task the base branch already had is left
+        # alone: requiring a case for every task would fail every pull request in a
+        # repository that is adding cases a few at a time.
+        run: |
+          : > "$RUNNER_TEMP/required-tasks"
+          git diff --name-only --diff-filter=A "$BASE_SHA" HEAD -- tasks | cut -d/ -f2 | sort -u |
+            while IFS= read -r task; do
+              if ! git cat-file -e "$BASE_SHA:tasks/$task" 2>/dev/null; then
+                echo "$task" >> "$RUNNER_TEMP/required-tasks"
+              fi
+            done
 
       - name: Replay every case against the graders in this pull request
         # Exit code 1: a grader gets a reviewed case wrong, and a repeat run agreed. 2: no
         # verdict, or a requirement not met (nothing enforced, a case with no review by a
-        # person, a case gone or weakened). Both fail the job.
+        # person, a case gone or weakened, a verdict that rests on a bare reward or on a
+        # test that did not run, a new task with no case). Both fail the job.
         #
-        # --require-reviewed fails the run while any case is a draft or is marked
-        # synthetic. Leave it out while drafts are still being reviewed.
+        # --require-context fails the run when a task's run settings (memory, time limits,
+        # image) are not the ones its enforced cases have on record. Cases written before
+        # 0.2.0 record none: run `gradelock cases revalidate` on them once.
+        # $EVIDENCE_RULES and $REVIEW_RULE are lists of options, so they are not quoted.
         run: |
+          required=()
+          while IFS= read -r task; do
+            required+=(--require-task "$task")
+          done < "$RUNNER_TEMP/required-tasks"
+          # shellcheck disable=SC2086
           gradelock replay cases \
             --taskset . --build \
-            --ci --require-reviewed --require-both-claims \
+            --ci $REVIEW_RULE --require-both-claims --require-context $EVIDENCE_RULES \
+            "${required[@]}" \
             --baseline "$RUNNER_TEMP/trusted.lock.json" \
             --runs-dir "$RUNNER_TEMP/gradelock/head" \
             --summary "$GITHUB_STEP_SUMMARY"
@@ -149,8 +203,9 @@ jobs:
         if: ${{ !cancelled() }}
         continue-on-error: true
         run: |
+          # shellcheck disable=SC2086
           gradelock replay cases \
-            --taskset . --build --ref "$BASE_SHA" \
+            --taskset . --build --ref "$BASE_SHA" $EVIDENCE_RULES \
             --runs-dir "$RUNNER_TEMP/gradelock/base"
 
       - name: What changed between the two
@@ -160,6 +215,7 @@ jobs:
           gradelock compare \
             --base-results "$(ls "$RUNNER_TEMP"/gradelock/base/*/results.json)" \
             --head-results "$(ls "$RUNNER_TEMP"/gradelock/head/*/results.json)" \
+            --ci \
             --output "$RUNNER_TEMP/gradelock/comparison.json" \
             --summary "$GITHUB_STEP_SUMMARY"
 
