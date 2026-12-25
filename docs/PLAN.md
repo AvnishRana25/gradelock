@@ -433,16 +433,16 @@ not are in [RELEASE-0.2.0.md](RELEASE-0.2.0.md) and [CHANGELOG.md](../CHANGELOG.
 
 **What was measured for it:**
 
-| Check | 0.1.0 (`d5c9695`) | 0.2.0 (`38b6f74`) |
+| Check | 0.1.0 (`d5c9695`) | 0.2.0 (`c27daab`) |
 |---|---|---|
-| Fast tests | 556 | 810 |
-| Branch coverage | 96.5% | 97.3% |
-| Source, lines of Python outside the examples | 3,495 | 5,060 |
-| Tests, lines of Python | 4,835 | 7,578 |
-| Recorded demo | 7 of 7 scenarios, 3.6 s | 13 of 13 scenarios, 6.0 s |
+| Fast tests | 556 | 840 |
+| Branch coverage | 96.5% | 97.4% |
+| Source, lines of Python outside the examples | 3,495 | 5,110 |
+| Tests, lines of Python | 4,835 | 7,850 |
+| Recorded demo | 7 of 7 scenarios, 3.6 s | 13 of 13 scenarios, 6 to 9 s on a busy machine |
 | Recorded Harbor trials behind the demo | 39 | 51 |
-| The example workflow's scripts | 11 kinds of pull request, tried by hand | run by the 21 tests in `tests/test_workflow.py`, the install step included |
-| Real Harbor in Docker | 2 tests in 165 s; `demo --docker` 5 of 5 | 2 tests in 377 s; `demo --docker` 9 of 9, 28 trials in 537 s, after one run at 6 of 9 on a busier machine |
+| The example workflow's scripts | 11 kinds of pull request, tried by hand | run by the 27 tests in `tests/test_workflow.py`, the install step included |
+| Real Harbor in Docker | 2 tests in 165 s; `demo --docker` 5 of 5 | 2 tests in 304 s; `demo --docker` 9 of 9, 28 trials in 443 s, after one run at 6 of 9 on a busier machine |
 
 **The real-task figures, checked against what is on disk.** No real task was replayed
 with 0.2.0. The figures this page and the README give for 0.1.0 were counted again from
@@ -742,18 +742,19 @@ one AI-assisted session on 25 Dec 2026, so the two columns measure different thi
 8. Done on 25 Dec 2026: the code, tests and documents are in a public repository, version
    0.0.1 first and 0.1.0 the same day.
 9. **Whether to push the `v0.2.0` branch and open a pull request.** It is local only. Its
-   CI has not run. Nothing in it has been released. One reason not to wait: the example
+   CI has not run. Nothing in it has been released. Two reasons not to wait: the example
    workflow that is public on `main` can be made to run a replaced Gradelock by a
-   `uv.toml` in a pull request, and the fix is on this branch only.
+   `uv.toml` in a pull request, and 0.1.0 itself starts Harbor in the folder it is run
+   in, where Harbor loads a `.env.local`. Both fixes are on this branch only.
 10. **Whether to run the example workflow on GitHub**, which needs a public repository to
     run it in. What that repository would hold and which pull requests to open are written
     out in [examples/DEMONSTRATION.md](examples/DEMONSTRATION.md). Until then the workflow
     is tested only as shell scripts.
 11. **Whether to release**: a tag, a GitHub release, PyPI. The checklist is in
     [RELEASE-0.2.0.md](RELEASE-0.2.0.md). The package metadata names no author yet.
-12. **Leftovers on the development machine** from the first session: two stopped
-    containers and six images. They were left alone; removing them is
-    the owner's call.
+12. **Leftovers on the development machine** from 25 Dec: two stopped containers and
+    seven images (`docker images` on 26 Dec). They were left alone; removing them is the
+    owner's call. The 0.2.0 runs left none.
 13. **Replays against two more open upstream pull requests** (terminal-bench-2-1 #263 and
     #3) were not made. Each is about an hour of Docker time.
 

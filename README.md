@@ -267,11 +267,11 @@ failures are in [docs/RELEASE-0.2.0.md](docs/RELEASE-0.2.0.md) and
 
 | Check | Result |
 |---|---|
-| Fast tests, with branch coverage | 810 passed; 97.35% coverage, against a floor of 90% |
-| Recorded demo | 13 of 13 scenarios, about 6 seconds |
+| Fast tests, with branch coverage | 840 passed; 97.37% coverage, against a floor of 90% |
+| Recorded demo | 13 of 13 scenarios, 6 to 9 seconds on a busy machine |
 | Wheel installed in a clean environment, demo run from outside the source tree | 13 of 13 scenarios |
-| Tests that drive real Harbor in Docker | 2 passed, 377 seconds |
-| `gradelock demo --docker`, one example task, nine scenarios | 9 of 9 as expected: 28 Harbor trials, 537 seconds. An earlier run the same night, on a busier machine, came out 6 of 9: one solution's trials hit Harbor's 60-second limits and were reported as undetermined |
+| Tests that drive real Harbor in Docker | 2 passed, 304 seconds |
+| `gradelock demo --docker`, one example task, nine scenarios | 9 of 9 as expected: 28 Harbor trials, 443 seconds. An earlier run the same night, on a busier machine, came out 6 of 9: one solution's trials hit Harbor's 60-second limits and were reported as undetermined |
 | This repository's CI on GitHub | not run for 0.2.0 |
 | The example workflow on GitHub | never run |
 | Any real benchmark task with 0.2.0 | not run |
@@ -321,6 +321,10 @@ yet fixed. So the real-benchmark figures cannot be checked from this repository 
 - No grader change that was merged upstream has been shown flipping a case. The one
   before-and-after comparison is against a pull request that is still open.
 - The example workflow has not run on GitHub, and 0.2.0 has not run in CI at all.
+- Five AI review passes over this version each found defects. The fourth found Harbor
+  being started in a folder a pull request controls; the fifth found three regressions
+  in the fixes for the fourth. The fixes for the fifth are tested and have not been
+  reviewed in their turn.
 - Written with an AI coding assistant, in three sessions over two days. The code reviews
   mentioned in the documents were made by AI review agents, not by people.
 - Only Harbor 0.31.0 is tested. Gradelock reads the files Harbor leaves on disk, which

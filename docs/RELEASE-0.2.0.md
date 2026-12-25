@@ -17,9 +17,9 @@ had. Each was first reproduced as a failing test against 0.1.0's behaviour, then
 | 4 | `cases resolve --results` looked only at the word `fixed` in the file, so a run of an earlier revision of the case, or a single run, or a played-back recording, could close a known defect | Edit the case, review it again, resolve it with the old record: accepted | The record must be about the case as it is now: same content digest, current review, current rules, two fresh runs with test evidence, same run settings |
 | 5 | Did not notice a change to how a trial is run. A pull request could raise a memory limit or swap an image name under a reviewed case and nothing was said | Change `memory_mb` in `task.toml`: the replay output is identical | Run settings are recorded beside each case, a change is reported, `--require-context` fails on it, and the baseline notices a record rewritten to match |
 
-Three review passes over the fixes, by AI review agents and not by people, then found
-seventeen further defects. Each is fixed, with a test that failed first. The lists are in
-the commits `a40611b` and `0fe0712`. The two that matter most:
+Five review passes over the fixes, by AI review agents and not by people, then found
+thirty-one further defects. Each is fixed, with a test that failed first. The lists are
+in the commits `a40611b`, `0fe0712`, `e3e856b` and `c27daab`. The three that matter most:
 
 - **The example workflow could be made to run a replaced Gradelock.** Its install step
   ran `uv` inside the pull request's checkout, so a `uv.toml` in the pull request could
@@ -27,11 +27,23 @@ the commits `a40611b` and `0fe0712`. The two that matter most:
   passed everything. **The 0.1.0 workflow that is public on `main` has this hole**; the
   fix is on this branch only until it is pushed. Anyone who copied that file should copy
   the new one.
+- **Harbor was started in the pull request's checkout**, and Harbor 0.31.0 loads a
+  `.env.local` from the folder it is started in. A `DOCKER_CONFIG` set there points
+  Docker at a folder of the pull request's own. That the file is loaded and the folder
+  resolved was read in Harbor's source; that a planted Docker plugin then runs was not
+  tried. Gradelock now starts Harbor in an empty temporary folder. **0.1.0 on `main` has
+  this too**, in the tool itself and not only in the example workflow.
 - `compare` still exited 0 when a case the base run failed stopped being enforced at
   head, which is how a failure goes quiet.
 
-The last two commits before the version bump (`0fe0712`, `0f17213`) were tested and not
-independently reviewed.
+Every one of the five passes found something. The fourth found the second of those in
+the fixes for the third; the fifth found no critical defect, confirmed that Harbor no
+longer reads the folder it is started from, and found three regressions that the fourth
+round's own fixes had introduced (two shapes of password that escaped redaction again,
+and a task brought in as a link that needed no case). The fixes for the fifth
+(`c27daab`) are tested and have not been reviewed in their turn, so the honest reading
+is that more remains to be found. One lead from the fifth pass was not followed up: what
+`docker compose` reads from a task's own `environment/` folder beyond its compose file.
 
 Every change to output or behaviour is in [CHANGELOG.md](../CHANGELOG.md). Moving files
 from 0.1.0: [MIGRATION.md](MIGRATION.md).
@@ -39,7 +51,7 @@ from 0.1.0: [MIGRATION.md](MIGRATION.md).
 ## What was run
 
 All on one MacBook Air (M2, 8 GB, macOS 26, Python 3.13.1, uv 0.11.23, Docker 28.5.1
-with about 4 GB) on 26 Dec 2026, at commit `38b6f74`; the commits after it change documents only. The machine was busy with other,
+with about 4 GB) on 26 Dec 2026, at commit `c27daab`; the commits after it change documents only. The machine was busy with other,
 unrelated work throughout (load average 10 to 27), which matters for the Docker rows.
 
 ### Executed, and passed
@@ -48,32 +60,35 @@ unrelated work throughout (load average 10 to 27), which matters for the Docker 
 |---|---|
 | `uv sync --frozen` | clean |
 | `uv run ruff check .` and `uv run ruff format --check .` | clean |
-| `uv run pytest -m "not docker" --cov=gradelock --cov-branch --cov-fail-under=90` | 810 passed, 97.35% of lines and branches (the floor CI enforces is 90%) |
-| `uv build` | wheel (82 files) and source archive (114 files); neither holds a benchmark file, a file from `.gradelock/`, or the private notes |
-| The wheel installed into an empty environment, `gradelock demo` run from a folder outside the source tree | 13 of 13 scenarios, 6.0 seconds |
-| `uv run gradelock demo` from the checkout | 13 of 13 scenarios, 6.0 seconds |
-| `tests/test_workflow.py`: 21 tests that run the example workflow's scripts, the install step included, against each kind of pull request in [examples/DEMONSTRATION.md](examples/DEMONSTRATION.md) | passed (part of the fast tests) |
+| `uv run pytest -m "not docker" --cov=gradelock --cov-branch --cov-fail-under=90` | 840 passed, 97.37% of lines and branches (the floor CI enforces is 90%) |
+| `uv build` | wheel (82 files) and source archive (115 files); neither holds a benchmark file, a file from `.gradelock/`, or the private notes |
+| The wheel installed into an empty environment, `gradelock demo` run from a folder outside the source tree | 13 of 13 scenarios, 7 seconds |
+| `uv run gradelock demo` from the checkout | 13 of 13 scenarios, 6 to 9 seconds across runs |
+| `tests/test_workflow.py`: 27 tests, nearly all of which run the example workflow's scripts, the install step included, against each kind of pull request in [examples/DEMONSTRATION.md](examples/DEMONSTRATION.md) | passed (part of the fast tests) |
 | Every `gradelock` command in the README, the reference and the other documents, against the argument parser | all accepted (part of the fast tests) |
+| The tests named under "The sixteen properties" below, run as one group | 100 passed: the 29 named tests with their parameters, and all of `test_review.py` |
 | The six results files made with 0.1.0 on real tasks, read and exported with 0.2.0 | all six read; exports hold no path, name, test id or setting value |
 
 ### Executed with real Harbor in Docker
 
-Three attempts, all reported. One Docker job ran at a time.
+Five attempts, all reported. One Docker job ran at a time.
 
 | Attempt | What | Result |
 |---|---|---|
 | 1 | A recording batch for the three new example graders, at an earlier commit | **Spoiled, and not by the machine's other work.** The fast tests were run beside it and a trial hit Harbor's 60-second limit. The batch was stopped and started again; nothing from it was kept |
 | 2 | `gradelock demo --docker --task csv-dedupe --record`, nine scenarios, 28 trials, 1,452 seconds, at an earlier commit | **6 of 9 as expected.** Both trials of one wrong solution under the weak grader ended in `AgentTimeoutError` and `VerifierTimeoutError`. Gradelock reported them as an infrastructure failure and exited 2, which is the right report for a run that did not happen; the scenario did not show what it is there to show, and the two comparisons that read its result were off as well. The twelve clean trials of the three new graders became recordings; no failed trial was kept |
 | 3 | `GRADELOCK_REQUIRE_DOCKER=1 uv run pytest -m docker`, then `uv run gradelock demo --docker`, at `38b6f74`, nothing else of this project running | **Both clean.** 2 tests passed in 377 seconds. The demo: 9 of 9 scenarios as expected, 28 trials, 537 seconds, no time-out |
+| 4 | The same two checks at `e3e856b`, because that commit changes the folder Harbor is started in | **Both clean.** 2 tests passed in 321 seconds. The demo: 9 of 9, 28 trials, 405 seconds |
+| 5 | The same two checks at `c27daab`, the last commit that changes code | **Both clean.** 2 tests passed in 304 seconds. The demo: 9 of 9, 28 trials, 443 seconds, no time-out |
 
-Per scenario in attempt 3: a sound grader, 4 runs in 146 s; a weak grader, 5 runs in 97 s;
-a strict grader, 5 runs in 135 s; a broken grader, 2 runs in 25 s; a rejection for another
-reason, 4 runs in 44 s; a lost test, 4 runs in 44 s; a rewritten grader, 4 runs in 41 s; and
+Per scenario in attempt 5: a sound grader, 4 runs in 77 s; a weak grader, 5 runs in 109 s;
+a strict grader, 5 runs in 77 s; a broken grader, 2 runs in 23 s; a rejection for another
+reason, 4 runs in 54 s; a lost test, 4 runs in 50 s; a rewritten grader, 4 runs in 48 s; and
 the two comparisons, which read those results and run nothing.
 
 For 0.1.0 on 25 Dec the same two tests took 165 seconds here and 228 seconds on GitHub's
-runner. The difference tonight is the machine's load, not the code: the trials are the
-same Harbor runs. What attempt 2 shows about the tool is that a time limit under load
+runner. The difference tonight is most likely the machine's load: the trials are the
+same Harbor runs, and the times fell as the night went on (377, 321, 304 seconds). What attempt 2 shows about the tool is that a time limit under load
 produces "undetermined" and exit 2, never a wrong verdict. What it shows about adopting it
 is that a runner with short limits will sometimes need a rerun.
 
@@ -122,7 +137,8 @@ is that a runner with short limits will sometimes need a rerun.
 - [ ] CI green on GitHub for this commit (needs a push)
 - [ ] The example workflow run once on GitHub (needs a repository to run it in)
 - [ ] At least one real case reviewed by a person and replayed with 0.2.0
-- [ ] `demo --docker` clean on a quiet machine or a CI runner
+- [x] `demo --docker` clean on this machine at `c27daab` (9 of 9)
+- [ ] `demo --docker` clean on a CI runner for this version
 - [ ] An author in the package metadata, and a decision on PyPI (the name is not reserved)
 - [ ] A tag and a GitHub release, by the owner
 

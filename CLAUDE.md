@@ -30,6 +30,11 @@ that decides whether an AI agent solved a benchmark task.
   has reviewed one, so none is enforced. Thirteen scripts claimed invalid get full marks
   at the pinned commit, after six open upstream reports; none is a new finding. No real
   task has been replayed with 0.2.0.
+- **Two holes in 0.1.0, public on `main`, are fixed only on this branch.** The example
+  workflow installed Gradelock with `uv` inside the pull request's checkout (a `uv.toml`
+  there could replace it), and Gradelock started Harbor in the folder it was run in
+  (Harbor loads a `.env.local` from it). Five AI review passes each found defects; the
+  last fixes (`c27daab`) are tested and not reviewed again. Pushing is the owner's call.
 - **CI:** `.github/workflows/ci.yml` ran on GitHub once, for 0.1.0 (pull request #1), and
   both jobs passed. It has not run for 0.2.0.
 - **Not yet run:** the example workflow (`docs/examples/grader-check.yml`) on GitHub.
