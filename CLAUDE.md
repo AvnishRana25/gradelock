@@ -25,18 +25,20 @@ that decides whether an AI agent solved a benchmark task.
   none is enforced. Thirteen scripts claimed invalid get full marks at the pinned commit,
   after six open upstream reports; none is a new finding. See "What has been shown" in
   the plan.
-- **Not yet run:** either workflow on GitHub, and real Harbor on Linux. The fast tests and
-  the recorded demo pass in a Linux container. The branch `production-readiness` holds
-  version 0.1.0 and is not pushed.
+- **CI:** `.github/workflows/ci.yml` first ran on GitHub on 25 Dec 2026, on pull request
+  #1, and both jobs passed, including real Harbor on a Linux runner (x86-64) for the
+  example tasks.
+- **Not yet run:** the example workflow (`docs/examples/grader-check.yml`) on GitHub, and
+  any real benchmark task on Linux.
 - **Experimental and frozen:** `gradelock discover` (step removal). Measured on 6 tasks:
   69 shortened solutions, none judged a grader defect (an AI reading no person has checked).
   Spend no more time on it.
-- **Next:** the owner reviews the six cases (`.gradelock/REVIEW-QUEUE.md`); the owner
-  decides whether to push the branch and open a pull request, which is what first runs CI
-  (it runs on pull requests and on pushes to `main`, not on a bare branch push).
-- Version 0.0.1 has been public on GitHub since 25 Dec 2026 under the MIT licence; 0.1.0
-  is local. Nothing has been posted to any upstream project. Cases, run logs and benchmark
-  files are not in the repository.
+- **Next:** the owner reviews the six cases (`.gradelock/REVIEW-QUEUE.md`), then writes
+  the upstream comment by hand: Terminal-Bench's contribution guide asks that comments be
+  written by a person. See "Upstream route" in the plan.
+- Public on GitHub under the MIT licence since 25 Dec 2026; version 0.1.0 arrived through
+  pull request #1 the same day. Nothing has been posted to any upstream project. Cases,
+  run logs and benchmark files are not in the repository.
 - Open decisions are listed under "Decisions waiting on the owner" in the plan.
 
 ## Commands

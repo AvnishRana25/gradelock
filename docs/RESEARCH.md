@@ -57,7 +57,7 @@ contribution to KernelMind or to Harbor than as a separate tool.
 | Flakiness detection | `/flaky`, run by a maintainer on request (reported) | rlgate runs the baseline five times (read) | Reruns when a verdict surprises; `--repeat N` runs everything N times and reports counts; opposite verdicts are `flaky` |
 | Expected verdict management | None. `harbor regrade` has no expected rewards (read in source) | KernelMind: implied by the mode it is run in, printed and not compared (read: the script). rlgate stores waivers for its own findings (read). EnvCheck stores expected rewards, with no compare step (read). Aethens stores a label and its source per candidate (read: README) | Yes: the case file, with a review digest |
 | Automatic regression enforcement | None. `/regrade` is "advice, not a merge check" (reported). `harbor regrade` has no failing exit code (read) | KernelMind has a workflow file, `validate.yml`, for its own tasks (seen, not read); its replay script for Terminal-Bench has no failing exit code (read: the script). rlgate fails CI on its own rules (read). `kernelmind validate` gates its own tasks in both directions with its own Docker runner (read: README). Aethens has an Action for its own runner (read: README) | Exit code 1 on a confirmed wrong verdict; exit code 2 when nothing was enforced (`--ci`) or a case in the baseline was removed or weakened |
-| Integration with existing CI | Maintainer slash-commands on pull requests, in `terminal-bench` only (read) | rlgate: GitHub Action and pre-commit hook (read). Aethens: GitHub Action (read: README) | A command with exit codes, a Markdown job summary, and two workflow files that have not yet run on GitHub. No Action |
+| Integration with existing CI | Maintainer slash-commands on pull requests, in `terminal-bench` only (read) | rlgate: GitHub Action and pre-commit hook (read). Aethens: GitHub Action (read: README) | A command with exit codes, a Markdown job summary, and two workflow files: this repository's own, which has run on GitHub, and an example for a benchmark repository, which has not. No Action |
 | Maintenance overhead | None for maintainers | rlgate re-derives its checks each run, so little upkeep | High per case: a person must write and review each one, and re-review when the instruction changes |
 
 Points that decide the design:
@@ -91,11 +91,34 @@ Points that decide the design:
   (read: open, still a draft, last updated 9 Oct 2026; it works only inside the RewardKit
   library and grades a stored directory). If it
   lands and grows, Gradelock should become a contribution to it.
+- **Terminal-Bench 2.1 has an open pull request that adds verifier regression tests and a
+  CI job for them** ([#241](https://github.com/harbor-framework/terminal-bench-2-1/pull/241),
+  open since 29 Sep 2026, no review; read: its description, not its diff). It unit-tests
+  one task's verifier by calling it with made-up program output. That is a different
+  method from replaying a stored solution through Harbor, aimed at the same gap, inside
+  the benchmark's own repository.
+- **On #2135 itself** a contributor reported checking one stored cheat against two
+  versions of a task by hand, and offered a RewardKit check that a named test really ran
+  (comments of 23 and 24 Oct 2026). No pull request is linked to the issue, and none for
+  that check was found in Harbor (searched 25 Dec 2026).
 - **Published numbers argue against step removal.** In the Veritas paper's appendix B
   (arXiv 2611.13336, reported), graders accepted 44 of 133 shortened or corrupted solutions,
   and 34 of those 44 were still correct. Most suspects are false alarms.
 
-Not verified: what the maintainers intend for #3598, and whether anyone wants an outside tool.
+Not verified: what the maintainers intend for #3598 or #241, and whether anyone wants an
+outside tool.
+
+Terminal-Bench's contribution guide (read 25 Dec 2026) asks that issues, pull request
+descriptions and comments be written by a person, with the first and the last draft
+theirs, that agent use be disclosed with tools and models, and that a bug be understood
+and checked by the person before it is reported. Anything Gradelock's owner posts there
+has to meet that.
+
+Open fixes upstream for tasks that have cases here, as of 25 Dec 2026, none merged:
+`configure-git-webserver` [#37](https://github.com/harbor-framework/terminal-bench-2-1/pull/37),
+`regex-log` [#263](https://github.com/harbor-framework/terminal-bench-2-1/pull/263),
+`db-wal-recovery` [#3](https://github.com/harbor-framework/terminal-bench-2-1/pull/3).
+Only #37 has been replayed against.
 
 ## Known grader defects used here
 
@@ -160,8 +183,9 @@ solution.** Each needs a different wrong solution. Measured on 6 tasks; see the 
   tasks written for this repository.
 - That the check works where it matters: no case has been reviewed, so on a real task
   nothing has yet been enforced, and no merged grader change has been shown flipping a case.
-- That the workflow files work. Neither has run on GitHub. The fast tests and the recorded
-  demo pass in a Linux container; a real Harbor trial has not been run on Linux.
+- That the example workflow for a benchmark repository works. It has not run on GitHub.
+  This repository's own CI has run once and passed, with real Harbor on a Linux runner
+  for the three example tasks; no real benchmark task has been replayed on Linux.
 - That the KernelMind importer's drafts are worth reviewing: none has its requirement written.
 - That a person can review a case quickly. No review has been timed; every case here is an AI-assisted draft.
 - That results on a locally built ARM image match the published AMD64 image for these cases.

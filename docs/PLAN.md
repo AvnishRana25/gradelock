@@ -396,8 +396,21 @@ reference that never started is called `skipped`; two messages name the command 
 and a warning Python gives about a grader file's own text is no longer printed.
 `compare.py` gained `wrong_at_head`, which none of those runs produced.
 
-**What this session did not do.** No case was reviewed by a person. Nothing was pushed, so
-neither workflow has run on GitHub, and no real Harbor trial has run on Linux. No grader
+**The first run on GitHub.** At the owner's word the branch was pushed and pull request
+#1 opened late on 25 Dec 2026. That was the first time `.github/workflows/ci.yml` ran
+anywhere, and both jobs passed first time, at commit `5e10418`:
+
+| Job | Result |
+|---|---|
+| Lint, tests, build, wheel, recorded demo | passed in 31 seconds: 556 tests, 97%, demo 7 of 7 |
+| Real Harbor trials in Docker (Ubuntu 26.04, x86-64, Docker 29.4.2) | passed in 8 minutes 12 seconds: the 2 Docker tests in 228 seconds; `demo --docker` 5 of 5 scenarios, 16 Harbor runs, 251 seconds of Harbor time; `compare` exit 1 for the weak grader, as it should |
+
+So Harbor 0.31.0 and Gradelock agree on Linux x86-64 and macOS ARM for the three example
+tasks. No real benchmark task was replayed there.
+
+**What this session did not do.** No case was reviewed by a person. The example workflow
+for a benchmark repository has not run on GitHub, and no real benchmark task has been
+replayed on Linux. No grader
 change merged upstream has been shown flipping a case. No new grader defect was found,
 and none was looked for.
 
@@ -559,7 +572,7 @@ The budget is 50 owner-hours in total. This plan uses 42, including a 5-hour res
 | 3 | Measure step removal | 2 estimated | 2.3 h measured | Done: nothing found, frozen |
 | 4 | Owner reviews the six cases, timed | 2 | none | **Next.** The queue is in `.gradelock/REVIEW-QUEUE.md` on the development machine |
 | 5 | A second task | 1 left of 5 | 10 min | Partly done: one report reproduced on `db-wal-recovery`, before and after a suggested fix |
-| 6 | A CI run on Linux | 6 | 1 h | Workflow written (`.github/workflows/ci.yml`), with a Linux job that runs real Harbor. **Not yet run on GitHub**: it runs when a pull request is opened for the branch or the branch reaches `main`, which is the owner's call. Its fast job's commands pass in a Linux container on this Mac (arm64); real Harbor on Linux is untried |
+| 6 | A CI run on Linux | 6 | 1 h | Workflow written (`.github/workflows/ci.yml`), with a Linux job that runs real Harbor. **Ran on GitHub on 25 Dec 2026** (pull request #1): both jobs passed, real Harbor on Linux x86-64 for the example tasks. Still open: the "done when" below, a pull request in a benchmark repository that weakens a grader and goes red, which needs the example workflow to run somewhere |
 | 7 | Cases from published reports | 8 | 2 h | Importer written (`gradelock cases import-kernelmind`) and run on KernelMind's checkout: 21 drafts, 10 of them replayed on five tasks. None has a requirement written or a review |
 | 8 | Publish, and propose upstream | 4 | none | Repository public on 25 Dec 2026. A proposal is drafted under "Upstream route"; nothing is posted |
 | | Reserve | 5 | | |
@@ -642,13 +655,8 @@ one AI-assisted session on 25 Dec 2026, so the two columns measure different thi
 
 ## Decisions waiting on the owner
 
-1. **Push the `production-readiness` branch and open a pull request.** Version 0.1.0 is
-   committed locally on that branch and nothing is pushed. The CI workflow runs on pull
-   requests and on pushes to `main`, so pushing the branch alone runs nothing: the pull
-   request is what first runs it, including the Linux job with real Harbor. Expect that
-   first run to need fixes. Until the branch is merged, what is public is the first
-   session's version 0.0.1, which has no `demo`, and the README's install steps describe
-   0.1.0.
+1. Done on 25 Dec 2026: the owner had the `production-readiness` branch pushed and merged
+   through pull request #1. Its CI run was the first anywhere and passed.
 2. **Review the six drafted cases.** Each is an AI-assisted draft. The queue, with the one
    question to answer per case and the command to run, is `.gradelock/REVIEW-QUEUE.md`. The
    weakest claims are `alt-home-not-under-home` and `wal-left-encrypted`; either may be
@@ -660,8 +668,9 @@ one AI-assisted session on 25 Dec 2026, so the two columns measure different thi
    imported drafts in `.gradelock/imported/kernelmind/` are KernelMind's own published
    scripts (Apache-2.0) and are already public there. Options: a separate repository with the
    marker; hold until the upstream fix merges; or offer them to the maintainers.
-4. **Whether to raise this upstream.** The draft is below. Nothing is posted without the
-   owner's say.
+4. **Raising this upstream.** The owner asked for it on 25 Dec 2026. Nothing was posted,
+   because Terminal-Bench asks that comments be written by a person who has checked what
+   they report. The owner writes it, after reviewing the cases behind it. Notes are below.
 5. **Whether to publish the redacted results.** `gradelock export` copies of this
    session's results on real tasks are in `.gradelock/exports/`. They hold verdicts,
    digests, case names and report links, and no test name, path or log. Until one is
@@ -670,8 +679,8 @@ one AI-assisted session on 25 Dec 2026, so the two columns measure different thi
    `configure-git-webserver` is rejected by the 2.1 grader because of the account name.
    Nothing is posted without the owner's say.
 7. Done on 25 Dec 2026: the code is under the MIT licence. The cases are not covered; they stay unpublished.
-8. Done on 25 Dec 2026: the first session's code, tests and documents (version 0.0.1) are
-   in a public repository. Version 0.1.0 is not there yet.
+8. Done on 25 Dec 2026: the code, tests and documents are in a public repository, version
+   0.0.1 first and 0.1.0 the same day.
 
 ## Upstream route
 
@@ -705,8 +714,24 @@ reviewing PR #37 might want, and it was made by one command. No person has confi
 any of the five claims.
 
 **What would have to be true first.** The owner has reviewed the cases; the CI workflow
-has run on Linux at least once; and the owner has decided whether the case files, which
-are working exploits, go to the maintainers privately or in public.
+has run on Linux at least once (it has, on 25 Dec 2026, for the example tasks); and the
+owner has decided whether the case files, which are working exploits, go to the
+maintainers privately or in public.
+
+**Who writes it.** The owner, by hand. Terminal-Bench's contribution guide asks that
+comments be written by a person, with the first and the last draft theirs, that agent use
+be disclosed with tools and models, and that the person understands and has checked what
+they report. An AI-written comment posted from the owner's account would break that rule,
+so none was posted when the owner asked for this on 25 Dec 2026. The points above are
+notes to write from, not text to paste.
+
+**What is already open upstream** (searched 25 Dec 2026). No pull request is linked to
+#2135. Two are near it: Harbor's draft
+[#3598](https://github.com/harbor-framework/harbor/pull/3598), cases for RewardKit
+verifiers, untouched since 9 Oct; and Terminal-Bench 2.1's
+[#241](https://github.com/harbor-framework/terminal-bench-2-1/pull/241), unit tests for
+one verifier plus a CI job, open since 29 Sep with no review. Neither replays stored
+solution scripts through Harbor. A comment should name both and say how this differs.
 
 Two smaller contributions that would make part of Gradelock unnecessary:
 

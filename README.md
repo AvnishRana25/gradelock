@@ -19,8 +19,8 @@ or 1, and on nothing else.
 
 **Status: version 0.1.0, early.** The example tasks below are synthetic. On a real
 benchmark it has been run on five tasks with sixteen draft cases. No person has reviewed
-one, so on a real task nothing is enforced yet. The CI workflow in this repository has
-been written and has not yet run on GitHub. See [Measured evidence](#measured-evidence)
+one, so on a real task nothing is enforced yet. This repository's own CI has run on
+GitHub; the example workflow for a benchmark repository has not. See [Measured evidence](#measured-evidence)
 and [Limitations](#limitations).
 
 ## What a regression looks like
@@ -75,9 +75,9 @@ uv sync
 | Docker | real Harbor trials | not needed for `gradelock demo` or the fast tests |
 | Harbor 0.31.0 | real Harbor trials | fetched by `uvx` on first use; the only version tested |
 
-Real Harbor trials have run on macOS with an ARM processor only. The fast tests and the
-recorded demo also pass in a Linux container (ARM). Real Harbor on Linux, which is what
-the CI workflow targets, is untested. Windows is untested.
+Real Harbor trials have run on macOS (ARM) and, for the example tasks only, on a GitHub
+Linux runner (x86-64). No real benchmark task has been replayed on Linux. Windows is
+untested.
 
 ## Quick start
 
@@ -208,8 +208,10 @@ a maintainer says the change is meant. The example workflow uses a label for tha
   a weakened grader and a case swapped and signed again. The Actions syntax has not run.
 - [`.github/workflows/ci.yml`](.github/workflows/ci.yml): this repository's own checks,
   including a Linux job that runs real Harbor and fails if its Docker tests are skipped.
+  It first ran on 25 Dec 2026, on the pull request that brought in version 0.1.0, and
+  both jobs passed: the real-Harbor job took 8 minutes.
 
-Neither workflow has run on GitHub yet. There is no marketplace action.
+The example workflow has not run on GitHub. There is no marketplace action.
 
 What the check does not do: a task with no case is not protected; a pull request that
 changes a task runs its own code in the job that judges it, so its verdicts are evidence
@@ -325,8 +327,9 @@ are not published.
   real task nothing has been enforced yet.
 - No grader change that was merged upstream has been shown flipping a case. The one
   before-and-after comparison is against a pull request that is still open.
-- Neither workflow has run on GitHub. On Linux, the fast tests and the recorded demo pass
-  in an ARM container; no real Harbor trial has run on Linux or on a GitHub runner.
+- The example workflow for a benchmark repository has not run on GitHub. This
+  repository's own CI has, once, with real Harbor on the three example tasks. No real
+  benchmark task has been replayed on Linux or on a GitHub runner.
 - Written with an AI coding assistant in two sessions on one day. The code reviews the
   plan mentions were made by AI review agents, not by people.
 - Only Harbor 0.31.0 is tested. Gradelock reads the files Harbor leaves on disk, which
@@ -371,6 +374,8 @@ Gradelock is not the first tool here and does not claim to be.
 - Harbor's own `regrade` commands re-run a verifier on recorded artifacts, and a draft
   pull request in Harbor ("add cases to test verifiers", #3598) is the nearest upstream
   work. If that lands and grows, Gradelock should become a contribution to it.
+- An open pull request in Terminal-Bench 2.1 (#241) adds unit tests for one task's
+  verifier and a CI job that runs them: the same gap, closed from inside the benchmark.
 
 No one idea in Gradelock is new. What it puts together is a stated valid-or-invalid
 claim per case, a review bound to the exact files it covered, a check that fails in both
