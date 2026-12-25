@@ -10,19 +10,17 @@ import sys
 import time
 from pathlib import Path
 
-from gradelock import cli_cases, cli_replay, demo, discover, harbor, meta, policy, replay
+from gradelock import cli_cases, cli_replay, demo, discover, harbor, meta, policy, records, replay
 from gradelock.cases import CaseError
 from gradelock.cli_common import add_run_options, fail, harbor_args, new_run_dir
-from gradelock.cli_replay import RESULTS_SCHEMA_VERSION
 
 
 def _export(args: argparse.Namespace) -> int:
     try:
-        record = json.loads(args.results.read_text())
-        if record.get("schema_version") != RESULTS_SCHEMA_VERSION:
-            return fail(f"{args.results}: only results of schema {RESULTS_SCHEMA_VERSION} can be exported")
-        shared = json.dumps(meta.export(record), indent=1)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        shared = json.dumps(meta.export(records.load(args.results)), indent=1)
+    except records.RecordError as error:
+        return fail(str(error))
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
         return fail(f"{args.results}: not a results file this version wrote: {error}")
     if args.output is None:
         print(shared)

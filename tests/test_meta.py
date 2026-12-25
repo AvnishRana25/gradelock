@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from conftest import GRADE_ONLY_A, SOLVE_ONLY_A, TASK_NAME, results_files, saved_results
 
-from gradelock import meta
+from gradelock import meta, replay
 from gradelock.cli import main
 
 SECRET = "hunter2-very-secret"
@@ -120,9 +120,10 @@ def record(make_task: Callable, make_case: Callable, replay_args: Callable, tmp_
 
 
 def test_a_record_holds_what_is_needed_to_repeat_the_run(record: dict) -> None:
-    assert record["schema_version"] == 2
+    assert record["schema_version"] == 3
     assert record["started_at"].endswith("Z") and record["finished_at"].endswith("Z")
-    assert set(record["gradelock"]) == {"version", "git_revision", "git_dirty"}
+    assert set(record["gradelock"]) == {"version", "git_revision", "git_dirty", "verdict_engine"}
+    assert record["gradelock"]["verdict_engine"] == replay.VERDICT_ENGINE
     assert record["harbor"]["version"] is None  # the stand-in pins no version, and none is made up
     assert record["taskset"]["commit"] is None
     assert set(record["tasks"][TASK_NAME]) == {
@@ -278,3 +279,15 @@ def test_two_runs_of_the_same_cases_write_the_same_record_apart_from_times(
         f"{TASK_NAME}/mid",
         f"{TASK_NAME}/zeta",
     ]
+
+
+def test_a_record_written_by_0_1_0_can_still_be_exported(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Evidence gathered with an earlier version stays usable: a field added since is null, never invented."""
+    old = Path(__file__).parent / "data" / "results-0.1.0.json"
+
+    assert main(["export", str(old)]) == 0
+
+    shared = json.loads(capsys.readouterr().out)
+    assert (shared["schema_version"], shared["sanitized"]) == (2, True)
+    assert [row["target_evidence"] for row in shared["results"]] == [None] * 4
+    assert "/work" not in json.dumps(shared)

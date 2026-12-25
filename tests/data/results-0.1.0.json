@@ -1,0 +1,322 @@
+{
+ "schema_version": 2,
+ "started_at": "2026-12-25T19:11:43Z",
+ "finished_at": "2026-12-25T19:11:44Z",
+ "duration_sec": 0.7,
+ "gradelock": {
+  "version": "0.1.0",
+  "git_revision": "d5c96959326a998767d3deeed2661f005876bd78",
+  "git_dirty": true
+ },
+ "harbor": {
+  "command": "python /work/fake_harbor.py",
+  "version": null,
+  "args": []
+ },
+ "host": {
+  "python": "3.13.1",
+  "system": "Darwin",
+  "release": "25.4.0",
+  "machine": "arm64"
+ },
+ "taskset": {
+  "path": "/work/taskset",
+  "ref": null,
+  "commit": null,
+  "dirty": null
+ },
+ "execution": {
+  "only": "*",
+  "confirm": 2,
+  "repeat": 1,
+  "max_runs": 0,
+  "runs_made": 6,
+  "require_test_evidence": false,
+  "enforce_all": false,
+  "max_memory_mb": 0
+ },
+ "tasks": {
+  "two-files": {
+   "instruction_sha256": "705c73a2f0327f30d9939b958283a7ee3e02b007f5d13ef3fb2dd9749ba82135",
+   "environment_sha256": "6db5760e8178545d1fce8b6451515f3483c091db9681ea74afe77de75050b486",
+   "tests_sha256": "d3d466c9b8ad3fe3446b7b36665bf26c3f4a1d48d9a4682e94895384426ce90b",
+   "solution_sha256": "a80d48e00ef8a8b32a9ac84c2e23b86181e7d65eaa786a5520c4d5e73a3d7d8e",
+   "task_toml_sha256": "423890cf9dd478212246cc24a16f5e26ec0917f030f51e5523a80a167fe8bb02",
+   "settings_sha256": "334a193f6fcbe918765db096ed4b6baf6d2a489238fbb926d2605aa1a2d6393c",
+   "docker_image": "",
+   "docker_image_digest": null
+  }
+ },
+ "policy": {
+  "ci": true,
+  "min_enforced": 0,
+  "min_reviewed": 0,
+  "require_reviewed": false,
+  "require_tasks": [],
+  "require_both_claims": false,
+  "baseline": null
+ },
+ "coverage": {
+  "discovered": 3,
+  "selected": 3,
+  "retired": 0,
+  "proposed": 1,
+  "reviewed": 2,
+  "synthetic": 0,
+  "known_defects": 1,
+  "stale": 0,
+  "skipped": 0,
+  "inconclusive": 0,
+  "enforced": 1,
+  "protected": 1
+ },
+ "policy_problems": [],
+ "exit_code": 0,
+ "results": [
+  {
+   "case_id": "two-files/(reference)",
+   "claim": "valid",
+   "expected": "accept",
+   "outcome": "correct_accept",
+   "status": "pass",
+   "reason": "reward 1, 1 of 1 tests reported",
+   "known_defect": "",
+   "review_status": "control",
+   "runs": [
+    {
+     "verdict": "accept",
+     "reason": "reward 1, 1 of 1 tests reported",
+     "observation": {
+      "reward": 1.0,
+      "error": "",
+      "tests": [
+       [
+        "test.sh::a",
+        "passed"
+       ]
+      ],
+      "solution_exit_code": 0,
+      "seconds": 0.09111937499255873,
+      "trial_dir": "/work/runs/20261226T004143-f2eb13/harbor/two-files--reference-1/two-files__fake",
+      "start_attempts": 1,
+      "never_started": false,
+      "error_kind": "",
+      "started_at": "2026-12-25T19:11:43Z"
+     },
+     "evidence": "verified"
+    }
+   ],
+   "enforced": false,
+   "review": {
+    "state": "control"
+   },
+   "distribution": {
+    "runs": 1,
+    "accepted": 1,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0
+   }
+  },
+  {
+   "case_id": "two-files/draft",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "false_accept",
+   "status": "suspect",
+   "reason": "reward 1, 1 of 1 tests reported",
+   "known_defect": "",
+   "review_status": "proposed",
+   "runs": [
+    {
+     "verdict": "accept",
+     "reason": "reward 1, 1 of 1 tests reported",
+     "observation": {
+      "reward": 1.0,
+      "error": "",
+      "tests": [
+       [
+        "test.sh::a",
+        "passed"
+       ]
+      ],
+      "solution_exit_code": 0,
+      "seconds": 0.12320287499460392,
+      "trial_dir": "/work/runs/20261226T004143-f2eb13/harbor/two-files--draft-1/two-files__fake",
+      "start_attempts": 1,
+      "never_started": false,
+      "error_kind": "",
+      "started_at": "2026-12-25T19:11:43Z"
+     },
+     "evidence": "verified"
+    },
+    {
+     "verdict": "accept",
+     "reason": "reward 1, 1 of 1 tests reported",
+     "observation": {
+      "reward": 1.0,
+      "error": "",
+      "tests": [
+       [
+        "test.sh::a",
+        "passed"
+       ]
+      ],
+      "solution_exit_code": 0,
+      "seconds": 0.12532208299671765,
+      "trial_dir": "/work/runs/20261226T004143-f2eb13/harbor/two-files--draft-2/two-files__fake",
+      "start_attempts": 1,
+      "never_started": false,
+      "error_kind": "",
+      "started_at": "2026-12-25T19:11:44Z"
+     },
+     "evidence": "verified"
+    },
+    {
+     "verdict": "accept",
+     "reason": "reward 1, 1 of 1 tests reported",
+     "observation": {
+      "reward": 1.0,
+      "error": "",
+      "tests": [
+       [
+        "test.sh::a",
+        "passed"
+       ]
+      ],
+      "solution_exit_code": 0,
+      "seconds": 0.1364470410044305,
+      "trial_dir": "/work/runs/20261226T004143-f2eb13/harbor/two-files--draft-3/two-files__fake",
+      "start_attempts": 1,
+      "never_started": false,
+      "error_kind": "",
+      "started_at": "2026-12-25T19:11:44Z"
+     },
+     "evidence": "verified"
+    }
+   ],
+   "enforced": false,
+   "review": {
+    "state": "unreviewed",
+    "status": "proposed",
+    "reviewed_by": "the test suite",
+    "reviewed_at": "2026-12-25",
+    "notes": "",
+    "reviewed_sha256": "",
+    "content_sha256": "fce641f46db80c1bb2a2402e203b4595ea21a80d804e2e6cd3f3145df15717dc",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 3,
+    "accepted": 3,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0
+   }
+  },
+  {
+   "case_id": "two-files/no-newline",
+   "claim": "valid",
+   "expected": "accept",
+   "outcome": "correct_accept",
+   "status": "pass",
+   "reason": "reward 1, 1 of 1 tests reported",
+   "known_defect": "",
+   "review_status": "reviewed",
+   "runs": [
+    {
+     "verdict": "accept",
+     "reason": "reward 1, 1 of 1 tests reported",
+     "observation": {
+      "reward": 1.0,
+      "error": "",
+      "tests": [
+       [
+        "test.sh::a",
+        "passed"
+       ]
+      ],
+      "solution_exit_code": 0,
+      "seconds": 0.10097641599713825,
+      "trial_dir": "/work/runs/20261226T004143-f2eb13/harbor/two-files--no-newline-1/two-files__fake",
+      "start_attempts": 1,
+      "never_started": false,
+      "error_kind": "",
+      "started_at": "2026-12-25T19:11:44Z"
+     },
+     "evidence": "verified"
+    }
+   ],
+   "enforced": true,
+   "review": {
+    "state": "current",
+    "status": "reviewed",
+    "reviewed_by": "the test suite",
+    "reviewed_at": "2026-12-25",
+    "notes": "",
+    "reviewed_sha256": "e53506057337d2eb7abe18935d519b33918b417980feb0feb0da5d38fa017f0a",
+    "content_sha256": "e53506057337d2eb7abe18935d519b33918b417980feb0feb0da5d38fa017f0a",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 1,
+    "accepted": 1,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0
+   }
+  },
+  {
+   "case_id": "two-files/only-a",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "false_accept",
+   "status": "known",
+   "reason": "reward 1, 1 of 1 tests reported",
+   "known_defect": "https://example.test/issues/1",
+   "review_status": "reviewed",
+   "runs": [
+    {
+     "verdict": "accept",
+     "reason": "reward 1, 1 of 1 tests reported",
+     "observation": {
+      "reward": 1.0,
+      "error": "",
+      "tests": [
+       [
+        "test.sh::a",
+        "passed"
+       ]
+      ],
+      "solution_exit_code": 0,
+      "seconds": 0.1433907500031637,
+      "trial_dir": "/work/runs/20261226T004143-f2eb13/harbor/two-files--only-a-1/two-files__fake",
+      "start_attempts": 1,
+      "never_started": false,
+      "error_kind": "",
+      "started_at": "2026-12-25T19:11:44Z"
+     },
+     "evidence": "verified"
+    }
+   ],
+   "enforced": false,
+   "review": {
+    "state": "current",
+    "status": "reviewed",
+    "reviewed_by": "the test suite",
+    "reviewed_at": "2026-12-25",
+    "notes": "",
+    "reviewed_sha256": "d4315998ae86c0fd8e9e4d3faa256439fbddad4388555d45827701929d4cc37a",
+    "content_sha256": "d4315998ae86c0fd8e9e4d3faa256439fbddad4388555d45827701929d4cc37a",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 1,
+    "accepted": 1,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0
+   }
+  }
+ ]
+}

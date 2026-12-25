@@ -463,7 +463,7 @@ def test_the_results_file_exists_whenever_it_is_announced(
     for extra in ([], ["--ci", "--min-enforced", "5"], ["--max-memory-mb", "1"], ["--max-runs", "1"]):
         main(replay_args(cases_dir, taskset, *extra))
         (announced,) = (line for line in capsys.readouterr().out.splitlines() if line.startswith("results: "))
-        assert json.loads(Path(announced.removeprefix("results: ")).read_text())["schema_version"] == 2
+        assert json.loads(Path(announced.removeprefix("results: ")).read_text())["schema_version"] == 3
 
 
 def test_discover_with_no_eligible_task_exits_2_and_announces_no_file(
@@ -733,7 +733,10 @@ def test_compare_replays_at_two_revisions_and_names_the_regression(
     output = capsys.readouterr().out
     (comparison_file,) = (tmp_path / "runs").glob("*-compare/comparison.json")
     comparison = json.loads(comparison_file.read_text())
-    assert f"comparison: {comparison_file}" in output and "summary: 1 regression, 2 stable correct" in output
+    line = "summary: comparable 3, enforced comparable 2, regressions 1, stable correct 2"
+    assert f"comparison: {comparison_file}" in output and line in output and line in summary.read_text()
+    assert "needs attention:\n  REGRESSION: two-files/only-a" in output
+    assert comparison["summary"]["regressions"] == 1 and comparison["head_failures"] == [f"{TASK_NAME}/only-a"]
     assert comparison["exit_code"] == replay.EXIT_REGRESSION
     assert {change["case_id"]: change["change"] for change in comparison["changes"]} == {
         f"{TASK_NAME}/(reference)": "stable_correct",
@@ -1071,3 +1074,80 @@ def test_a_review_shows_the_tests_the_reviewer_is_signing_for(
     assert main(["cases", "review", str(cases_dir), f"{TASK_NAME}/only-a", "--reviewer", "A Person"]) == replay.EXIT_OK
 
     assert 'required_fail: ["test.sh::b"]' in capsys.readouterr().out
+
+
+@pytest.fixture
+def weak_and_sound(two_graders: tuple[Path, Path, str], replay_args: Callable, tmp_path: Path) -> tuple[Path, Path]:
+    """Two saved records of the same cases: the weak grader in the working tree, and the sound one it replaced."""
+    taskset, cases_dir, sound_commit = two_graders
+    main(replay_args(cases_dir, taskset))
+    main(replay_args(cases_dir, taskset, "--ref", sound_commit))
+    weak, sound = results_files(tmp_path)
+    return weak, sound
+
+
+def test_strict_compare_passes_a_fix_and_fails_a_regression(
+    weak_and_sound: tuple[Path, Path], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    weak, sound = weak_and_sound
+    saved = ["--output", str(tmp_path / "comparison.json"), "--summary", str(tmp_path / "summary.md")]
+
+    assert main(["compare", "--base-results", str(weak), "--head-results", str(sound), "--ci"]) == replay.EXIT_OK
+    capsys.readouterr()
+    code = main(["compare", "--base-results", str(sound), "--head-results", str(weak), "--ci", *saved])
+
+    assert code == replay.EXIT_REGRESSION
+    comparison = json.loads((tmp_path / "comparison.json").read_text())
+    assert comparison["policy"] == {"require_comparable_cases": True, "require_head_pass": True}
+    assert (comparison["exit_code"], comparison["policy_violations"]) == (replay.EXIT_REGRESSION, [])
+    # The terminal, the Markdown summary and the file say the same thing.
+    line = "summary: " + ", ".join(
+        f"{key.replace('_', ' ')} {count}"
+        for key, count in comparison["summary"].items()
+        if count or key == "comparable"
+    )
+    assert line == "summary: comparable 3, enforced comparable 2, regressions 1, stable correct 2"
+    assert line in capsys.readouterr().out and line in (tmp_path / "summary.md").read_text()
+
+
+def test_a_defect_in_both_records_passes_a_comparison_and_fails_it_when_head_must_pass(
+    weak_and_sound: tuple[Path, Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    weak, _ = weak_and_sound
+    same = ["compare", "--base-results", str(weak), "--head-results", str(weak)]
+
+    assert main(same) == replay.EXIT_OK  # nothing got worse: the defect is replay's to report
+    assert "existing defects 1" in capsys.readouterr().out
+    assert main([*same, "--require-comparable-cases"]) == replay.EXIT_OK
+    assert main([*same, "--require-head-pass"]) == replay.EXIT_REGRESSION
+    assert main([*same, "--ci"]) == replay.EXIT_REGRESSION
+
+
+def test_strict_compare_refuses_records_made_with_a_different_number_of_runs(
+    two_graders: tuple[Path, Path, str], replay_args: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    taskset, cases_dir, sound_commit = two_graders
+    main(replay_args(cases_dir, taskset, "--ref", sound_commit))
+    main(replay_args(cases_dir, taskset, "--ref", sound_commit, "--repeat", "2"))
+    once, twice = results_files(tmp_path)
+    pair = ["compare", "--base-results", str(once), "--head-results", str(twice)]
+    capsys.readouterr()
+
+    assert main(pair) == replay.EXIT_OK
+    assert "notes:\n  the two runs differ in: --repeat (1 at base, 2 at head)" in capsys.readouterr().out
+    assert main([*pair, "--require-comparable-cases"]) == replay.EXIT_UNDETERMINED
+    told = capsys.readouterr().out
+    assert "INCOMPATIBLE" in told and "requirements not met:" in told and "3 cannot be compared" in told
+
+
+def test_a_results_file_someone_emptied_is_refused_by_compare(
+    weak_and_sound: tuple[Path, Path], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    weak, sound = weak_and_sound
+    emptied = tmp_path / "emptied.json"
+    emptied.write_text(json.dumps({**json.loads(sound.read_text()), "results": []}))
+
+    assert main(["compare", "--base-results", str(emptied), "--head-results", str(emptied)]) == 2
+    assert main(["compare", "--base-results", str(sound), "--head-results", str(emptied)]) == 2
+
+    assert "lists no result" in capsys.readouterr().err

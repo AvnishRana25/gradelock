@@ -52,6 +52,11 @@ KNOWN = "known"  # a known defect still shows
 FAIL = "FAIL"  # a trusted case is graded wrongly, confirmed by repeat runs
 SUSPECT = "suspect"  # the same, but nobody has reviewed the case yet
 
+# The version of the rules that turn trials into outcomes. It goes up whenever the same trials could be given a
+# different outcome, so that two records judged by different rules are never compared as if nothing else differed.
+# 1: Gradelock 0.1.0. 2: strict test reports, the `partial` evidence class, and expectations.
+VERDICT_ENGINE = 2
+
 EXIT_OK = 0
 EXIT_REGRESSION = 1
 EXIT_UNDETERMINED = 2

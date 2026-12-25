@@ -11,7 +11,7 @@ from collections.abc import Mapping, Sequence
 
 from gradelock import replay
 from gradelock.cases import CURRENT, UNREVIEWED
-from gradelock.compare import Change
+from gradelock.compare import PROMINENT, Change
 from gradelock.harbor import printable
 
 RESULT_HEADERS = ("status", "case", "claim", "review", "outcome", "evidence of", "runs", "a/r/u", "time")
@@ -133,23 +133,53 @@ def _change_rows(changes: Sequence[Change]) -> list[tuple[str, ...]]:
     return [(change.case_id, change.base, change.head, change.change.replace("_", " ").upper()) for change in changes]
 
 
-def _change_summary(changes: Sequence[Change]) -> str:
-    kinds = sorted({change.change for change in changes})
-    counted = ", ".join(f"{sum(c.change == kind for c in changes)} {kind.replace('_', ' ')}" for kind in kinds)
-    return f"summary: {counted or 'nothing to compare'}"
+def comparison_line(counts: Mapping[str, int]) -> str:
+    """The comparison in one line, from the same numbers comparison.json holds. Counts of zero are left out."""
+    shown = [f"{key.replace('_', ' ')} {count}" for key, count in counts.items() if count or key == "comparable"]
+    return f"summary: {', '.join(shown)}"
 
 
-def render_comparison(changes: Sequence[Change]) -> str:
+def _attention(changes: Sequence[Change]) -> list[str]:
+    """The changes a reader must not miss, by kind and most serious first."""
+    by_kind = {kind: [change.case_id for change in changes if change.change == kind] for kind in PROMINENT}
+    return [f"{kind.replace('_', ' ').upper()}: {', '.join(names)}" for kind, names in by_kind.items() if names]
+
+
+def render_comparison(
+    changes: Sequence[Change], counts: Mapping[str, int], remarks: Sequence[str] = (), unmet: Sequence[str] = ()
+) -> str:
     """What changed between a base run and a head run, case by case."""
-    notes = [f"  {change.case_id}: {_plain(change.note)}" for change in changes if change.note]
-    lines = [*_aligned(CHANGE_HEADERS, _change_rows(changes)), *(["", "details:", *notes] if notes else [])]
-    return "\n".join([*lines, "", _change_summary(changes)])
+    details = [f"  {change.case_id}: {_plain(change.note)}" for change in changes if change.note]
+    attention = [f"  {line}" for line in _attention(changes)]
+    lines = [*_aligned(CHANGE_HEADERS, _change_rows(changes)), *(["", "details:", *details] if details else [])]
+    lines += ["", "needs attention:", *attention] if attention else []
+    lines += ["", "notes:", *(f"  {remark}" for remark in remarks)] if remarks else []
+    lines += ["", comparison_line(counts)]
+    lines += ["", "requirements not met:", *(f"  {problem}" for problem in unmet)] if unmet else []
+    return "\n".join(lines)
 
 
-def markdown_comparison(title: str, changes: Sequence[Change], code: int) -> str:
-    lines = [f"### {title}", "", f"Exit code **{code}**. {_change_summary(changes)}", ""]
+def markdown_comparison(
+    title: str,
+    changes: Sequence[Change],
+    code: int,
+    counts: Mapping[str, int],
+    remarks: Sequence[str] = (),
+    unmet: Sequence[str] = (),
+) -> str:
+    lines = [f"### {title}", "", f"Exit code **{code}**. {comparison_line(counts)}", ""]
+    attention = _attention(changes)
+    lines += (
+        ["**Needs attention**", "", *(f"- {_as_markdown_text(line)}" for line in attention), ""] if attention else []
+    )
     lines += _markdown_table(CHANGE_HEADERS, _change_rows(changes))
-    notes = [f"- {_as_markdown_text(f'{change.case_id}: {_plain(change.note)}')}" for change in changes if change.note]
-    if notes:
-        lines += ["", "<details><summary>Details</summary>", "", *notes, "", "</details>"]
+    if unmet:
+        lines += ["", "**Requirements not met**", "", *(f"- {_as_markdown_text(problem)}" for problem in unmet)]
+    if remarks:
+        lines += ["", "**Notes**", "", *(f"- {_as_markdown_text(remark)}" for remark in remarks)]
+    details = [
+        f"- {_as_markdown_text(f'{change.case_id}: {_plain(change.note)}')}" for change in changes if change.note
+    ]
+    if details:
+        lines += ["", "<details><summary>Details</summary>", "", *details, "", "</details>"]
     return "\n".join(lines) + "\n"

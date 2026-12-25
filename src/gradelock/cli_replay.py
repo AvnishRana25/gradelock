@@ -16,7 +16,7 @@ from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
 
-from gradelock import compare, harbor, meta, policy, replay, report
+from gradelock import compare, harbor, meta, policy, records, replay, report
 from gradelock.cases import RETIRED, Case, CaseError, file_digest, load_cases, tree_digest
 from gradelock.cli_common import (
     EXIT_USAGE_ERROR,
@@ -30,7 +30,7 @@ from gradelock.cli_common import (
 )
 
 DEFAULT_CONFIRM = 2
-RESULTS_SCHEMA_VERSION = compare.RECORD_SCHEMA_VERSION
+RESULTS_SCHEMA_VERSION = records.SCHEMA_VERSION
 NO_POLICY = {
     "ci": False,
     "min_enforced": 0,
@@ -142,7 +142,7 @@ def _how_it_was_run(
 ) -> dict[str, object]:
     """What someone needs to know to make the same run again."""
     return {
-        "gradelock": meta.tool(),
+        "gradelock": {**meta.tool(), "verdict_engine": replay.VERDICT_ENGINE},
         "harbor": {
             "command": shlex.join(meta.redact(shlex.split(args.harbor))),
             "version": meta.harbor_version(args.harbor),
@@ -214,11 +214,13 @@ def _run_replay(args: argparse.Namespace, ref: str | None) -> tuple[int, dict[st
         ],
     }
     run_dir.mkdir(parents=True, exist_ok=True)
-    (run_dir / "results.json").write_text(json.dumps(record, indent=1))
+    written = json.dumps(record, indent=1)
+    (run_dir / "results.json").write_text(written)
     print(report.render(results, coverage, unmet))
     print(f"results: {run_dir / 'results.json'}")
     title = f"Gradelock replay at {ref}" if ref else "Gradelock replay"
-    return code, record, report.markdown(title, results, coverage, unmet, code)
+    # What is handed on is what the file holds, read back: the same record whether it is compared now or later.
+    return code, json.loads(written), report.markdown(title, results, coverage, unmet, code)
 
 
 def _replay(args: argparse.Namespace) -> int:
@@ -232,9 +234,9 @@ def _records_to_compare(args: argparse.Namespace) -> tuple[object, object] | int
         if not (args.base_results and args.head_results):
             return fail("give both --base-results and --head-results")
         try:
-            return tuple(json.loads(path.read_text()) for path in (args.base_results, args.head_results))
-        except (OSError, ValueError) as error:
-            return fail(f"a results file cannot be read: {error}")
+            return records.load(args.base_results, "the base"), records.load(args.head_results, "the head")
+        except records.RecordError as error:
+            return fail(str(error))
     if not (args.cases_dir and args.taskset and args.base):
         return fail("give a cases folder with --taskset and --base, or give --base-results and --head-results")
     print(f"base: the graders at {args.base}")
@@ -247,25 +249,37 @@ def _records_to_compare(args: argparse.Namespace) -> tuple[object, object] | int
 
 
 def _compare(args: argparse.Namespace) -> int:
-    records = _records_to_compare(args)
-    if isinstance(records, int):
-        return records
+    found = _records_to_compare(args)
+    if isinstance(found, int):
+        return found
+    base, head = found
+    strict = args.strict or args.require_comparable_cases
+    head_must_pass = args.strict or args.require_head_pass
     try:
-        changes = compare.compare(*records)
+        changes = compare.compare(base, head, strict)
     except compare.CompareError as error:
         return fail(str(error))
-    code = compare.exit_code(changes)
+    unmet = compare.violations(changes, strict)
+    code = compare.exit_code(changes, unmet, head_must_pass)
+    remarks = () if strict else compare.notes(base, head)
+    counts = compare.summary(changes, unmet)
     output = args.output or new_run_dir(args.runs_dir, "-compare") / "comparison.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     comparison = {
         "schema_version": RESULTS_SCHEMA_VERSION,
         "exit_code": code,
+        "policy": {"require_comparable_cases": strict, "require_head_pass": head_must_pass},
+        "summary": counts,
+        "notes": list(remarks),
+        "policy_violations": list(unmet),
+        "head_failures": list(compare.head_failures(changes)),
         "changes": [dataclasses.asdict(change) for change in changes],
     }
     output.write_text(json.dumps(comparison, indent=1))
-    print("\n" + report.render_comparison(changes))
+    print("\n" + report.render_comparison(changes, counts, remarks, unmet))
     print(f"comparison: {output}")
-    return append(args.summary, report.markdown_comparison("Gradelock: base against head", changes, code), code)
+    title = "Gradelock: base against head"
+    return append(args.summary, report.markdown_comparison(title, changes, code, counts, remarks, unmet), code)
 
 
 def _add_replay_options(command: argparse.ArgumentParser) -> None:
@@ -351,9 +365,10 @@ def add_commands(commands: argparse._SubParsersAction) -> None:
     command = commands.add_parser(
         "compare",
         help="replay at two revisions of the graders, or read two saved results, and report what changed",
-        description="Exit code: 1 an enforced case graded correctly at base is graded wrongly at head, 2 the "
-        "comparison cannot vouch for head (no verdict, flaky, a regression on a case that is not enforced, or "
-        "the two runs are not comparable), 0 otherwise.",
+        description="Exit code: 1 an enforced case graded correctly at base is graded wrongly at head (with "
+        "--require-head-pass: or the head run failed on any case), 2 the comparison cannot vouch for head (no "
+        "verdict, flaky, a case that is new and fails, removed or no longer enforced, a regression on a case that "
+        "is not enforced, runs that are not comparable, or no case in both records), 0 otherwise.",
     )
     command.add_argument("cases_dir", type=Path, nargs="?", help="folder of cases, when replaying at two revisions")
     command.add_argument("--base", help="git revision of the task set to compare from")
@@ -361,6 +376,25 @@ def add_commands(commands: argparse._SubParsersAction) -> None:
     command.add_argument("--base-results", type=Path, help="a saved results.json to compare from")
     command.add_argument("--head-results", type=Path, help="a saved results.json to compare to")
     command.add_argument("--output", type=Path, help="where to write comparison.json (default: under --runs-dir)")
+    command.add_argument(
+        "--ci",
+        dest="strict",
+        action="store_true",
+        help="strict: the same as --require-comparable-cases with --require-head-pass",
+    )
+    command.add_argument(
+        "--require-comparable-cases",
+        action="store_true",
+        help="exit 2 unless an enforced case is in both records, and if any case is incompatible, removed or no "
+        "longer enforced; runs that differ in --repeat, --confirm, --enforce-all, architecture or operating system, "
+        "or in the reference solution, are then incompatible too",
+    )
+    command.add_argument(
+        "--require-head-pass",
+        action="store_true",
+        help="exit 1 if the head run failed on any case, whether or not the base run did: a defect that was "
+        "already there, or a case that is new and fails",
+    )
     _add_replay_options(command)
     add_run_options(command, DEFAULT_CONFIRM, taskset_required=False)
     command.set_defaults(handler=_compare, **NO_POLICY)
