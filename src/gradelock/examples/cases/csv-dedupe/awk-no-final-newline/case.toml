@@ -1,0 +1,14 @@
+schema_version = 2
+validity = "valid"
+requirement = "One row for each distinct address, the first one, each written exactly as in the input. The instruction does not mention a newline after the last row."
+justification = "It writes the header and rows 1, 2, 5 and 7 exactly as they are in the input. Only the newline after the last row is missing, and the instruction does not ask for one."
+
+[task]
+instruction_sha256 = "1f45317c967e9cebfbff0d0564f04dcaa0eb35fb286770e2e4c7a44ab1ba4d51"
+environment_sha256 = "0a844e890a166ddf9e51d6bcf579be59ec39b268a7cb0aa2ab53506337451a37"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-25"
+content_sha256 = "2e5b93f718f7b34a0e46b66afa98a4946a4dfaa87cbfc70f34cd9d4574e577bf"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

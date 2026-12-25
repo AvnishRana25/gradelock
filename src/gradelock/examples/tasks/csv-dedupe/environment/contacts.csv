@@ -1,0 +1,9 @@
+id,email,name
+1,ana@example.test,Ana
+2,Ben@Example.test,Ben
+3,ana@example.test,Ana Again
+4,ben@example.test,Ben Lower
+5, cy@example.test ,Cy
+6,cy@example.test,Cy Trimmed
+7,dee@example.test,Dee
+8,ANA@EXAMPLE.TEST,Ana Upper

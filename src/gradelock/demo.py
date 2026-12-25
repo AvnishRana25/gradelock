@@ -65,10 +65,12 @@ def task_names() -> list[str]:
 
 def build(out: Path, tasks: Sequence[str]) -> None:
     """Lay out one task set per grader under `out/tasksets`, and a copy of the cases under `out/cases`."""
+    # An installer may have compiled the example graders. Those files are not part of any task.
+    compiled = shutil.ignore_patterns("__pycache__")
     for variant in VARIANTS:
         for task in tasks:
             target = out / "tasksets" / variant / "tasks" / task
-            shutil.copytree(EXAMPLES / "tasks" / task, target)
+            shutil.copytree(EXAMPLES / "tasks" / task, target, ignore=compiled)
             if variant == BROKEN:
                 shutil.copyfile(EXAMPLES / "graders" / "broken.sh", target / "tests" / "test.sh")
             elif variant != SOUND:

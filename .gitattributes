@@ -1,0 +1,3 @@
+# A review signs a digest of a case's files, and the demo finds its recordings by the digest
+# of a task's files. A checkout that turned LF into CRLF would change every one of them.
+* text=auto eol=lf

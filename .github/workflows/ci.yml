@@ -1,0 +1,86 @@
+name: CI
+
+# Runs on pull_request, never pull_request_target: code from a fork is run without any
+# secret and with a read-only token. Nothing here needs a secret.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fast:
+    name: Lint, tests, build, wheel, recorded demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - name: Tests that need no Docker
+        run: uv run pytest -m "not docker" --cov=gradelock --cov-branch --cov-report=term-missing --cov-fail-under=90
+      - run: uv build
+      - name: Install the wheel into a clean environment and run the recorded demo from it
+        run: |
+          uv venv "$RUNNER_TEMP/clean"
+          uv pip install --python "$RUNNER_TEMP/clean/bin/python" dist/*.whl
+          cd "$RUNNER_TEMP"
+          clean/bin/gradelock --help
+          clean/bin/gradelock demo --out "$RUNNER_TEMP/demo"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: recorded-demo
+          path: |
+            ${{ runner.temp }}/demo/runs/**/results.json
+            ${{ runner.temp }}/demo/comparison.json
+          if-no-files-found: warn
+
+  harbor:
+    name: Real Harbor trials in Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # With this set, a Docker test that cannot run is an error. Without it, it would be
+      # skipped and this job would pass having tested nothing.
+      GRADELOCK_REQUIRE_DOCKER: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --frozen
+      - run: docker info
+      - name: Tests that drive real Harbor (the version is pinned in gradelock.harbor.DEFAULT_HARBOR)
+        run: uv run pytest -m docker -v -rs
+      - name: Demo on real Harbor. It exits 0 only if every scenario exits with the code it should.
+        run: uv run gradelock demo --docker --out "$RUNNER_TEMP/demo"
+      - name: The weak grader is a regression against the sound one (exit code 1)
+        run: |
+          set +e
+          uv run gradelock compare \
+            --base-results "$(ls "$RUNNER_TEMP"/demo/runs/sound/*/results.json)" \
+            --head-results "$(ls "$RUNNER_TEMP"/demo/runs/weak/*/results.json)" \
+            --output "$RUNNER_TEMP/demo/sound-against-weak.json" \
+            --summary "$GITHUB_STEP_SUMMARY"
+          code=$?
+          echo "gradelock compare exited with $code"
+          test "$code" -eq 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: harbor-demo
+          path: |
+            ${{ runner.temp }}/demo/runs/**/results.json
+            ${{ runner.temp }}/demo/*.json
+          if-no-files-found: warn
