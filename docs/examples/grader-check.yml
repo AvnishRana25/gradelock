@@ -40,9 +40,9 @@ concurrency:
 env:
   # Pin a commit you have read, of version 0.1.0 or later. Replace this before use.
   GRADELOCK: "gradelock @ git+https://github.com/AvnishRana25/gradelock@<commit>"
-  # The base branch as it was when this pull request was last updated. Leave the checkout
-  # steps at their default, which is the merge of the pull request into that commit.
-  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  # The base commit the event names. The jobs use it only when what is checked out is not
+  # GitHub's merge commit; see "Find the base commit".
+  EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
   # A pull request that changes, retires or removes an enforced case fails against the
   # base branch's lock file, on purpose. A maintainer who has read that change adds this
   # label, and the pull request's own lock file is used instead. Only people with triage
@@ -61,6 +61,16 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Find the base commit
+        # The default checkout is GitHub's merge of the pull request into the base branch.
+        # Its first parent is the base commit that merge was made on, which can be newer
+        # than the one the event names. Anything else checked out: use the event's.
+        run: |
+          if git rev-parse --quiet --verify "HEAD^2" >/dev/null; then
+            echo "BASE_SHA=$(git rev-parse "HEAD^1")" >> "$GITHUB_ENV"
+          else
+            echo "BASE_SHA=$EVENT_BASE_SHA" >> "$GITHUB_ENV"
+          fi
       - id: diff
         run: |
           if git diff --quiet "$BASE_SHA" HEAD -- tasks cases; then
@@ -81,6 +91,16 @@ jobs:
           fetch-depth: 0 # the base commit is needed for the baseline and for the comparison
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Find the base commit
+        # The default checkout is GitHub's merge of the pull request into the base branch.
+        # Its first parent is the base commit that merge was made on, which can be newer
+        # than the one the event names. Anything else checked out: use the event's.
+        run: |
+          if git rev-parse --quiet --verify "HEAD^2" >/dev/null; then
+            echo "BASE_SHA=$(git rev-parse "HEAD^1")" >> "$GITHUB_ENV"
+          else
+            echo "BASE_SHA=$EVENT_BASE_SHA" >> "$GITHUB_ENV"
+          fi
 
       - name: Install Gradelock
         # In its own step and its own environment, so that a failed download is never

@@ -66,6 +66,7 @@ uv run gradelock compare .gradelock/cases --taskset .gradelock/tasksets/terminal
   --base 12b7565679ce5006230b820666353673a133db93 --head refs/gradelock/pr-37 --only 'configure-git-webserver/*'
 
 # Does the lock file still list exactly the cases? (what a CI job runs before it trusts a baseline)
+# Exits 2 here for now: no lock file has been written, because no case is reviewed yet.
 uv run gradelock cases lock .gradelock/cases --check
 
 # Record new Harbor trials for the offline demo, after changing an example task

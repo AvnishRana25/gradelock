@@ -347,7 +347,7 @@ exits 2; the version is looked up without a crash. The example workflow was rewr
 path filter, Gradelock installed in a step of its own, the lock checked before any
 baseline is trusted, a label only maintainers can add for a change to the baseline, and
 the comparison as a report and not a gate. Its shell steps were then run on a scratch
-repository with recorded trials in place of Docker, against ten kinds of pull request:
+repository with recorded trials in place of Docker, against eleven kinds of pull request:
 
 | Pull request | Result |
 |---|---|
@@ -361,6 +361,12 @@ repository with recorded trials in place of Docker, against ten kinds of pull re
 | Retires a case and writes the lock again | exit 2; exit 0 once labelled |
 | Weakens a grader, swaps the case that caught it, signs it again, writes the lock again | exit 2 |
 | First adoption: no lock file on the base branch | exit 0, with its own lock |
+| Adds a task with its cases, and writes the lock again | exit 0; the comparison, a report only, calls the new cases `incompatible` and exits 2 |
+
+The step that finds the base commit was run on a merge commit made by hand: it took the
+merge's first parent, and the event's commit when nothing was merged. Not tried, because
+it needs GitHub: the label, the merge commit GitHub itself makes for a pull request, and
+everything else that is Actions syntax and not shell.
 
 Not fixed, and written into the reference as limits: a task with no case is not
 protected; a test that fails because of an outage reads as a failed test, and repeat
@@ -369,7 +375,8 @@ changes a task runs its own code in the job that judges it; and a run with a bas
 replays every case, every time.
 
 **Checks on the finished code**, on this Mac, at commit `71239bf`, the last one that
-changes code, tests or a workflow. Commits after it change documents only.
+changes code or tests. Commits after it change documents, and one step of the example
+workflow: how it finds the base commit.
 
 | Check | Result |
 |---|---|
@@ -380,7 +387,7 @@ changes code, tests or a workflow. Commits after it change documents only.
 | `gradelock demo --docker`, one example task | 5 of 5 scenarios, 16 Harbor runs, 328 seconds of Harbor time |
 | `cases new`, `cases review --synthetic --taskset`, `replay --ci` through real Harbor | the new case rejected as claimed, exit 0, 2 runs |
 | The fast CI job's commands in a Linux container (ARM, Python 3.13, a user that is not root) | lint clean, 556 passed, 97%, wheel built, recorded demo 7 of 7 |
-| The example workflow's shell steps, with recorded trials | ten kinds of pull request, table above |
+| The example workflow's shell steps, with recorded trials | eleven kinds of pull request, table above |
 
 The Docker replays of real tasks were not repeated at this commit. They ran at `d17b3a9`
 (the comparison with PR #37) and at `d49b837` (KernelMind's cases). Between `d49b837` and

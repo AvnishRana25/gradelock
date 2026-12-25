@@ -204,8 +204,8 @@ a maintainer says the change is meant. The example workflow uses a label for tha
 - [`docs/examples/grader-check.yml`](docs/examples/grader-check.yml): a workflow for a
   benchmark repository. It uses `pull_request`, a read-only token and no secrets. Its
   shell steps were tried on a scratch repository with recorded trials in place of Docker,
-  against ten kinds of pull request, among them an emptied lock file, a deleted case, a
-  weakened grader and a case swapped and signed again. The Actions syntax has not run.
+  against eleven kinds of pull request, among them an emptied lock file, a deleted case,
+  a weakened grader and a case swapped and signed again. The Actions syntax has not run.
 - [`.github/workflows/ci.yml`](.github/workflows/ci.yml): this repository's own checks,
   including a Linux job that runs real Harbor and fails if its Docker tests are skipped.
 
