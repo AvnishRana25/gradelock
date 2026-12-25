@@ -16,11 +16,13 @@ from pathlib import Path
 
 REDACTED = "<redacted>"
 SENSITIVE_NAME = re.compile(r"token|secret|password|passwd|credential|auth|api[_-]?key|private[_-]?key", re.IGNORECASE)
-# The login in front of a host. A password may hold an @ of its own, and one written after `name:` may hold
-# a slash; `host:port/...@...` is a path and not a login, or `harbor@v0.31.0` in a git URL would be hidden
-# and two harnesses would read as one. ponytail: a password that is all digits up to a slash, or one with a
-# slash that is longer than the limit, is missed. The limit keeps a long hostile argument from costing seconds.
-URL_LOGIN = re.compile(r"://(?:[^/\s]*@|[^/\s:@]*:(?!\d+(?:[/\s]|$))\S{0,4096}@)")
+# The login in front of a host. After `name:` everything up to the last @ is the password, which may hold a
+# slash or an @ of its own, as the name may. `host:port/...@...` is a path and not a login, or `harbor@v0.31.0`
+# in a git URL would be hidden and two harnesses would read as one. Without a colon, the login ends at the
+# first slash, ? or #. ponytail: missed are a password that starts with digits followed by a slash, ? or #,
+# and one that holds a slash and is longer than the limit, which keeps a hostile argument from costing
+# seconds. Still hidden though it is no login: text after `host:port` that is not a path, up to a later @.
+URL_LOGIN = re.compile(r"://(?:[^/\s:\[]*:(?!\d+(?:[/\s?#]|$))\S{0,512}@|[^/\s?#]*@)")
 # No image is named with a query or a fragment, and a token could ride in one.
 URL_TAIL = re.compile(r"[?#].*", re.DOTALL)
 PINNED_HARBOR = re.compile(r"harbor==([0-9][\w.]*)")
@@ -155,7 +157,8 @@ def _shared_run(run: Mapping[str, object]) -> dict[str, object]:
 
 
 def _shared_image(image: str) -> str:
-    return URL_LOGIN.sub(f"://{REDACTED}@", URL_TAIL.sub("", image))
+    # The login first: a password may hold a ? or a #, and cut there it would lose the @ that marks it.
+    return URL_TAIL.sub("", URL_LOGIN.sub(f"://{REDACTED}@", image))
 
 
 def _shared_task(digests: Mapping[str, object]) -> dict[str, object]:

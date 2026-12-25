@@ -62,6 +62,7 @@ person has reviewed these cases, and one test checks exactly that.
 | puts a task folder where the base branch had a file | exit 2 | fails | that is a new task too |
 | adds a task folder whose name holds a line break | not reached | fails | the step that lists new tasks stops the job |
 | adds a file beside the task folders | exit 0 | passes | a file is not a task |
+| adds a task as a link to a folder elsewhere | exit 2 | fails | a link under `tasks/` is a new task, and a task is never copied through a link |
 | brings back a defect that was recorded as fixed | exit 1 | fails | "recorded as fixed … and it is back" |
 | changes a case on purpose and signs it again | exit 2, then exit 0 with the approval label, then exit 2 after a further change | fails, passes, fails | an approval names one lock file |
 | is interrupted while Harbor runs | exit 2 | fails | no results file is left |
@@ -80,8 +81,9 @@ because a skipped job satisfies a required check (an Actions expression: read by
 executed by nothing). And a new task needs a case whatever it is called, `-n` included.
 
 Two more are outside the scripts. The step that installs `uv` names the version, because
-the action otherwise takes one from the pull request's `uv.toml` or `pyproject.toml` (a
-`with:` block: read by a test, executed by nothing). And Gradelock starts Harbor in an
+the action otherwise takes one from the pull request's `uv.toml` or `pyproject.toml`, and
+keeps its cache outside the checkout (a `with:` block: read by a test, executed by
+nothing). And Gradelock starts Harbor in an
 empty folder, because Harbor loads a `.env.local` from the folder it is started in, which
 in this job is the pull request's checkout; `tests/test_harbor.py` holds that.
 

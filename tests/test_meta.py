@@ -338,6 +338,8 @@ def test_an_edited_record_cannot_carry_text_of_its_own_into_an_export(record: di
         "git+https://github.com/harbor-framework/harbor@v0.31.0",
         "--ve=INDEX=https://pypi.org/simple,CONTACT=me@example.org",
         "https://reg.example:5000/team/image@sha256:0123",
+        "https://[::1]:8080/pkg@v1.0",
+        "http://host.example:8080?ref=a@b",
     ],
 )
 def test_an_at_sign_that_is_not_part_of_a_login_is_left_alone(argument: str) -> None:
@@ -350,17 +352,41 @@ def test_hiding_logins_takes_no_longer_on_a_long_argument_built_to_be_slow() -> 
     """Seen in review: two seconds for 60 kB. A hand-edited record is read by `export`."""
     started = time.monotonic()
 
-    meta.redact(["://a:" * 20_000, "://" * 20_000])
+    meta.redact(["://a:" * 40_000, "://" * 40_000])
 
-    assert time.monotonic() - started < 1.0
+    # The pattern this replaced took about eight seconds here, and this one about half of one.
+    assert time.monotonic() - started < 2.0
+
+
+@pytest.mark.parametrize(
+    "argument",
+    [
+        f"https://me@corp.example:pa/{SECRET}@host.example/x",
+        f"https://user:p@ss/{SECRET}@host.example/x",
+        f"https://user:{SECRET}@host.example/x",
+        f"https://{SECRET}@host.example/x",
+    ],
+)
+def test_a_login_is_hidden_whole_whatever_sits_in_the_name_or_the_password(argument: str) -> None:
+    """Seen in review: the narrower pattern stopped at the first at sign, and the rest of a password that
+    held a slash was left in the results file."""
+    (hidden,) = meta.redact([argument])
+
+    assert SECRET not in hidden and hidden == "https://<redacted>@host.example/x"
 
 
 def test_a_query_or_a_fragment_on_an_image_name_is_not_exported(record: dict) -> None:
     """Seen in review: no image is named with one, and a token could ride in it."""
     task = next(iter(record["tasks"]))
-    for image in (f"https://reg.example/x?token={SECRET}", f"https://reg.example/x#token={SECRET}"):
+    images = (
+        f"https://reg.example/x?token={SECRET}",
+        f"https://reg.example/x#token={SECRET}",
+        f"https://user:pa#{SECRET}@reg.example/x",  # seen in review: cut at the # first, the login was kept
+        f"https://user:{SECRET}?more@reg.example/x",
+    )
+    for image in images:
         edited = {**record, "tasks": {task: {**record["tasks"][task], "docker_image": image}}}
 
         shared = json.dumps(meta.export(edited))
 
-        assert SECRET not in shared and "https://reg.example/x" in shared
+        assert SECRET not in shared and 'reg.example/x"' in shared  # the name itself is kept, and ends there

@@ -470,15 +470,42 @@ def test_between_two_records_another_architecture_is_noted_and_refused_when_stri
     ["\n[environment_memory]\nmb = 256\n", '\n[environment]\n"memory.mb" = 256\n'],
     ids=["a table named like a setting", "a key that only differs in its punctuation"],
 )
-def test_two_settings_that_would_share_a_name_make_the_context_unknown(tmp_path: Path, extra: str) -> None:
+def test_a_setting_cannot_hide_behind_another_that_would_share_its_name(tmp_path: Path, extra: str) -> None:
     """Seen in review: the second setting took the first one's name, so a raised memory limit read as unchanged."""
     raised = TASK_TOML.replace("memory_mb = 256", "memory_mb = 99999")
     if "[environment]" in extra:
         raised, extra = raised.replace("memory_mb = 99999", 'memory_mb = 99999\n"memory.mb" = 256'), ""
     (tmp_path / "task.toml").write_text(raised + extra)
 
+    assert context.state(RECORDED, context.settings(tmp_path))[0] == context.CHANGED
+
+
+def test_two_settings_that_still_share_a_name_make_the_context_unknown(tmp_path: Path) -> None:
+    (tmp_path / "task.toml").write_text(TASK_TOML + '\n["extra.table"]\nkey = 1\n\n[extra_table]\nkey = 1\n')
+
     assert context.settings(tmp_path) is None
     assert context.state(RECORDED, context.settings(tmp_path)) == (context.UNKNOWN, ())
+
+
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [
+        ("[environment]\nmemory_mb = 4096\n", '[environment]\n"memory.mb" = 4096\n'),
+        ("[environment]\nmemory_mb = 4096\n", "[environment_memory]\nmb = 4096\n"),
+        ("limit = 1\n", "[toml]\nlimit = 1\n"),
+        ("[extra_table]\nhosts = [1]\n", "[extra]\ntable_hosts = [1]\n"),
+        ('["extra.table"]\nenv = { A = "1" }\n', '[extra_table]\nenv = { A = "1" }\n'),
+    ],
+    ids=["punctuation in a key", "a table named like a setting", "a table called toml", "two lists", "two env tables"],
+)
+def test_two_different_settings_are_never_recorded_as_the_same_one(tmp_path: Path, one: str, other: str) -> None:
+    """Seen in review: `memory_mb`, `"memory.mb"` and `[environment_memory] mb` were all recorded under one
+    name. Harbor ignores a key it does not know, so a limit could be renamed away and read as unchanged."""
+    (tmp_path / "task.toml").write_text(one)
+    before = context.settings(tmp_path)
+    (tmp_path / "task.toml").write_text(other)
+
+    assert context.state(before, context.settings(tmp_path))[0] == context.CHANGED
 
 
 def test_nothing_called_env_and_no_login_is_ever_copied(tmp_path: Path) -> None:

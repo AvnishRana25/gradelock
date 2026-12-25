@@ -123,6 +123,10 @@ jobs:
           # Named here so that the pull request cannot choose it: with no version given, the
           # action is documented to look for one in the checkout's uv.toml and pyproject.toml.
           version: "0.11.23"
+          # And its cache stays out of the checkout, where no file of the pull request's
+          # can name the folder every later `uv` would read from.
+          enable-cache: false
+          cache-local-path: ${{ runner.temp }}/uv-cache
       - name: Find the base commit
         # The default checkout is GitHub's merge of the pull request into the base branch.
         # Its first parent is the base commit that merge was made on, which can be newer
@@ -178,17 +182,21 @@ jobs:
         # alone: requiring a case for every task would fail every pull request in a
         # repository that is adding cases a few at a time. A renamed task is a new task
         # (--no-renames), and a name is never handed to `echo` or left for git to quote.
-        # A file beside the task folders is not a task. A folder where the base branch had
-        # a file is a new one. The names go one to a line, so a name that holds a line
-        # break stops the job: it could read as two tasks that already have cases.
+        # A file beside the task folders is not a task; a link or a submodule there could
+        # be one, and needs a case. A folder where the base branch had a file is a new
+        # one. The names go one to a line, so a name that holds a line break stops the
+        # job: it could read as two tasks that already have cases.
         run: |
           git diff --no-renames -z --name-only --diff-filter=A "$BASE_SHA" HEAD -- tasks |
             while IFS= read -r -d '' path; do
-              case "$path" in tasks/*/*) ;; *) continue ;; esac
+              case "$path" in
+                tasks/*/*) ;;
+                *) case "$(GIT_LITERAL_PATHSPECS=1 git ls-tree HEAD -- "$path")" in 100*) continue ;; esac ;;
+              esac
               task=${path#tasks/}
               task=${task%%/*}
               case "$task" in *$'\n'*)
-                echo "::error::A task folder's name holds a line break. Rename it."
+                echo "::error::A task folder's name holds a line break. Rename it." >&2
                 exit 2 ;;
               esac
               if [ "$(git cat-file -t "$BASE_SHA:tasks/$task" 2>/dev/null)" != tree ]; then

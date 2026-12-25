@@ -588,3 +588,28 @@ def test_the_pull_request_does_not_choose_the_version_of_uv() -> None:
     (setup,) = [step for step in steps if str(step.get("uses", "")).startswith("astral-sh/setup-uv@")]
 
     assert re.fullmatch(r"\d+\.\d+\.\d+", setup["with"]["version"])
+
+
+def test_a_task_brought_in_as_a_link_is_a_new_task(benchmark: Callable, tmp_path: Path) -> None:
+    """Seen in review: git lists a link as one name under tasks/, which had just been ruled 'a file, not a task'."""
+    repo = benchmark()
+
+    def link(repo: Path) -> None:
+        shutil.copytree(demo.EXAMPLES / "tasks" / "ini-merge", repo / "drafts" / "ini-merge")
+        (repo / "tasks" / "linked").symlink_to("../drafts/ini-merge")
+
+    pull_request(repo, link)
+
+    run = run_workflow(repo, tmp_path)
+
+    assert (run.failed, run.steps[REPLAY]) == (True, 2)
+    assert (run.temp / "required-tasks").read_text() == "linked\n"
+
+
+def test_the_action_that_installs_uv_keeps_its_cache_outside_the_checkout() -> None:
+    """Not executed here. A cache folder named by the pull request's own files would be read by every later uv."""
+    steps = WORKFLOW["jobs"]["replay"]["steps"]
+    (setup,) = [step for step in steps if str(step.get("uses", "")).startswith("astral-sh/setup-uv@")]
+
+    assert setup["with"]["enable-cache"] is False
+    assert setup["with"]["cache-local-path"].startswith("${{ runner.temp }}/")

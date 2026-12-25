@@ -77,7 +77,7 @@ def _excused_for_longer(before: Mapping[str, object], now: Mapping[str, object])
 
 def _excuse_the_baseline_cannot_date(before: Mapping[str, object], now: Mapping[str, object]) -> bool:
     """A lock written before 0.2.0 holds no last day, so it cannot show one being moved on."""
-    return EXCUSE_KEY not in before and not before.get("enforced") and now[EXCUSE_KEY] is not None
+    return EXCUSE_KEY not in before and bool(before.get("known_defect")) and now[EXCUSE_KEY] is not None
 
 
 def write_lock(path: Path, cases: Sequence[Case], today: date) -> None:

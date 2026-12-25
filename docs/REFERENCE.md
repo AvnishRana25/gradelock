@@ -209,15 +209,23 @@ a change still shows and the value does not:
 - a URL that carries a login, a query string or a fragment;
 - a value that is not one printable line;
 - a setting whose own name ends in `_sha256` or `_names`, as the names made here do, so
-  that no setting can be written to pass for the record of another.
+  that no setting can be written to pass for the record of another;
+- a setting whose name would not say which table and key it came from: one in a table
+  with an underscore in its name or called `toml`, and one whose table or key holds a
+  character outside letters, digits, `_` and `-`. `[environment] memory_mb`,
+  `[environment] "memory.mb"` and `[environment_memory] mb` would otherwise all be
+  `environment_memory_mb`, and Harbor ignores a key it does not know.
+
+A digest covers the table and the key as well as the value, so two different settings
+are never recorded as the same one.
 
 That is a filter on names and shapes, not a promise. A token written inside an ordinary
 setting, such as an argument string, is copied as it is. A digest of a short or guessable
 secret can be guessed. `task.toml` is a file in the repository, and a secret does not
 belong in it.
 
-Two settings that would get the same name (`[environment] memory_mb` beside
-`[environment_memory] mb`) make the context unknown, which `--require-context` fails: one
+Two settings that still get the same name (`["extra.table"] key` beside
+`[extra_table] key`) make the context unknown, which `--require-context` fails: one
 would hide the other.
 
 Each result carries `context`: `same`, `changed`, `unrecorded` (the case holds no
@@ -455,9 +463,9 @@ cases with nothing left to answer to. A baseline that lists no case is refused. 
 written by 0.1.0 holds neither run settings nor a known defect's last day, and so fails
 `--check` under 0.2.0: write it again once with `gradelock cases lock`. As a baseline an
 old lock still works; what it does not hold is read as not recorded, never as changed.
-There is one exception. A case that a known defect excuses now, against a baseline that
-holds no last day for it, is reported: the old lock cannot show that the day was not
-moved on, so the change that writes the lock again answers for it once.
+There is one exception. A case that a known defect excused in the old lock and excuses
+now is reported: that lock holds no last day, so it cannot show that the day was not
+moved on, and the change that writes the lock again answers for it once.
 
 So a pull request that changes, retires or removes an enforced case fails with exit code
 2, even when it writes a new lock: the base branch's lock still says otherwise. That is
@@ -582,8 +590,9 @@ Harbor's own folder for each trial is kept beside the file, under `harbor/`.
 Harbor is started in an empty temporary folder, not in the folder `gradelock` was run in.
 Harbor loads a `.env.local` from the folder it is started in, and in a CI job that folder
 is a pull request's checkout, where the file could point Docker at the pull request's own
-configuration. So a relative path in `--harbor` or `--harbor-args` is not relative to
-your folder: give whole paths.
+configuration. So nothing in `--harbor` or `--harbor-args` may depend on the folder you
+are in: give whole paths, and not a command such as `uv run harbor` or a relative
+`PYTHONPATH` that finds Harbor from where it stands.
 
 Not recorded, because it cannot be read reliably after the fact: the digest of the image
 a trial ran in, and the versions of anything a grader installed from the network while it

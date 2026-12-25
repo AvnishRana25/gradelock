@@ -435,3 +435,11 @@ def test_a_baseline_that_does_not_say_how_long_an_excuse_lasts_cannot_vouch_for_
         "excused by a known defect, in a baseline that does not say until when"
     ]
     assert loaded[0].id in found[0]
+
+    # Seen in review: a case the old baseline neither enforced nor excused has nothing there to move on.
+    for entry in old["cases"].values():
+        entry.update(enforced=False, known_defect=False)
+    lock.write_text(json.dumps(old))
+
+    found = unmet(policy.Policy(baseline=policy.read_lock(lock)), reload(loaded), results)
+    assert not [problem for problem in found if "does not say until when" in problem]

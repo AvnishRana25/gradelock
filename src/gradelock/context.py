@@ -42,20 +42,38 @@ NOT_SET = "(not set)"
 NO_NAMES = "(none)"
 NOT_A_KEY_CHARACTER = re.compile(r"[^A-Za-z0-9_-]")
 MADE_HERE = ("_sha256", "_names")  # how the names of settings kept as a digest, or as a list of names, end
+TOP = "toml"  # stands where a table's name would, in the name of a key at the top of the file
 
 
 def _digest(value: object) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()
 
 
-def _entry(table: str, key: str, value: object) -> tuple[str, str]:
-    """One setting as a name and a line of text. The name is a plain TOML key, so it can be written into a case."""
-    name = NOT_A_KEY_CHARACTER.sub("_", f"{table}_{key}")
+def _told_apart(table: str | None, key: str) -> bool:
+    """Whether the name `<table>_<key>` can only have come from this table and this key.
+
+    `[environment] memory_mb`, `[environment] "memory.mb"` and `[environment_memory] mb` would all be
+    `environment_memory_mb`, and Harbor ignores a key it does not know: a limit could be renamed away
+    and read as unchanged. So only a table with no underscore in its name is written plainly.
+    """
+    if table is None:
+        return not NOT_A_KEY_CHARACTER.search(key)
+    return "_" not in table and table != TOP and not NOT_A_KEY_CHARACTER.search(table + key)
+
+
+def _entry(table: str | None, key: str, value: object) -> tuple[str, str]:
+    """One setting as a name and a line of text. The name is a plain TOML key, so it can be written into a case.
+
+    `table` is None for a key at the top of the file. A digest covers the table and the key as well as the
+    value, so two settings are never recorded as one, whatever their names come to.
+    """
+    name = NOT_A_KEY_CHARACTER.sub("_", f"{TOP if table is None else table}_{key}")
     name = f"task_{name}" if name in CONTEXT_NOTES else name
-    if key == "env" and isinstance(value, Mapping):
+    told_apart = _told_apart(table, key)
+    if key == "env" and isinstance(value, Mapping) and told_apart:
         return f"{name}_names", ",".join(sorted(value)) or NO_NAMES  # what is set, never what it is set to
-    if key == "env" or isinstance(value, (Mapping, list)):
-        return f"{name}_sha256", _digest(value)  # it may hold a header or a URL with a token in it
+    if key == "env" or isinstance(value, (Mapping, list)) or not told_apart:
+        return f"{name}_sha256", _digest([table, key, value])  # it may hold a header or a URL with a token in it
     text = value if isinstance(value, str) else json.dumps(value, default=str)
     # Kept as a digest, so that a change still shows: a setting whose table or key is named like a secret, a
     # URL that carries a login, a query or a fragment, and text with a line break or a control character,
@@ -63,7 +81,7 @@ def _entry(table: str, key: str, value: object) -> tuple[str, str]:
     # so that none can be written to pass for the record of another.
     carries_a_secret = SENSITIVE_NAME.search(name) or ("://" in text and any(mark in text for mark in "@?#"))
     as_digest = carries_a_secret or name.endswith(MADE_HERE) or not text.isprintable()
-    return (f"{name}_sha256", _digest(value)) if as_digest else (name, text)
+    return (f"{name}_sha256", _digest([table, key, value])) if as_digest else (name, text)
 
 
 def settings(task_dir: Path) -> dict[str, str] | None:
@@ -83,7 +101,7 @@ def settings(task_dir: Path) -> dict[str, str] | None:
         if isinstance(value, Mapping) and key != "env":
             entries += [_entry(key, name, item) for name, item in value.items()]
         else:
-            entries.append(_entry("toml", key, value))
+            entries.append(_entry(None, key, value))
     found = dict(entries)
     if len(found) != len(entries):
         return None

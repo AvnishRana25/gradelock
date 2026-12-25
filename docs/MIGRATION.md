@@ -52,8 +52,8 @@ excuses the case; null when none does).
   alter it unseen. Run `gradelock cases lock CASES` once and commit the result. In the
   example workflow that pull request passes without an approval label, because adding a
   field removes no case and weakens none. The exception is a lock that lists a case
-  excused by a known defect: 0.1.0 did not record the excuse's last day, so the old lock
-  cannot show it was left alone, and that one pull request needs the label.
+  as excused by a known defect: 0.1.0 did not record the excuse's last day, so the old
+  lock cannot show it was left alone, and that one pull request needs the label.
 
 ## Results files
 
@@ -94,5 +94,7 @@ exit code of a check you already run:
 4. `gradelock cases resolve` needs `--results` or `--manual --reason`.
 5. A script that read `comparison.json` as a list of changes: the changes are under
    `changes`, as in 0.1.0, beside the new keys.
-6. Harbor is started in an empty temporary folder. A relative path in `--harbor` or
-   `--harbor-args` must become a whole path.
+6. Harbor is started in an empty temporary folder. Whatever in `--harbor` or
+   `--harbor-args` depended on the folder you were in must stop doing so: a relative
+   path becomes a whole one, and `uv run harbor` or a relative `PYTHONPATH` no longer
+   finds Harbor.
