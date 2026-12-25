@@ -368,9 +368,26 @@ runs can confirm it; a case claimed invalid passes on any rejection; a pull requ
 changes a task runs its own code in the job that judges it; and a run with a baseline
 replays every case, every time.
 
-**Checks on the finished code**, on this Mac, at commit `FINAL_SHA_PLACEHOLDER`:
+**Checks on the finished code**, on this Mac, at commit `71239bf`, the last one that
+changes code, tests or a workflow. Commits after it change documents only.
 
-FINAL_CHECKS_PLACEHOLDER
+| Check | Result |
+|---|---|
+| Fresh clone: `uv sync --frozen`, `ruff check`, `ruff format --check` | clean |
+| Fast tests with branch coverage | 556 passed, 2 Docker tests deselected, 97% |
+| `uv build`, the wheel installed in an empty environment, `gradelock demo` | built; 7 of 7 scenarios, 3.6 seconds |
+| `GRADELOCK_REQUIRE_DOCKER=1 pytest -m docker` | 2 passed in 165 seconds |
+| `gradelock demo --docker`, one example task | 5 of 5 scenarios, 16 Harbor runs, 328 seconds of Harbor time |
+| `cases new`, `cases review --synthetic --taskset`, `replay --ci` through real Harbor | the new case rejected as claimed, exit 0, 2 runs |
+| The fast CI job's commands in a Linux container (ARM, Python 3.13, a user that is not root) | lint clean, 556 passed, 97%, wheel built, recorded demo 7 of 7 |
+| The example workflow's shell steps, with recorded trials | ten kinds of pull request, table above |
+
+The Docker replays of real tasks were not repeated at this commit. They ran at `d17b3a9`
+(the comparison with PR #37) and at `d49b837` (KernelMind's cases). Between `d49b837` and
+`71239bf` the code that runs and judges a trial changed in three ways: a case behind a
+reference that never started is called `skipped`; two messages name the command to run;
+and a warning Python gives about a grader file's own text is no longer printed.
+`compare.py` gained `wrong_at_head`, which none of those runs produced.
 
 **What this session did not do.** No case was reviewed by a person. Nothing was pushed, so
 neither workflow has run on GitHub, and no real Harbor trial has run on Linux. No grader

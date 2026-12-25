@@ -75,8 +75,9 @@ uv sync
 | Docker | real Harbor trials | not needed for `gradelock demo` or the fast tests |
 | Harbor 0.31.0 | real Harbor trials | fetched by `uvx` on first use; the only version tested |
 
-Run so far on macOS with an ARM processor only. Linux is what the CI workflow targets and
-is untested. Windows is untested.
+Real Harbor trials have run on macOS with an ARM processor only. The fast tests and the
+recorded demo also pass in a Linux container (ARM). Real Harbor on Linux, which is what
+the CI workflow targets, is untested. Windows is untested.
 
 ## Quick start
 
@@ -324,7 +325,8 @@ are not published.
   real task nothing has been enforced yet.
 - No grader change that was merged upstream has been shown flipping a case. The one
   before-and-after comparison is against a pull request that is still open.
-- Neither workflow has run on GitHub. LINUX_PLACEHOLDER
+- Neither workflow has run on GitHub. On Linux, the fast tests and the recorded demo pass
+  in an ARM container; no real Harbor trial has run on Linux or on a GitHub runner.
 - Written with an AI coding assistant in two sessions on one day. The code reviews the
   plan mentions were made by AI review agents, not by people.
 - Only Harbor 0.31.0 is tested. Gradelock reads the files Harbor leaves on disk, which

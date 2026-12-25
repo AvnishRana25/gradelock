@@ -65,6 +65,9 @@ uv run gradelock replay .gradelock/cases --taskset .gradelock/tasksets/terminal-
 uv run gradelock compare .gradelock/cases --taskset .gradelock/tasksets/terminal-bench-2-1 --build \
   --base 12b7565679ce5006230b820666353673a133db93 --head refs/gradelock/pr-37 --only 'configure-git-webserver/*'
 
+# Does the lock file still list exactly the cases? (what a CI job runs before it trusts a baseline)
+uv run gradelock cases lock .gradelock/cases --check
+
 # Record new Harbor trials for the offline demo, after changing an example task
 uv run gradelock demo --docker --task csv-dedupe --task ini-merge --task ledger-replay --record
 ```
