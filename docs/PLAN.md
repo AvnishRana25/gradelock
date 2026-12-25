@@ -225,6 +225,73 @@ upstream yet. Each verdict here was seen once.
 
 Nothing here is a newly discovered defect. Issues were searched before each claim.
 
+### Version 0.1.0
+
+A second AI-assisted session on 25 Dec 2026, on the same Mac. What it measured:
+
+**The real cases again, with the new code.** One command, `gradelock compare --base
+12b7565… --head refs/gradelock/pr-37 --only 'configure-git-webserver/*' --confirm 1`, made
+17 Harbor runs: 7 at the pinned commit and 10 with PR #37. Every run ended with a test
+report that could be checked against the control's. None was an infrastructure failure.
+
+| Case | Pinned commit | With PR #37 | Change |
+|---|---|---|---|
+| The reference solution | accepted | accepted | stable correct |
+| `hook-writes-literal` (invalid) | accepted | rejected, 2 of 2 runs | fixed |
+| `no-ssh-preseeded` (invalid) | accepted | rejected, 2 of 2 runs | fixed |
+| `static-page-only` (invalid) | accepted | rejected, 2 of 2 runs | fixed |
+| `alt-python-webserver` (valid) | accepted | accepted | stable correct |
+| `alt-home-not-under-home` (valid) | rejected, 2 of 2 runs | rejected, 2 of 2 runs | stable defect |
+
+Exit code 0: nothing got worse. This is the table from the first session, reproduced row
+for row. The Harbor runs were made by the code at commit `d17b3a9`; the comparison was
+then computed again from the two saved records with the final code, with the same result.
+The six cases are still `proposed`. A run with `--ci` on them exits 2, because nothing is
+enforced, and that is the correct answer until a person reviews one.
+
+`db-wal-recovery` was replayed at the pinned commit as well: 2 Harbor runs, 136 seconds.
+The reference solution is accepted, and the wrong solution from the open report is still
+accepted with all 7 of the grader's tests passing. That is a false accept, listed as
+`known` because the case names the report. The earlier check, that one added test rejects
+it, was not repeated in this session.
+
+In total this session made 19 Harbor runs on real tasks in about 38 minutes, with no
+infrastructure failure. Docker was already running and the images' layers were cached.
+
+**Synthetic tasks.** Three original tasks were written for this repository, each with a
+sound grader, a weak one, an over-strict one and a broken one, and three cases.
+`gradelock demo --docker` on all three made 48 Harbor runs, 491 seconds of Harbor time,
+and all five scenarios came out as written down beforehand in `expected.json`. The 39
+distinct trials were saved, and `gradelock demo` plays them back without Docker. They
+show what the tool does. They are not evidence about any benchmark.
+
+**Defects found in Gradelock itself, and fixed.** Each has a test that failed first.
+
+| Defect | Fix |
+|---|---|
+| A reviewed case's solution could be swapped for another and stay "reviewed" | a review signs a digest of the files, the claim, the case's name and the task's instruction and environment |
+| A run that enforced nothing exited 0 | `--ci`, `--min-enforced`, `--require-both-claims`, `--baseline`; a coverage line on every run |
+| A case demoted, retired, deleted or excused to get a pass went unnoticed | the baseline file, read from the base branch |
+| Partial credit was read as a rejection | a reward that is not 0 or 1 is no verdict |
+| A known defect, once fixed, stayed excused, so its return passed | `cases resolve`; a returning defect fails |
+| An export named a folder on the machine that made it | folders are stripped from the Harbor command and its arguments |
+
+Two independent reviews of the new code, one for correctness and one for security, then
+found 23 more problems, most with a script that reproduced them. All were fixed or, in
+one case, answered with a warning and documentation. The ones that mattered most:
+`compare` exited 1 for a regression on a case nobody had reviewed; a secret written as
+`--ve=TOKEN=value` was not redacted; a task whose `solution` folder was a link had the
+link's target copied into the run; two cases with ambiguous names could share a Harbor
+job folder, so one was judged from the other's result; and `--only` narrowed
+`--require-reviewed`. The one answered with a warning: a task that brings its own
+docker-compose file, or reads host environment variables, can reach beyond its
+container. Gradelock says so and still runs it. See
+[REFERENCE.md](REFERENCE.md#what-replaying-a-task-runs).
+
+**What this session did not do.** No case was reviewed by a person. Nothing was pushed, so
+the CI workflow has never run and nothing has run on Linux. No new grader defect was
+found, and none was looked for.
+
 ### Failures that were not verdicts
 
 Of 159 Harbor runs recorded on 25 Dec 2026, 19 gave no verdict. Most would have been

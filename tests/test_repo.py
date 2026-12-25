@@ -1,11 +1,14 @@
 """Checks on the repository itself: what must never be committed, and what must never be skipped quietly."""
 
 import re
+import shlex
 import subprocess
 from pathlib import Path
 
 import conftest
 import pytest
+
+from gradelock import cli
 
 ROOT = Path(__file__).resolve().parent.parent
 # Benchmark files carry a marker asking that they be kept out of training data. Written in two
@@ -75,3 +78,43 @@ def test_the_ci_workflow_runs_untrusted_code_without_secrets_or_write_access() -
     # Every action is pinned to a commit, not to a tag someone could move.
     uses = re.findall(r"uses: (\S+)", workflow)
     assert uses and all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", action) for action in uses)
+
+
+DOCUMENTS = ("README.md", "CLAUDE.md", "docs/REFERENCE.md")
+CODE_BLOCK = re.compile(r"^```bash\n(.*?)^```", re.MULTILINE | re.DOTALL)
+OPTIONAL_PART = re.compile(r"[\[\]]")  # "[--head REV]" in a synopsis
+
+
+def documented_commands() -> list[tuple[str, list[str]]]:
+    """Every `gradelock` command line in a code block of the documents, as (where, arguments)."""
+    found = []
+    for name in DOCUMENTS:
+        for block in CODE_BLOCK.findall((ROOT / name).read_text()):
+            for line in block.replace("\\\n", " ").splitlines():
+                words = shlex.split(OPTIONAL_PART.sub("", line), comments=True)
+                if words[:1] == ["gradelock"] or words[:3] == ["uv", "run", "gradelock"]:
+                    found.append((f"{name}: {line.strip()}", words[words.index("gradelock") + 1 :]))
+    return found
+
+
+def test_every_documented_command_is_one_the_program_accepts(capsys: pytest.CaptureFixture[str]) -> None:
+    """A command in the README that the parser refuses is a broken promise to a first-time user."""
+    commands = documented_commands()
+    assert len(commands) > 15, "the documents' commands were not found: has their layout changed?"
+
+    refused = []
+    for where, arguments in commands:
+        try:
+            cli.build_parser().parse_args(arguments)
+        except SystemExit:
+            refused.append(f"{where}\n    {capsys.readouterr().err.strip().splitlines()[-1]}")
+
+    assert not refused, "\n".join(refused)
+
+
+def test_the_version_is_printed(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as stopped:
+        cli.build_parser().parse_args(["--version"])
+
+    assert stopped.value.code == 0
+    assert re.fullmatch(r"gradelock \d+\.\d+\.\d+\n", capsys.readouterr().out)

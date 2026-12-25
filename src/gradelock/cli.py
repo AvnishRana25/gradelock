@@ -15,6 +15,7 @@ import tomllib
 import uuid
 from collections.abc import Iterator
 from datetime import date
+from importlib import metadata
 from pathlib import Path
 
 from gradelock import casefile, compare, demo, discover, harbor, importers, meta, policy, replay, report
@@ -692,17 +693,22 @@ def _add_other_commands(commands: argparse._SubParsersAction) -> None:
     command.set_defaults(handler=_discover)
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="gradelock",
         description="Regression testing for AI benchmark graders: replay reviewed valid and invalid solutions "
         "through Harbor, and fail when a grader gets one wrong.",
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {metadata.version('gradelock')}")
     commands = parser.add_subparsers(dest="command", required=True)
     _add_replay_commands(commands)
     _add_case_commands(commands)
     _add_other_commands(commands)
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     try:
         return args.handler(args)
     except (CaseError, policy.PolicyError) as error:
