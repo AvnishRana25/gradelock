@@ -102,7 +102,15 @@ def test_the_example_workflow_checks_the_lock_before_it_trusts_a_baseline() -> N
     assert "paths:" not in workflow  # a required check that is filtered out by path never reports
 
 
-DOCUMENTS = ("README.md", "CLAUDE.md", "docs/REFERENCE.md")
+DOCUMENTS = (
+    "README.md",
+    "CLAUDE.md",
+    "CONTRIBUTING.md",
+    "docs/REFERENCE.md",
+    "docs/INSTALL.md",
+    "docs/MIGRATION.md",
+    "docs/examples/DEMONSTRATION.md",
+)
 CODE_BLOCK = re.compile(r"^```bash\n(.*?)^```", re.MULTILINE | re.DOTALL)
 OPTIONAL_PART = re.compile(r"[\[\]]")  # "[--head REV]" in a synopsis
 
@@ -128,8 +136,9 @@ def test_every_documented_command_is_one_the_program_accepts(capsys: pytest.Capt
     for where, arguments in commands:
         try:
             cli.build_parser().parse_args(arguments)
-        except SystemExit:
-            refused.append(f"{where}\n    {capsys.readouterr().err.strip().splitlines()[-1]}")
+        except SystemExit as stopped:
+            if stopped.code:  # `--version` and `--help` stop with 0: they were accepted
+                refused.append(f"{where}\n    {capsys.readouterr().err.strip().splitlines()[-1]}")
 
     assert not refused, "\n".join(refused)
 

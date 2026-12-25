@@ -54,10 +54,11 @@ person has reviewed these cases, and one test checks exactly that.
 | weakens the grader, so a wrong solution gets full marks | exit 1 | fails | `REGRESSION`, the case and the test names |
 | makes the grader reject a valid alternative solution | exit 1 | fails | `false_reject` on the valid case |
 | fixes a grader that the base branch has wrong | exit 0 | passes | the comparison reports 1 fixed |
-| removes an enforced case and writes the lock again | exit 2 | fails | "enforced in the baseline and gone", and the label that would approve it |
+| removes an enforced case and writes the lock again | exit 2 | fails | "in the baseline and no longer among the cases", and the label that would approve it |
 | edits a reviewed solution without a new review | exit 2 | fails | the case is `stale` |
 | adds a case and does not write the lock again | not reached | fails | the lock does not list the cases |
-| adds a task with no case | exit 2 | fails | the task has no enforced case |
+| adds a task with no case, whatever the task is called | exit 2 | fails | the task has no enforced case |
+| renames a task that has no case | exit 2 | fails | a renamed task is a new task |
 | brings back a defect that was recorded as fixed | exit 1 | fails | "recorded as fixed … and it is back" |
 | changes a case on purpose and signs it again | exit 2, then exit 0 with the approval label, then exit 2 after a further change | fails, passes, fails | an approval names one lock file |
 | is interrupted while Harbor runs | exit 2 | fails | no results file is left |
