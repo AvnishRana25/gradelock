@@ -12,3 +12,10 @@ status = "synthetic"
 reviewed_at = "2026-12-25"
 content_sha256 = "41fb0db1fedfbc4db17e9d11fb7206e1f28a4ddea42541d6728a465444c2d806"
 notes = "Written together with the task, for the demo. Nobody had to judge this claim."
+
+[context]
+agent_timeout_sec = "60.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"

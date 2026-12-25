@@ -16,7 +16,7 @@ from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
 
-from gradelock import compare, harbor, meta, policy, records, replay, report
+from gradelock import compare, context, harbor, meta, policy, records, replay, report
 from gradelock.cases import RETIRED, Case, CaseError, file_digest, load_cases, tree_digest
 from gradelock.cli_common import (
     EXIT_USAGE_ERROR,
@@ -40,6 +40,7 @@ NO_POLICY = {
     "require_both_claims": False,
     "baseline": None,
     "require_target_evidence": False,
+    "require_context": False,
 }
 NOT_THE_SOLUTIONS_SETTINGS = ("verifier", "metadata")  # tables of task.toml that say nothing about how a solution runs
 
@@ -74,6 +75,8 @@ def _settings_digest(task_dir: Path) -> str | None:
 def _task_digests(task_dir: Path) -> dict[str, object]:
     """Digests of what was graded. The grader is the thing under test, so its digest goes with every result."""
     task_toml = task_dir / "task.toml"
+    image = str(_task_environment(task_dir).get("docker_image", ""))
+    settings = context.settings(task_dir)
     return {
         "instruction_sha256": file_digest(task_dir / "instruction.md"),
         "environment_sha256": tree_digest(task_dir / "environment"),
@@ -82,9 +85,14 @@ def _task_digests(task_dir: Path) -> dict[str, object]:
         "task_toml_sha256": file_digest(task_toml) if task_toml.is_file() else None,
         "settings_sha256": _settings_digest(task_dir),
         # Without --build Harbor pulls this image. Its tag can be moved, so it is recorded, not trusted.
-        "docker_image": str(_task_environment(task_dir).get("docker_image", "")),
+        "docker_image": image,
+        # Named by tag, the image can be replaced under the same name without anything here changing.
+        "docker_image_pinned": context.image_is_pinned(image),
         # Harbor removes the image when a trial ends, so the digest it ran cannot be looked up afterwards.
         "docker_image_digest": None,
+        # The run settings by name, and one digest of them: what a case's own [context] is set against.
+        "context": settings,
+        "context_sha256": context.fingerprint(settings) if settings is not None else None,
     }
 
 
@@ -134,6 +142,7 @@ def _policy(args: argparse.Namespace) -> policy.Policy:
         require_both_claims=args.require_both_claims,
         baseline=policy.read_lock(args.baseline) if args.baseline else None,
         require_target_evidence=args.require_target_evidence,
+        require_context=args.require_context,
     )
 
 
@@ -159,6 +168,7 @@ def _how_it_was_run(
             "require_test_evidence": args.require_test_evidence,
             "require_complete_reports": args.require_complete_reports,
             "require_target_evidence": args.require_target_evidence,
+            "require_context": args.require_context,
             "enforce_all": args.enforce_all,
             "max_memory_mb": args.max_memory_mb,
         },
@@ -217,6 +227,10 @@ def _run_replay(args: argparse.Namespace, ref: str | None) -> tuple[int, dict[st
     written = json.dumps(record, indent=1)
     (run_dir / "results.json").write_text(written)
     print(report.render(results, coverage, unmet))
+    by_tag = [task for task, (digests, _) in replayed.items() if digests.get("docker_image_pinned") is False]
+    if by_tag and not args.build:  # with --build the image is built here, and the one named is not used
+        names = "1 task names its image" if len(by_tag) == 1 else f"{len(by_tag)} tasks name their image"
+        print(f"note: {names} by tag, not by digest. If a tag is moved to another image, nothing here can tell.")
     print(f"results: {run_dir / 'results.json'}")
     title = f"Gradelock replay at {ref}" if ref else "Gradelock replay"
     # What is handed on is what the file holds, read back: the same record whether it is compared now or later.
@@ -341,6 +355,12 @@ def _add_policy_options(command: argparse.ArgumentParser) -> None:
         action="store_true",
         help="exit 2 unless every enforced case is graded correctly through tests it names itself: a case with "
         "no [expectation] shows only that the reward came out right, not why",
+    )
+    command.add_argument(
+        "--require-context",
+        action="store_true",
+        help="exit 2 unless every enforced case ran under the run settings it has on record (image, CPUs, memory, "
+        "time limits: its [context]); after a change, a person acknowledges it with `gradelock cases revalidate`",
     )
     command.add_argument(
         "--baseline", type=Path, help="exit 2 if a case in this `gradelock cases lock` file is gone, changed or weaker"

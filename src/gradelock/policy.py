@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from gradelock import expectation, replay
+from gradelock import context, expectation, replay
 from gradelock.cases import CURRENT, INVALID, PROPOSED, RETIRED, REVIEWED, SYNTHETIC, VALID, Case
 
 LOCK_SCHEMA_VERSION = 1
@@ -44,6 +44,7 @@ class Policy:
     baseline: Inventory | None = None  # the trusted inventory to compare the cases with
     # every enforced case must be graded correctly through the tests it names
     require_target_evidence: bool = False
+    require_context: bool = False  # every enforced case ran under the run settings it has on record
 
 
 def inventory(cases: Sequence[Case], today: date) -> dict[str, dict[str, object]]:
@@ -156,6 +157,22 @@ def _baseline_problems(baseline: Inventory, current: Inventory, selected: set[st
     return [f"{what}: {_listed(names)}; {UPDATE_HINT}" for what, names in found.items() if names]
 
 
+def _context_problems(judged: Sequence[replay.CaseResult]) -> list[str]:
+    """Enforced cases that did not run under the settings they have on record. A review is not what they lack."""
+    states = {context.CHANGED: "changed", context.UNRECORDED: "record none", context.UNKNOWN: "cannot be read now"}
+    by_state = {
+        said: [result.case_id for result in judged if result.enforced and result.context == state]
+        for state, said in states.items()
+    }
+    found = "; ".join(f"{said}: {_listed(names)}" for said, names in by_state.items() if names)
+    if not found:
+        return []
+    return [
+        f"enforced cases ran in an execution context that is not the one on record ({found}). Their reviews still "
+        "stand; record the task's settings as they are now with `gradelock cases revalidate`"
+    ]
+
+
 def problems(
     policy: Policy,
     discovered: Sequence[Case],
@@ -215,6 +232,8 @@ def problems(
             "not graded correctly through tests the case itself names (an [expectation] in its case.toml): "
             f"{_listed(untargeted)}"
         )
+    if policy.require_context:
+        found += _context_problems(judged)
     if policy.baseline is not None:
         found += _baseline_problems(policy.baseline, inventory(discovered, today), {case.id for case in selected})
     return tuple(found)

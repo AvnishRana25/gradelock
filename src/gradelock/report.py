@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 
-from gradelock import replay
+from gradelock import context, replay
 from gradelock.cases import CURRENT, UNREVIEWED
 from gradelock.compare import PROMINENT, Change
 from gradelock.harbor import printable
@@ -18,6 +18,15 @@ RESULT_HEADERS = ("status", "case", "claim", "review", "outcome", "evidence of",
 CHANGE_HEADERS = ("case", "base", "head", "change")
 COVERAGE_ORDER = ("reviewed", "synthetic", "proposed", "retired", "known_defects", "stale", "skipped", "inconclusive")
 MAX_NOTE_CHARS = 2000
+NAMES_SHOWN = 8
+NO_CONTEXT = ("case records no execution context", "cases record no execution context")
+NO_CONTEXT_MEANS = " (a change to the task's run settings would not show; not recorded is not the same as changed)"
+CONTEXT_UNKNOWN = ("case's run settings are not known", "cases' run settings are not known")
+CONTEXT_UNKNOWN_MEANS = " (the task's task.toml cannot be read)"
+CONTEXT_HINT = (
+    "the reviews still stand: run settings are no part of what a review signs. Record them as they are now with "
+    "`gradelock cases revalidate`"
+)
 MARKDOWN_PUNCTUATION = re.compile(r"([\\`*_{}\[\]()<>#+!|~])")
 
 
@@ -82,6 +91,29 @@ def _notes(results: Sequence[replay.CaseResult]) -> list[str]:
     ]
 
 
+def _counted(names: Sequence[str], one: str, many: str) -> str:
+    more = f" and {len(names) - NAMES_SHOWN} more" if len(names) > NAMES_SHOWN else ""
+    return f"{len(names)} {one if len(names) == 1 else many}: {', '.join(names[:NAMES_SHOWN])}{more}"
+
+
+def context_notes(results: Sequence[replay.CaseResult]) -> list[str]:
+    """What to say about run settings that are not the ones on record. Nothing when every case's are."""
+    by_state = {
+        state: [result.case_id for result in results if result.context == state]
+        for state in (context.UNRECORDED, context.UNKNOWN)
+    }
+    notes = [
+        f"{result.case_id}: changed since it was recorded: {_plain('; '.join(result.context_changes))}"
+        for result in results
+        if result.context == context.CHANGED
+    ]
+    if by_state[context.UNRECORDED]:
+        notes.append(_counted(by_state[context.UNRECORDED], *NO_CONTEXT) + NO_CONTEXT_MEANS)
+    if by_state[context.UNKNOWN]:
+        notes.append(_counted(by_state[context.UNKNOWN], *CONTEXT_UNKNOWN) + CONTEXT_UNKNOWN_MEANS)
+    return [*notes, CONTEXT_HINT] if notes else []
+
+
 def _summary(results: Sequence[replay.CaseResult]) -> str:
     counts = {status: sum(r.status == status for r in results) for status in dict.fromkeys(r.status for r in results)}
     made = sum(len(result.runs) for result in results)
@@ -106,6 +138,8 @@ def render(
     """A table of results, the reason for every row that is not a plain pass, and what the run protected."""
     notes = [f"  {note}" for note in _notes(results)]
     lines = [*_aligned(RESULT_HEADERS, _result_rows(results)), *(["", "details:", *notes] if notes else [])]
+    settings = [f"  {note}" for note in context_notes(results)]
+    lines += ["", "execution context:", *settings] if settings else []
     lines += ["", _summary(results)]
     if coverage is not None:
         lines.append(coverage_line(coverage))
@@ -122,6 +156,9 @@ def markdown(
     lines += _markdown_table(RESULT_HEADERS, _result_rows(results))
     if problems:
         lines += ["", "**Requirements not met**", "", *(f"- {problem}" for problem in problems)]
+    settings = context_notes(results)
+    if settings:
+        lines += ["", "**Execution context**", "", *(f"- {_as_markdown_text(note)}" for note in settings)]
     notes = _notes(results)
     if notes:
         escaped = [f"- {_as_markdown_text(note)}" for note in notes]

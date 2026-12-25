@@ -27,7 +27,8 @@ SHARED_TOP = ("schema_version", "started_at", "finished_at", "duration_sec", "gr
 SHARED_TOP += ("tasks", "execution", "coverage", "policy_problems", "exit_code")
 SHARED_RESULT = ("case_id", "claim", "expected", "outcome", "status", "enforced", "known_defect", "review_status")
 # Added after the first schema: read with .get, so a record written before them can still be shared.
-SHARED_RESULT_LATER = ("target_evidence",)
+SHARED_RESULT_LATER = ("target_evidence", "context")
+NOT_SHARED_OF_A_TASK = ("context",)  # its run settings by name and value; their digest is shared instead
 SHARED_REVIEW = ("state", "status", "reviewed_at", "reviewed_sha256", "content_sha256", "schema_version")
 SHARED_OBSERVATION = ("reward", "error_kind", "solution_exit_code", "seconds", "started_at", "start_attempts")
 # A test's status is text from inside the container. Only these are exported under their own name.
@@ -144,7 +145,8 @@ def export(record: Mapping[str, object]) -> dict[str, object]:
 
     Dropped: every folder path on this machine, reviewers' names and notes, the reasons and
     error texts (they quote the grader's test names and Harbor's output), and the test names
-    themselves, which belong to the benchmark. Test results are kept as counts.
+    themselves, which belong to the benchmark. Test results are kept as counts. Of a task's
+    run settings only the digest is kept, and of a changed context only that it changed.
     """
     source = record["taskset"]
     harbor = record["harbor"]
@@ -158,6 +160,10 @@ def export(record: Mapping[str, object]) -> dict[str, object]:
             "args": [_without_folders(str(argument)) for argument in harbor["args"]],
         },
         "taskset": {**source, "path": Path(str(source["path"])).name},
+        "tasks": {
+            task: {key: value for key, value in digests.items() if key not in NOT_SHARED_OF_A_TASK}
+            for task, digests in record["tasks"].items()
+        },
         "results": [
             {
                 **{key: row[key] for key in SHARED_RESULT},

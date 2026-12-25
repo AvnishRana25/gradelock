@@ -9,7 +9,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-from gradelock import casefile, harbor, importers, policy, records, replay, resolution
+from gradelock import casefile, context, harbor, importers, policy, records, replay, resolution
 from gradelock.cases import load_case, load_cases
 from gradelock.cli_common import SHOWN_CHARS, fail
 
@@ -117,6 +117,30 @@ def _cases_resolve(args: argparse.Namespace) -> int:
     return replay.EXIT_OK
 
 
+def _cases_revalidate(args: argparse.Namespace) -> int:
+    """Record each selected case's run settings as its task has them now. Checks every task first, then writes."""
+    selected = [case for case in load_cases(args.cases_dir) if fnmatch.fnmatch(case.id, args.only)]
+    if not selected:
+        return fail(f"no cases under {args.cases_dir} match {args.only!r}")
+    task_dirs = {case.task: replay.task_at(args.taskset, case.task, None, Path()) for case in selected}
+    unreadable = sorted(task for task, found in task_dirs.items() if found is None or context.settings(found) is None)
+    if unreadable:
+        names = harbor.printable(", ".join(unreadable), SHOWN_CHARS)
+        return fail(f"the task.toml of {names} cannot be read in {args.taskset}, so nothing was recorded")
+    for case in selected:
+        state, changes = context.state(case.context, context.settings(task_dirs[case.task]))
+        casefile.record_context(case.path, date.today(), task_dirs[case.task], args.by)
+        told = (
+            "; ".join(changes) or {context.SAME: "unchanged", context.UNRECORDED: "recorded for the first time"}[state]
+        )
+        print(harbor.printable(f"{case.id}: {told}", SHOWN_CHARS))
+    by = harbor.printable(args.by)
+    print(
+        f"\n{len(selected)} cases now record the run settings of their task, acknowledged by {by}. No review changed."
+    )
+    return replay.EXIT_OK
+
+
 def _cases_lock(args: argparse.Namespace) -> int:
     cases = load_cases(args.cases_dir)
     if not cases:
@@ -215,6 +239,16 @@ def add_commands(commands: argparse._SubParsersAction) -> None:
         "--revision", default="", help="the grader revision the fix was seen at (default: the commit in --results)"
     )
     command.set_defaults(handler=_cases_resolve)
+
+    command = group.add_parser(
+        "revalidate",
+        help="record the run settings of each case's task as they are now (its execution context); not a review",
+    )
+    command.add_argument("cases_dir", type=Path)
+    command.add_argument("--taskset", type=Path, required=True, help="the task-set checkout to read task.toml from")
+    command.add_argument("--by", required=True, help="the name of the person acknowledging the settings")
+    command.add_argument("--only", default="*", help="glob over <task>/<case>")
+    command.set_defaults(handler=_cases_revalidate)
 
     command = group.add_parser("lock", help="write the inventory of cases, for `replay --baseline`")
     command.add_argument("cases_dir", type=Path)

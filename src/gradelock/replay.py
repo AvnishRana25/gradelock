@@ -23,12 +23,12 @@ import dataclasses
 import io
 import subprocess
 import tarfile
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
-from gradelock import expectation, harbor
+from gradelock import context, expectation, harbor
 from gradelock.cases import RETIRED, VALID, Case, file_digest, tree_digest
 from gradelock.harbor import ACCEPT, REJECT, UNDETERMINED, Observation
 
@@ -98,6 +98,10 @@ class CaseResult:
     enforced: bool = False  # a trusted case with no exemption: a wrong verdict on it fails the run
     target_evidence: str = ""  # what the runs are evidence of, apart from the verdict; see `expectation`
     review: Mapping[str, object] = field(default_factory=dict)  # who reviewed it, when, and what that is worth now
+    # How the run settings the case has on record stand against the task's now: same, changed, unrecorded or
+    # unknown. Empty for the reference solution, which is no case. See `context`.
+    context: str = ""
+    context_changes: tuple[str, ...] = ()
 
 
 def provenance(case: Case) -> dict[str, object]:
@@ -349,18 +353,34 @@ def replay_task(
     """
     today = today or date.today()
     active = [case for case in cases if case.review_status != RETIRED]
+    settings = context.settings(task_dir)
+    on_record = {case.id: case.context for case in active}
+
+    def placed(results: Iterable[CaseResult]) -> tuple[CaseResult, ...]:
+        """Each case's result with how its recorded run settings stand against the task's now."""
+
+        def one(result: CaseResult) -> CaseResult:
+            if result.case_id not in on_record:  # the reference solution
+                return result
+            state, changes = context.state(on_record[result.case_id], settings)
+            return dataclasses.replace(result, context=state, context_changes=changes)
+
+        return tuple(one(result) for result in results)
+
     instruction = task_dir / "instruction.md"
     instruction_sha256 = file_digest(instruction) if instruction.is_file() else ""
     environment_sha256 = tree_digest(task_dir / "environment")
     stale = {case.id: _stale_reason(case, instruction_sha256, environment_sha256) for case in active}
     if all(stale.values()):
-        return tuple(not_run(case, STALE, stale[case.id]) for case in active)
+        return placed(not_run(case, STALE, stale[case.id]) for case in active)
     reference = judge_reference(task_dir, run, confirm, repeat, require_tests, require_complete)
 
     def none_judged(outcome: str, why: str) -> tuple[CaseResult, ...]:
-        return (
-            reference,
-            *(not_run(case, STALE if stale[case.id] else outcome, stale[case.id] or why) for case in active),
+        return placed(
+            (
+                reference,
+                *(not_run(case, STALE if stale[case.id] else outcome, stale[case.id] or why) for case in active),
+            )
         )
 
     accepted = [run_ for run_ in reference.runs if run_.verdict == ACCEPT]
@@ -382,7 +402,7 @@ def replay_task(
         )
         for case in active
     )
-    return (reference, *judged)
+    return placed((reference, *judged))
 
 
 def exit_code(results: Sequence[CaseResult]) -> int:

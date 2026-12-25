@@ -518,6 +518,7 @@ def test_repeat_and_required_test_evidence_reach_the_run_and_the_record(
         "require_test_evidence": True,
         "require_complete_reports": False,
         "require_target_evidence": False,
+        "require_context": False,
         "enforce_all": False,
         "max_memory_mb": 0.0,
     }

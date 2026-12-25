@@ -59,12 +59,15 @@ ABSENT = "-"
 UNRECORDED = "not recorded"
 NAMES_SHOWN = 8
 TASK_PARTS = (
-    ("instruction_sha256", "instruction"),
-    ("environment_sha256", "environment"),
+    ("instruction_sha256", "instruction differs"),
+    ("environment_sha256", "environment differs"),
     # Without --build Harbor runs the image task.toml names, with the memory and time it allows.
-    ("docker_image", "image (task.toml)"),
-    ("settings_sha256", "settings outside its verifier (task.toml)"),
+    ("docker_image", "image (task.toml) differs"),
 )
+# What a solution runs under. A record from 0.2.0 on holds a digest of the run settings alone (context.py); an
+# older one holds a digest of everything in task.toml outside its verifier, a description included.
+RUN_SETTINGS = ("context_sha256", "run settings (task.toml) differ")
+OLDER_SETTINGS = ("settings_sha256", "settings outside its verifier (task.toml) differ")
 NOT_ENFORCED = (
     "not counted as a confirmed regression: the head run did not fail on this case, because it is not enforced "
     "(nobody has reviewed it, or a known defect excuses it)"
@@ -181,11 +184,10 @@ def _difference(
     """Why this pair of results cannot be compared; empty when it can."""
     task = str(base_row["case_id"]).split("/")[0]
     base_task, head_task = base["tasks"].get(task, {}), head["tasks"].get(task, {})
-    for key, part in TASK_PARTS:
+    both_hold_it = base_task.get(RUN_SETTINGS[0]) and head_task.get(RUN_SETTINGS[0])
+    for key, part in (*TASK_PARTS, RUN_SETTINGS if both_hold_it else OLDER_SETTINGS):
         if base_task.get(key) != head_task.get(key):
-            return (
-                f"the task's {part} differs between the two runs, so a different verdict may not be the grader's doing"
-            )
+            return f"the task's {part} between the two runs, so a different verdict may not be the grader's doing"
     is_reference = base_row["review"].get("state") == replay.CONTROL
     if (is_reference or strict) and base_task.get("solution_sha256") != head_task.get("solution_sha256"):
         whose = "" if is_reference else ", and every case's verdict is checked against its test report"

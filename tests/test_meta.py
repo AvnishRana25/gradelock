@@ -134,8 +134,12 @@ def test_a_record_holds_what_is_needed_to_repeat_the_run(record: dict) -> None:
         "task_toml_sha256",
         "settings_sha256",
         "docker_image",
+        "docker_image_pinned",
         "docker_image_digest",
+        "context",
+        "context_sha256",
     }
+    assert record["tasks"][TASK_NAME]["docker_image_pinned"] is None  # the fixture task names no image
     assert record["tasks"][TASK_NAME]["docker_image_digest"] is None  # cannot be known after the trial; not guessed
     assert record["execution"]["runs_made"] == 4  # the reference once, the surprising case three times
     assert record["coverage"]["enforced"] == 1 and record["coverage"]["protected"] == 0

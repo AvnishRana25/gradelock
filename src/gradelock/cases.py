@@ -40,6 +40,8 @@ PROPOSED = "proposed"
 REVIEWED = "reviewed"  # a named person judged the claim against the instruction
 SYNTHETIC = "synthetic"  # the task and the solution were written together, so the claim holds by construction
 RETIRED = "retired"
+CONTEXT_TABLE = "context"
+CONTEXT_NOTES = ("acknowledged_by", "acknowledged_at")  # who recorded the context, and when; not settings
 RESOLVED_ON_EVIDENCE = "evidence"  # a replay record showed the known defect fixed
 RESOLVED_ON_WORD = "manual"  # a person said so, with no run behind it
 RESOLUTION_KINDS = (RESOLVED_ON_EVIDENCE, RESOLVED_ON_WORD)
@@ -122,6 +124,8 @@ class Case:
     instruction_sha256: str  # the instruction the claim was judged against
     environment_sha256: str  # the environment the solution was written for
     expectation: Expectation = field(default=NO_EXPECTATION)  # the tests that must show the verdict, if any are named
+    # The task's run settings when the case was last looked at; None when none are on record. Not signed (context.py).
+    context: Mapping[str, str] | None = None
 
     @property
     def review_state(self) -> str:
@@ -255,6 +259,19 @@ def _digest(data: dict[str, object], case_file: Path, dotted_key: str) -> str:
     if len(value) != SHA256_HEX_LENGTH or any(char not in "0123456789abcdef" for char in value):
         raise CaseError(f"{case_file}: {dotted_key} is not a SHA-256 digest")
     return value
+
+
+def _context(data: dict[str, object], case_file: Path) -> dict[str, str] | None:
+    """The run settings on record, without the note of who recorded them. None when the case records none."""
+    table = data.get(CONTEXT_TABLE)
+    if table is None:
+        return None
+    if not isinstance(table, dict):
+        raise CaseError(f"{case_file}: {CONTEXT_TABLE} must be a table")
+    for key, value in table.items():
+        if not isinstance(value, str):
+            raise CaseError(f"{case_file}: {CONTEXT_TABLE}.{key} must be text")
+    return {key: table[key] for key in sorted(table) if key not in CONTEXT_NOTES}
 
 
 def _resolution(data: dict[str, object], case_file: Path) -> tuple[str, str, str, str]:
@@ -425,6 +442,7 @@ def load_case(case_dir: Path) -> Case:
         instruction_sha256=instruction_sha256,
         environment_sha256=environment_sha256,
         expectation=expects,
+        context=_context(data, case_file),
     )
 
 

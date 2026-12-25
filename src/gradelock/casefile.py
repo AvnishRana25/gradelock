@@ -1,4 +1,4 @@
-"""Write case files: start one, record a review, record that a known defect is fixed.
+"""Write case files: start one, record a review, its run settings, or that a known defect is fixed.
 
 The standard library reads TOML and does not write it. These functions edit the text of
 `case.toml` in place, so its comments survive, then read it back and check that nothing
@@ -15,8 +15,10 @@ from collections.abc import Collection, Mapping
 from datetime import date
 from pathlib import Path
 
+from gradelock import context
 from gradelock.cases import (
     CASE_FILE,
+    CONTEXT_TABLE,
     CURRENT,
     LEGACY_SCHEMA_VERSION,
     PROPOSED,
@@ -120,6 +122,30 @@ def _task_digests(task_dir: Path) -> dict[str, str]:
     return {"instruction_sha256": file_digest(instruction), "environment_sha256": tree_digest(task_dir / "environment")}
 
 
+def _context_lines(task_dir: Path) -> list[str]:
+    """The task's run settings as a [context] table for a new case. Nothing when they cannot be read."""
+    settings = context.settings(task_dir)
+    if not settings:
+        return []
+    return ["", f"[{CONTEXT_TABLE}]", *(f"{name} = {_quoted(value)}" for name, value in settings.items())]
+
+
+def record_context(case_dir: Path, today: date, task_dir: Path, by: str = "") -> Case:
+    """Write the task's run settings, as they are now, into the case as its execution context.
+
+    This is not a review and does not touch one: the context is no part of what a review
+    signs. `by` names the person who acknowledges the settings; without a name only the
+    settings are kept, and any earlier acknowledgement goes, since it was of other settings.
+    """
+    settings = context.settings(task_dir)
+    if settings is None:
+        raise CaseError(f"{task_dir / 'task.toml'}: cannot be read, so its run settings are not known")
+    recorded = load_case(case_dir).context or {}
+    by = by.strip()
+    notes = {"acknowledged_by": by, "acknowledged_at": today.isoformat() if by else ""}
+    return _rewrite(case_dir, CONTEXT_TABLE, {**dict.fromkeys(recorded, ""), **settings, **notes})
+
+
 def new_case(
     case_dir: Path,
     task_dir: Path,
@@ -150,6 +176,7 @@ def new_case(
         "",
         f"[{TASK_TABLE}]",
         *(f"{key} = {_quoted(digest)}" for key, digest in digests.items()),
+        *_context_lines(task_dir),  # before [review], which stays the last table of a new case
         "",
         f"[{REVIEW_TABLE}]",
         f"status = {_quoted(PROPOSED)}",
@@ -190,6 +217,8 @@ def review_case(
     try:
         if task_dir is not None:
             case = _rewrite(case_dir, TASK_TABLE, _task_digests(task_dir))
+            if context.settings(task_dir) is not None:  # the reviewer looked at the task as it runs now
+                record_context(case_dir, today, task_dir, reviewer)
         fields = {
             "status": SYNTHETIC if synthetic else REVIEWED,
             "reviewed_by": "" if synthetic else reviewer.strip(),
