@@ -128,6 +128,7 @@ def observe(
     solution_may_fail: bool = False,
     repeat: int = 1,
     require_tests: bool = False,
+    require_complete: bool = False,
 ) -> tuple[Run, ...]:
     """Run `repeat` times. If any of those was not the anticipated verdict, run `confirm` more times.
 
@@ -136,7 +137,9 @@ def observe(
 
     def once(index: int) -> Run:
         observation = run(solution_dir, f"{label}-{index}")
-        verdict, reason, evidence = harbor.judge(observation, reference_tests, solution_may_fail, require_tests)
+        verdict, reason, evidence = harbor.judge(
+            observation, reference_tests, solution_may_fail, require_tests, require_complete
+        )
         return Run(verdict=verdict, reason=reason, observation=observation, evidence=evidence)
 
     runs: tuple[Run, ...] = ()
@@ -246,11 +249,18 @@ def _stale_reason(case: Case, instruction_sha256: str, environment_sha256: str) 
 
 
 def judge_reference(
-    task_dir: Path, run: RunFunction, confirm: int, repeat: int = 1, require_tests: bool = False
+    task_dir: Path,
+    run: RunFunction,
+    confirm: int,
+    repeat: int = 1,
+    require_tests: bool = False,
+    require_complete: bool = False,
 ) -> CaseResult:
     """Grade the task's own solution. It is the control: if it is not accepted, nothing else can be judged."""
     label = f"{task_dir.name}--reference"
-    runs = observe(run, task_dir / "solution", label, ACCEPT, None, confirm, repeat=repeat, require_tests=require_tests)
+    runs = observe(
+        run, task_dir / "solution", label, ACCEPT, None, confirm, False, repeat, require_tests, require_complete
+    )
     result = dataclasses.replace(
         _judged(f"{task_dir.name}/{REFERENCE}", VALID, "", True, runs, ACCEPT, repeat),
         review_status=CONTROL,
@@ -282,12 +292,15 @@ def _judge_case(
     repeat: int,
     require_tests: bool,
     today: date,
+    require_complete: bool = False,
 ) -> CaseResult:
     expected = ACCEPT if case.validity == VALID else REJECT
     exemption = "" if enforce_all else case.exemption(today)
     anticipated = OPPOSITE[expected] if exemption else expected
     label = case.id.replace("/", "--")
-    runs = observe(run, case.path, label, anticipated, reference_tests, confirm, False, repeat, require_tests)
+    runs = observe(
+        run, case.path, label, anticipated, reference_tests, confirm, False, repeat, require_tests, require_complete
+    )
     result = _judged(case.id, case.validity, exemption, enforce_all or case.trusted, runs, anticipated, repeat)
     history = _defect_history(case, exemption) if result.outcome in WRONG and not enforce_all else ""
     return dataclasses.replace(
@@ -309,6 +322,7 @@ def replay_task(
     repeat: int = 1,
     require_tests: bool = False,
     today: date | None = None,
+    require_complete: bool = False,
 ) -> tuple[CaseResult, ...]:
     """Judge every case for one task against the grader in `task_dir`.
 
@@ -328,7 +342,7 @@ def replay_task(
     stale = {case.id: _stale_reason(case, instruction_sha256, environment_sha256) for case in active}
     if all(stale.values()):
         return tuple(not_run(case, STALE, stale[case.id]) for case in active)
-    reference = judge_reference(task_dir, run, confirm, repeat, require_tests)
+    reference = judge_reference(task_dir, run, confirm, repeat, require_tests, require_complete)
 
     def none_judged(outcome: str, why: str) -> tuple[CaseResult, ...]:
         return (
@@ -345,11 +359,14 @@ def replay_task(
     if len({run_.observation.tests for run_ in accepted}) > 1:
         unsteady = "the reference solution's test report differed between its own runs, so no case can be judged"
         return none_judged(INCONCLUSIVE, unsteady)
-    reference_tests = dict(accepted[0].observation.tests)
+    # One status per id, by the same rule every report is read with: an id listed twice keeps its worst.
+    reference_tests = harbor.statuses(accepted[0].observation.tests)
     judged = (
         not_run(case, STALE, stale[case.id])
         if stale[case.id]
-        else _judge_case(case, run, reference_tests, confirm, enforce_all, repeat, require_tests, today)
+        else _judge_case(
+            case, run, reference_tests, confirm, enforce_all, repeat, require_tests, today, require_complete
+        )
         for case in active
     )
     return (reference, *judged)

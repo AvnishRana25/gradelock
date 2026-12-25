@@ -154,13 +154,84 @@ def test_a_failed_solution_with_no_exit_code_file_still_counts_as_failed(tmp_pat
     assert harbor.read_trial(tmp_path, seconds=1.0, harbor_output="").solution_exit_code != 0
 
 
-def test_test_names_from_the_container_are_made_safe_to_print(tmp_path: Path) -> None:
-    write_trial(tmp_path, tests=(("a\n::error::gotcha\x1b[2J" + "x" * 500, "passed"),))
+def test_a_test_id_from_the_container_is_kept_whole_and_only_shown_safely(tmp_path: Path) -> None:
+    raw = "a\n::error::gotcha\x1b[2J" + "x" * 500
+    write_trial(tmp_path, tests=((raw, "passed"),))
 
     ((name, _),) = harbor.read_trial(tmp_path, seconds=1.0, harbor_output="").tests
 
-    assert name.isprintable() and "\n" not in name
-    assert len(name) == harbor.MAX_TEST_NAME_CHARS
+    assert name == raw  # identity is what the grader wrote
+    shown = harbor.shown(name)
+    assert shown.isprintable() and "\n" not in shown
+    assert len(shown) < harbor.MAX_TEST_NAME_CHARS + 16
+
+
+def test_two_long_ids_that_differ_only_at_the_end_stay_two_tests(tmp_path: Path) -> None:
+    first, second = "t::" + "x" * 250 + "A", "t::" + "x" * 250 + "B"
+    write_trial(tmp_path, reward=0.0, tests=((first, "passed"), (second, "failed")))
+
+    seen = harbor.read_trial(tmp_path, seconds=1.0, harbor_output="")
+
+    assert harbor.statuses(seen.tests) == {first: "passed", second: "failed"}
+    assert harbor.shown(first) != harbor.shown(second)  # the cut is replaced by a digest of the whole id
+    assert harbor.shown("t::short") == "t::short"
+
+
+@pytest.mark.parametrize(
+    ("entry", "problem"),
+    [
+        ({"name": {"nested": 1}, "status": "passed"}, "name"),
+        ({"name": None, "status": "passed"}, "name"),
+        ({"name": 7, "status": "passed"}, "name"),
+        ({"name": "", "status": "passed"}, "name"),
+        ({"name": "   ", "status": "passed"}, "name"),
+        ({"name": "t::" + "x" * 5000, "status": "passed"}, "name"),
+        ({"status": "passed"}, "name"),
+        ({"name": "t::a", "status": None}, "status"),
+        ({"name": "t::a", "status": ["passed"]}, "status"),
+        ({"name": "t::a", "status": "banana"}, "status"),
+        ({"name": "t::a", "status": "PASSED"}, "status"),
+        ({"name": "t::a"}, "status"),
+        ("t::a passed", "entry"),
+    ],
+)
+def test_an_entry_that_is_not_a_named_test_with_a_known_status_spoils_the_report(
+    tmp_path: Path, entry: object, problem: str
+) -> None:
+    trial = write_trial(tmp_path, tests=None)
+    good = {"name": "t::fine", "status": "passed"}
+    (trial / "verifier" / "ctrf.json").write_text(json.dumps({"results": {"tests": [good, entry]}}))
+
+    seen = harbor.read_trial(tmp_path, seconds=1.0, harbor_output="")
+
+    assert seen.reward is None and seen.error_kind == harbor.REPORT_ERROR
+    assert problem in seen.error and "test 2" in seen.error
+    assert harbor.judge(seen, None).verdict == harbor.UNDETERMINED
+
+
+@pytest.mark.parametrize("status", harbor.TEST_STATUSES)
+def test_every_status_the_report_format_defines_is_read(tmp_path: Path, status: str) -> None:
+    write_trial(tmp_path, tests=(("t::a", "passed"), ("t::b", status)))
+
+    assert harbor.read_trial(tmp_path, seconds=1.0, harbor_output="").tests[1] == ("t::b", status)
+
+
+def test_an_id_listed_twice_keeps_its_worst_status_and_is_named_as_repeated() -> None:
+    tests = (("t::a", "passed"), ("t::a", "skipped"), ("t::b", "skipped"), ("t::b", "failed"), ("t::c", "passed"))
+
+    assert harbor.statuses(tests) == {"t::a": "skipped", "t::b": "failed", "t::c": "passed"}
+    assert harbor.repeated(tests) == ("t::a", "t::b")
+
+
+def test_the_reason_for_a_partial_report_says_what_did_not_run_and_what_repeats() -> None:
+    tests = (("t::a", "passed"), ("t::a", "passed"), ("t::b", "skipped"), ("t::c", "pending"))
+
+    verdict, reason, evidence = harbor.judge(observation(1.0, tests), reference_tests=None)
+
+    assert (verdict, evidence) == (harbor.ACCEPT, harbor.PARTIAL)
+    assert "1 of 3 tests passed" in reason
+    assert "did not run: t::b (skipped), t::c (pending)" in reason
+    assert "listed more than once: t::a" in reason
 
 
 def test_the_reference_is_accepted_on_full_marks_with_no_failing_test() -> None:
@@ -521,6 +592,10 @@ def test_a_trial_that_started_and_then_died_is_not_started_again(
 
 FAILED_B = (("test.sh::a", "passed"), ("test.sh::b", "failed"))
 SKIPPED_BOTH = (("test.sh::a", "skipped"), ("test.sh::b", "skipped"))
+ONE_SKIPPED = (("test.sh::a", "passed"), ("test.sh::b", "skipped"))
+ONE_PENDING = (("test.sh::a", "passed"), ("test.sh::b", "pending"))
+ONE_OTHER = (("test.sh::a", "passed"), ("test.sh::b", "other"))
+LISTED_TWICE = (*PASSED_BOTH, ("test.sh::a", "passed"))
 REFERENCE = dict(PASSED_BOTH)
 NO_REPORT: dict[str, str] = {}  # the reference solution's run wrote no test report either
 ITSELF = None  # judging the reference solution itself
@@ -548,7 +623,23 @@ ITSELF = None  # judging the reference solution itself
         (1.0, FAILED_B, REFERENCE, {}, harbor.UNDETERMINED, harbor.INCONSISTENT),
         (1.0, SKIPPED_BOTH, NO_REPORT, {}, harbor.UNDETERMINED, harbor.INCONSISTENT),
         (1.0, PASSED_BOTH[:1], REFERENCE, {}, harbor.UNDETERMINED, harbor.INCONSISTENT),  # one test went missing
+        # Full marks from a report in which a test did not run, or an id is listed twice: believed, never "verified".
+        (1.0, ONE_SKIPPED, ITSELF, {}, harbor.ACCEPT, harbor.PARTIAL),
+        (1.0, ONE_SKIPPED, dict(ONE_SKIPPED), {}, harbor.ACCEPT, harbor.PARTIAL),
+        (1.0, ONE_SKIPPED, ITSELF, {"require_tests": True}, harbor.ACCEPT, harbor.PARTIAL),
+        (1.0, ONE_SKIPPED, ITSELF, {"require_complete": True}, harbor.UNDETERMINED, harbor.PARTIAL),
+        (1.0, ONE_PENDING, ITSELF, {}, harbor.ACCEPT, harbor.PARTIAL),
+        (1.0, ONE_OTHER, ITSELF, {}, harbor.ACCEPT, harbor.PARTIAL),
+        (1.0, LISTED_TWICE, ITSELF, {}, harbor.ACCEPT, harbor.PARTIAL),
+        (1.0, LISTED_TWICE, REFERENCE, {}, harbor.ACCEPT, harbor.PARTIAL),
+        (1.0, LISTED_TWICE, ITSELF, {"require_complete": True}, harbor.UNDETERMINED, harbor.PARTIAL),
+        (1.0, ONE_SKIPPED, REFERENCE, {}, harbor.UNDETERMINED, harbor.INCONSISTENT),  # the reference ran that test
+        (1.0, PASSED_BOTH, REFERENCE, {"require_complete": True}, harbor.ACCEPT, harbor.VERIFIED),
         # No marks.
+        (0.0, FAILED_B + (("test.sh::c", "skipped"),), REFERENCE, {}, harbor.REJECT, harbor.PARTIAL),
+        (0.0, FAILED_B + FAILED_B, REFERENCE, {}, harbor.REJECT, harbor.PARTIAL),
+        (0.0, FAILED_B + FAILED_B, REFERENCE, {"require_complete": True}, harbor.UNDETERMINED, harbor.PARTIAL),
+        (0.0, FAILED_B, REFERENCE, {"require_complete": True}, harbor.REJECT, harbor.VERIFIED),
         (0.0, FAILED_B, REFERENCE, {}, harbor.REJECT, harbor.VERIFIED),
         (0.0, FAILED_B, ITSELF, {}, harbor.REJECT, harbor.VERIFIED),
         (0.0, FAILED_B, REFERENCE, {"require_tests": True}, harbor.REJECT, harbor.VERIFIED),
@@ -676,7 +767,7 @@ def test_an_exit_code_file_of_any_size_is_read_without_loading_it(tmp_path: Path
 def test_many_tests_are_counted_in_one_pass() -> None:
     tests = [(f"t::{number}", "passed") for number in range(200_000)] + [("t::7", "failed")]
 
-    statuses = harbor._statuses(tests)
+    statuses = harbor.statuses(tests)
 
     assert len(statuses) == 200_000 and statuses["t::7"] == "failed"
 

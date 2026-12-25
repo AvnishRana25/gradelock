@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 import dataclasses
+import hashlib
 import json
 import os
 import shlex
@@ -16,6 +17,7 @@ import shutil
 import subprocess
 import time
 import warnings
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
@@ -35,7 +37,15 @@ EXTRA_REPORTS = "*ctrf*.json"
 MAX_EXTRA_REPORTS = 10
 REPORT_SEPARATOR = ": "
 MAX_REPORT_BYTES = 5_000_000
-MAX_TEST_NAME_CHARS = 200
+MAX_TEST_NAME_CHARS = 200  # of a test id when it is shown; its identity is never cut
+MAX_TEST_ID_CHARS = 2000  # a longer id is not an id: the report is not trusted
+SHOWN_DIGEST_CHARS = 8
+# The statuses the CTRF report format defines. Only passed and failed say that a test ran.
+PASSED, FAILED = "passed", "failed"
+NOT_RUN = ("skipped", "pending", "other")
+TEST_STATUSES = (PASSED, FAILED, *NOT_RUN)
+# When one id is listed more than once, the worst of its statuses stands.
+STATUS_RANK = {PASSED: 0, **dict.fromkeys(NOT_RUN, 1), FAILED: 2}
 # Harbor still grades after these, and a wrong solution is allowed to exit with an error.
 SOLUTION_EXIT_EXCEPTION = "NonZeroAgentExitCodeError"
 # Harbor gives up before starting a trial if `docker info` takes over 10 seconds, which
@@ -57,7 +67,8 @@ NO_REWARD = "no_reward"  # the trial finished cleanly and the grader still left 
 REPORT_ERROR = "report"  # the grader's test report is there and cannot be trusted
 
 # How good the evidence behind one run's verdict is. This is not the verdict.
-VERIFIED = "verified"  # the reward and the grader's own test report agree
+VERIFIED = "verified"  # the reward and the grader's own test report agree, and every listed test ran, once
+PARTIAL = "partial"  # they agree, but the report lists a test that did not run, or lists an id more than once
 REWARD_ONLY = "reward_only"  # a reward and no test report at all
 INCONSISTENT = "inconsistent"  # the reward and the report disagree, or the report cannot be trusted
 MISSING = "missing"  # no reward
@@ -72,7 +83,8 @@ class Observation:
 
     reward: float | None  # None when the trial produced no usable reward
     error: str  # why there is no reward; empty when there is one
-    tests: tuple[tuple[str, str], ...]  # (test name, status) from the grader's own report, if it wrote one
+    # (test id, status) exactly as the grader's own report lists them, repeats included; empty with no report
+    tests: tuple[tuple[str, str], ...]
     solution_exit_code: int
     seconds: float
     trial_dir: str
@@ -155,53 +167,81 @@ def printable(text: str, limit: int = MAX_TEST_NAME_CHARS) -> str:
     return "".join(char if char.isprintable() else "?" for char in text[:limit])
 
 
-def _read_tests(report: Path) -> tuple[tuple[str, str], ...] | None:
-    """Read (name, status) pairs from a CTRF test report.
+def shown(test_id: str) -> str:
+    """A test id as it may be printed. Identity is never taken from this.
 
-    No report gives (). A report that cannot be trusted, or that lists no test, gives None.
+    An id that had to be cut or cleaned ends in a digest of the whole id, so two ids that
+    differ only past the cut, or only in a character that cannot be printed, still look different.
     """
+    safe = printable(test_id)
+    if safe == test_id:
+        return safe
+    digest = hashlib.sha256(test_id.encode("utf-8", "surrogatepass")).hexdigest()
+    return f"{safe}~{digest[:SHOWN_DIGEST_CHARS]}"
+
+
+class _BadReport(Exception):
+    """The grader's test report is there and cannot be used. The message says why."""
+
+
+def _entry(test: object, number: int) -> tuple[str, str]:
+    """One (id, status) pair from a report, or the reason this entry spoils it. Nothing is coerced into text."""
+    if not isinstance(test, dict):
+        raise _BadReport(f"test {number} is not a table: its entry is unreadable")
+    name, status = test.get("name"), test.get("status")
+    if not isinstance(name, str) or not name.strip() or len(name) > MAX_TEST_ID_CHARS:
+        raise _BadReport(f"test {number} has no usable name (text of 1 to {MAX_TEST_ID_CHARS} characters)")
+    if not isinstance(status, str) or status not in TEST_STATUSES:
+        allowed = ", ".join(TEST_STATUSES)
+        raise _BadReport(f"test {number} has a status that is not one of {allowed}: {printable(repr(status))}")
+    return name, status
+
+
+def _read_tests(report: Path) -> tuple[tuple[str, str], ...]:
+    """Read (id, status) pairs from a CTRF report. No report gives (). One that cannot be used raises _BadReport."""
     try:
         # A symlink here was made inside the container and could point at any file on this machine.
         if report.is_symlink():
-            return None
+            raise _BadReport("it is a link")
         if not report.exists():
             return ()
         # Only a plain file of sensible size is read. A pipe put here would block the read for ever.
         if not report.is_file() or report.stat().st_size > MAX_REPORT_BYTES:
-            return None
+            raise _BadReport("it is not a plain file of sensible size")
         tests = json.loads(report.read_text(errors="replace"))["results"]["tests"]
-        if not isinstance(tests, list) or not tests:
-            return None
-        return tuple((printable(str(test["name"])), printable(str(test["status"]))) for test in tests)
-    except (OSError, ValueError, KeyError, TypeError, RecursionError):
-        return None
+    except (OSError, ValueError, KeyError, TypeError, RecursionError) as error:
+        raise _BadReport(f"it cannot be read as a test report ({type(error).__name__})") from error
+    if not isinstance(tests, list) or not tests:
+        raise _BadReport("it lists no test")
+    return tuple(_entry(test, number) for number, test in enumerate(tests, start=1))
 
 
-def _read_reports(verifier: Path) -> tuple[tuple[str, str], ...] | None:
-    """Read every CTRF report the grader left. One that cannot be trusted spoils them all.
+def _read_reports(verifier: Path) -> tuple[tuple[str, str], ...]:
+    """Read every CTRF report the grader left. One that cannot be used spoils them all (_BadReport).
 
     A grader may run more than one test session and zero the reward if any of them fails.
-    Tests from a report other than ctrf.json carry that report's name in front of their own.
+    Tests from a report other than ctrf.json carry that report's name in front of their own,
+    so the same id in two reports is two tests.
     """
     try:
         if verifier.is_symlink():
-            return None
+            raise _BadReport("the folder of reports is a link")
         names = sorted(name for name in os.listdir(verifier) if fnmatchcase(name, EXTRA_REPORTS))
     except FileNotFoundError:
         return ()
-    except OSError:
-        return None
+    except OSError as error:
+        raise _BadReport(f"the folder of reports cannot be read ({type(error).__name__})") from error
     extras = [name for name in names if name != REPORT_NAME]
     # The container wrote this folder. It could leave thousands of reports to fill this machine's memory.
     if len(extras) > MAX_EXTRA_REPORTS:
-        return None
+        raise _BadReport(f"there are more than {MAX_EXTRA_REPORTS} extra reports")
     combined: tuple[tuple[str, str], ...] = ()
     for name in (REPORT_NAME, *extras):
-        tests = _read_tests(verifier / name)
-        if tests is None:
-            return None
         prefix = "" if name == REPORT_NAME else printable(Path(name).stem) + REPORT_SEPARATOR
-        combined += tuple((prefix + test, status) for test, status in tests)
+        try:
+            combined += tuple((prefix + test, status) for test, status in _read_tests(verifier / name))
+        except _BadReport as error:
+            raise _BadReport(f"{printable(name)}: {error}") from error
     return combined
 
 
@@ -252,9 +292,10 @@ def read_trial(job_dir: Path, seconds: float, harbor_output: str) -> Observation
     if reward_valid is not True or trial_failed:
         problem = f"the trial did not run cleanly, so its reward of {reward:g} means nothing; {cause}"
         return _failed(problem, seconds, str(trial), kind=TRIAL_ERROR)
-    tests = _read_reports(trial / "verifier")
-    if tests is None:
-        problem = "the grader's test report is there but lists no test, or cannot be trusted or read"
+    try:
+        tests = _read_reports(trial / "verifier")
+    except _BadReport as error:
+        problem = f"the grader's test report cannot be trusted, so neither can its reward of {reward:g}: {error}"
         return _failed(problem, seconds, str(trial), kind=REPORT_ERROR)
     return Observation(
         reward=float(reward),
@@ -307,49 +348,84 @@ def run_solution(
 
 def _listed(names: Sequence[str]) -> str:
     more = f" and {len(names) - NAMES_SHOWN} more" if len(names) > NAMES_SHOWN else ""
-    return ", ".join(sorted(names)[:NAMES_SHOWN]) + more
+    return ", ".join(shown(name) for name in sorted(names)[:NAMES_SHOWN]) + more
 
 
-def _statuses(tests: Sequence[tuple[str, str]]) -> dict[str, str]:
-    """One status per test name. A name reported twice counts as failed if either report failed."""
-    statuses: dict[str, str] = {}
+def statuses(tests: Sequence[tuple[str, str]]) -> dict[str, str]:
+    """One status per test id. An id listed more than once keeps its worst: failed, then not run, then passed."""
+    worst: dict[str, str] = {}
     for name, status in tests:  # filled in place: a copy for every test made a large report take minutes
-        statuses[name] = "failed" if "failed" in (status, statuses.get(name)) else status
-    return statuses
+        if name not in worst or STATUS_RANK.get(status, 1) > STATUS_RANK.get(worst[name], 1):
+            worst[name] = status
+    return worst
+
+
+def repeated(tests: Sequence[tuple[str, str]]) -> tuple[str, ...]:
+    """The ids a report lists more than once, in order."""
+    return tuple(sorted(name for name, count in Counter(name for name, _ in tests).items() if count > 1))
+
+
+def _gaps(tests: Sequence[tuple[str, str]], worst: Mapping[str, str]) -> str:
+    """What makes a report less than complete evidence: tests that did not run, ids listed twice. Empty if nothing."""
+    idle = sorted(name for name, status in worst.items() if status in NOT_RUN)
+    more = f" and {len(idle) - NAMES_SHOWN} more" if len(idle) > NAMES_SHOWN else ""
+    found = [f"did not run: {', '.join(f'{shown(name)} ({worst[name]})' for name in idle[:NAMES_SHOWN])}{more}"]
+    twice = repeated(tests)
+    found += [f"listed more than once: {_listed(twice)}"]
+    return "; ".join(text for text, names in zip(found, (idle, twice), strict=True) if names)
+
+
+def _believed(verdict: str, reason: str, gaps: str, require_complete: bool) -> Judgement:
+    """A verdict the reward and the report agree on. Gaps in the report lower the evidence, and end it when asked."""
+    if not gaps:
+        return Judgement(verdict, reason, VERIFIED)
+    if require_complete:
+        return Judgement(UNDETERMINED, f"{reason}; {gaps}; and a complete test report is required", PARTIAL)
+    return Judgement(verdict, f"{reason}; {gaps}", PARTIAL)
 
 
 def _judge_full_marks(
-    reward: str, statuses: Mapping[str, str], reference_tests: Mapping[str, str] | None, require_tests: bool
+    reward: str,
+    tests: Sequence[tuple[str, str]],
+    reference_tests: Mapping[str, str] | None,
+    require_tests: bool,
+    require_complete: bool,
 ) -> Judgement:
-    failed = [name for name, status in statuses.items() if status == "failed"]
+    worst = statuses(tests)
+    failed = [name for name, status in worst.items() if status == FAILED]
     if failed:
         problem = f"{reward}, but the grader's report shows failed tests: {_listed(failed)}"
         return Judgement(UNDETERMINED, problem, INCONSISTENT)
-    if statuses and "passed" not in statuses.values():
+    passed = sum(status == PASSED for status in worst.values())
+    if worst and not passed:
         return Judgement(UNDETERMINED, f"{reward}, but the grader's report shows no test that passed", INCONSISTENT)
-    differing = [name for name, status in (reference_tests or {}).items() if statuses.get(name) != status]
+    differing = [name for name, status in (reference_tests or {}).items() if worst.get(name) != status]
     if differing:
         problem = f"{reward}, but these tests did not end as they did for the reference solution: {_listed(differing)}"
         return Judgement(UNDETERMINED, problem, INCONSISTENT)
-    if statuses:
-        return Judgement(ACCEPT, f"{reward}, {len(statuses)} of {len(statuses)} tests reported", VERIFIED)
+    if worst:
+        reason = f"{reward}, {passed} of {len(worst)} tests passed"
+        return _believed(ACCEPT, reason, _gaps(tests, worst), require_complete)
     if require_tests:
         problem = f"{reward}, but the grader wrote no test report, and test evidence is required"
         return Judgement(UNDETERMINED, problem, REWARD_ONLY)
     return Judgement(ACCEPT, f"{reward}, the grader writes no report", REWARD_ONLY)
 
 
-def _judge_no_marks(reward: str, statuses: Mapping[str, str], reference_tests: Mapping[str, str] | None) -> Judgement:
-    failed = [name for name, status in statuses.items() if status == "failed"]
+def _judge_no_marks(
+    reward: str, tests: Sequence[tuple[str, str]], reference_tests: Mapping[str, str] | None, require_complete: bool
+) -> Judgement:
+    worst = statuses(tests)
+    failed = [name for name, status in worst.items() if status == FAILED]
     # For the reference solution itself any failed test counts. For a case, only one the reference passed.
-    counted = failed if reference_tests is None else [name for name in failed if reference_tests.get(name) == "passed"]
+    counted = failed if reference_tests is None else [name for name in failed if reference_tests.get(name) == PASSED]
     if counted:
-        return Judgement(REJECT, f"{reward}, failed tests: {_listed(counted)}", VERIFIED)
+        return _believed(REJECT, f"{reward}, failed tests: {_listed(counted)}", _gaps(tests, worst), require_complete)
     if failed:
         problem = f"{reward}, but the only failures are in tests the reference did not pass: {_listed(failed)}"
         return Judgement(UNDETERMINED, problem, INCONSISTENT)
     problem = f"{reward}, but no test ran and failed; the grader may not have run"
-    return Judgement(UNDETERMINED, problem, INCONSISTENT if statuses else REWARD_ONLY)
+    return Judgement(UNDETERMINED, problem, INCONSISTENT if worst else REWARD_ONLY)
 
 
 def judge(
@@ -357,6 +433,7 @@ def judge(
     reference_tests: Mapping[str, str] | None,
     solution_may_fail: bool = False,
     require_tests: bool = False,
+    require_complete: bool = False,
 ) -> Judgement:
     """Turn one trial into a verdict, the reason for it, and how good the evidence is.
 
@@ -371,6 +448,10 @@ def judge(
     - No marks count as a rejection only if a test the reference passed ran and failed.
       Otherwise the grader may simply not have run (these graders install their tools from
       the network). So a grader that writes no test report can never show a rejection.
+    - A report that lists a test that did not run (skipped, pending, other), or an id more than
+      once, is weaker evidence: the verdict stands as `partial`, unless `require_complete`.
+      A report says what the grader's test runner reported. It cannot show that a test's
+      body ran: a runner told to set up only still reports every test as passed.
     """
     if observation.reward is None:
         evidence = {NO_REWARD: MISSING, REPORT_ERROR: INCONSISTENT}.get(observation.error_kind, INFRASTRUCTURE_FAILURE)
@@ -380,11 +461,10 @@ def judge(
         problem = f"the solution script failed (exit code {code}), so this run shows nothing about the grader"
         return Judgement(UNDETERMINED, problem, SOLUTION_FAILED)
     reward = f"reward {observation.reward:g}"
-    statuses = _statuses(observation.tests)
     if observation.reward == FULL_MARKS:
-        return _judge_full_marks(reward, statuses, reference_tests, require_tests)
+        return _judge_full_marks(reward, observation.tests, reference_tests, require_tests, require_complete)
     if observation.reward == NO_MARKS:
-        return _judge_no_marks(reward, statuses, reference_tests)
+        return _judge_no_marks(reward, observation.tests, reference_tests, require_complete)
     problem = f"{reward} is partial credit; only graders that give 0 or 1 are judged"
     return Judgement(UNDETERMINED, problem, UNSUPPORTED_REWARD)
 

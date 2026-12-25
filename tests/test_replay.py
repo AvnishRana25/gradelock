@@ -538,3 +538,34 @@ def test_a_known_defect_record_stops_excusing_once_it_has_expired(make_task: Cal
     assert (before.status, before.enforced) == (replay.KNOWN, False)
     assert (after.status, after.enforced) == (replay.FAIL, True)
     assert "its known-defect record expired on 2027-01-31" in after.reason
+
+
+ONE_SKIPPED = (("test.sh::a", "passed"), ("test.sh::b", "skipped"))
+
+
+def test_a_report_with_a_test_that_did_not_run_is_believed_unless_complete_reports_are_required(
+    replayed: Callable,
+) -> None:
+    skipping = seen(1.0, ONE_SKIPPED)
+
+    (reference, result), _ = replayed("valid", [skipping], reference_runs=(skipping,))
+    (strict_reference, strict_result), _ = replayed(
+        "valid", [skipping], reference_runs=(skipping,), require_complete=True
+    )
+
+    assert (reference.outcome, result.outcome) == (replay.CORRECT_ACCEPT, replay.CORRECT_ACCEPT)
+    assert {run.evidence for run in (*reference.runs, *result.runs)} == {harbor.PARTIAL}
+    assert "did not run: test.sh::b (skipped)" in reference.reason
+    assert (strict_reference.outcome, strict_result.outcome) == (replay.INCONCLUSIVE, replay.INCONCLUSIVE)
+    assert "complete test report is required" in strict_reference.reason
+
+
+def test_a_reference_that_lists_an_id_twice_is_read_by_its_worst_status(replayed: Callable) -> None:
+    # Read as a plain table, the second entry would win and "a" would count as passed by the reference.
+    reference = seen(1.0, (("test.sh::a", "skipped"), ("test.sh::a", "passed"), ("test.sh::b", "passed")))
+    only_a_failed = seen(0.0, (("test.sh::a", "failed"), ("test.sh::b", "passed")))
+
+    (_, result), _ = replayed("invalid", [only_a_failed], reference_runs=(reference,))
+
+    assert result.outcome == replay.INCONCLUSIVE
+    assert "tests the reference did not pass" in result.reason

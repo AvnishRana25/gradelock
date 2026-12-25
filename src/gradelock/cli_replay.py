@@ -111,7 +111,14 @@ def _replay_task(
         return harbor.run_solution(task_dir, solution_dir, run_dir, name, args.harbor, harbor_args(args))
 
     results = replay.replay_task(
-        task_dir, cases, run, args.confirm, args.enforce_all, args.repeat, args.require_test_evidence
+        task_dir,
+        cases,
+        run,
+        args.confirm,
+        args.enforce_all,
+        args.repeat,
+        args.require_test_evidence,
+        require_complete=args.require_complete_reports,
     )
     return digests, results
 
@@ -148,6 +155,7 @@ def _how_it_was_run(
             "max_runs": args.max_runs,
             "runs_made": sum(len(result.runs) for result in results),
             "require_test_evidence": args.require_test_evidence,
+            "require_complete_reports": args.require_complete_reports,
             "enforce_all": args.enforce_all,
             "max_memory_mb": args.max_memory_mb,
         },
@@ -279,6 +287,12 @@ def _add_replay_options(command: argparse.ArgumentParser) -> None:
         "--require-test-evidence",
         action="store_true",
         help="never believe full marks from a grader that wrote no test report",
+    )
+    command.add_argument(
+        "--require-complete-reports",
+        action="store_true",
+        help="believe no verdict from a test report that lists a test that did not run (skipped, pending, other) "
+        "or lists an id more than once",
     )
     command.add_argument("--summary", type=Path, help="append a Markdown report to this file ($GITHUB_STEP_SUMMARY)")
 

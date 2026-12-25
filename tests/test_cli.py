@@ -8,7 +8,15 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from conftest import GRADE_BOTH_FILES, GRADE_ONLY_A, SOLVE_ONLY_A, TASK_NAME, results_files, saved_results
+from conftest import (
+    GRADE_BOTH_FILES,
+    GRADE_ONLY_A,
+    SOLVE_NO_NEWLINE,
+    SOLVE_ONLY_A,
+    TASK_NAME,
+    results_files,
+    saved_results,
+)
 
 from gradelock import cli, cli_replay, harbor, meta, replay
 from gradelock.cli import main
@@ -507,6 +515,7 @@ def test_repeat_and_required_test_evidence_reach_the_run_and_the_record(
         "max_runs": 0,
         "runs_made": 6,
         "require_test_evidence": True,
+        "require_complete_reports": False,
         "enforce_all": False,
         "max_memory_mb": 0.0,
     }
@@ -987,3 +996,21 @@ def test_a_copy_that_was_never_installed_still_builds_its_command_line(monkeypat
         cli.build_parser().parse_args(["--version"])
 
     assert stopped.value.code == 0
+
+
+def test_a_skipped_test_is_reported_and_only_fails_the_run_when_complete_reports_are_required(
+    make_task: Callable, make_case: Callable, replay_args: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    taskset = make_task(grader=GRADE_BOTH_FILES + "# skip b\n")
+    cases_dir = make_case("no-newline", "valid", SOLVE_NO_NEWLINE, taskset)
+
+    assert main(replay_args(cases_dir, taskset, "--ci", "--require-test-evidence")) == replay.EXIT_OK
+    believed = saved_results(tmp_path)
+    assert main(replay_args(cases_dir, taskset, "--require-complete-reports")) == replay.EXIT_UNDETERMINED
+    strict = saved_results(tmp_path)
+
+    assert {run["evidence"] for row in believed["results"] for run in row["runs"]} == {harbor.PARTIAL}
+    assert "did not run: test.sh::b (skipped)" in believed["results"][0]["reason"]
+    assert [row["outcome"] for row in strict["results"]] == [replay.INCONCLUSIVE, replay.INCONCLUSIVE]
+    assert strict["execution"]["require_complete_reports"] is True
+    assert "complete test report is required" in capsys.readouterr().out
