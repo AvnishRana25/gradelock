@@ -18,8 +18,13 @@ had. Each was first reproduced as a failing test against 0.1.0's behaviour, then
 | 5 | Did not notice a change to how a trial is run. A pull request could raise a memory limit or swap an image name under a reviewed case and nothing was said | Change `memory_mb` in `task.toml`: the replay output is identical | Run settings are recorded beside each case, a change is reported, `--require-context` fails on it, and the baseline notices a record rewritten to match |
 
 Five review passes over the fixes, by AI review agents and not by people, then found
-thirty-one further defects. Each is fixed, with a test that failed first. The lists are
-in the commits `a40611b`, `0fe0712`, `e3e856b` and `c27daab`. The three that matter most:
+thirty-one further defects. Each is fixed, one of them in part: the pattern that hides
+logins still hides one unusual shape of harmless text. All but one have a test that
+failed first; the exception is an error message that went to the wrong stream. Three of
+those tests only read the workflow's YAML (the condition on the replay job, the `uv`
+version, the cache setting), because nothing here can execute that part of a workflow.
+The lists are in the commits `a40611b`, `0fe0712`, `e3e856b` and `c27daab`. The three
+that matter most:
 
 - **The example workflow could be made to run a replaced Gradelock.** Its install step
   ran `uv` inside the pull request's checkout, so a `uv.toml` in the pull request could
