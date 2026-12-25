@@ -10,7 +10,7 @@ from datetime import date
 from pathlib import Path
 
 from gradelock import casefile, context, harbor, importers, policy, records, replay, resolution
-from gradelock.cases import load_case, load_cases
+from gradelock.cases import MAX_TEST_ID_CHARS, load_case, load_cases
 from gradelock.cli_common import SHOWN_CHARS, fail
 
 LOCK_FILE = "gradelock.lock.json"
@@ -71,6 +71,18 @@ def _cases_import(args: argparse.Namespace) -> int:
     return replay.EXIT_OK if done else fail(f"no <task>/<case>/solve.sh was found under {args.source}")
 
 
+def _show_tests(key: str, names: list[object]) -> None:
+    """The tests a case names, all of them: what is signed is what was shown."""
+    whole = json.dumps(names)
+    if len(whole) <= SHOWN_CHARS:
+        print(f"  {(key + ':').ljust(14)} {harbor.printable(whole, SHOWN_CHARS)}")
+        return
+    print(f"  {key}: too many to show on one line, so one to a line")
+    for group in names:
+        for name in [group] if isinstance(group, str) else ["one of:", *group]:
+            print(f"      {harbor.printable(str(name), MAX_TEST_ID_CHARS)}")
+
+
 def _cases_review(args: argparse.Namespace) -> int:
     case = load_case(args.cases_dir / args.case_id)
     task_dir = replay.task_at(args.taskset, case.task, None, Path()) if args.taskset else None
@@ -83,7 +95,11 @@ def _cases_review(args: argparse.Namespace) -> int:
     print(f"  justification: {harbor.printable(case.justification.strip(), SHOWN_CHARS)}")
     print(f"  files:         {harbor.printable(', '.join(name for name in files if name != 'case.toml'), SHOWN_CHARS)}")
     for key, names in case.expectation.signed().items():
-        print(f"  {(key + ':').ljust(14)} {harbor.printable(json.dumps(names), SHOWN_CHARS)}")
+        _show_tests(key, names)
+    settings = context.settings(task_dir) if task_dir else None
+    if settings:  # recorded with the review, and no part of what it signs
+        told = ", ".join(f"{name}={value}" for name, value in settings.items())
+        print(f"  run settings:  {harbor.printable(told, SHOWN_CHARS)}")
     signed = casefile.review_case(case.path, date.today(), args.reviewer or "", args.notes, args.synthetic, task_dir)
     moved = (signed.instruction_sha256, signed.environment_sha256) != (case.instruction_sha256, case.environment_sha256)
     if moved:

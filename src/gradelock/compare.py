@@ -16,7 +16,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from gradelock import records, replay
+from gradelock import harbor, records, replay
 from gradelock.records import RecordError as CompareError  # noqa: F401  (the name this module has always raised)
 
 RECORD_SCHEMA_VERSION = records.SCHEMA_VERSION
@@ -58,6 +58,7 @@ PROMINENT = (REGRESSION, ADDED_FAILING, REMOVED, NEWLY_UNENFORCED, INCOMPATIBLE)
 ABSENT = "-"
 UNRECORDED = "not recorded"
 NAMES_SHOWN = 8
+SETTING_CHARS_SHOWN = 300
 TASK_PARTS = (
     ("instruction_sha256", "instruction differs"),
     ("environment_sha256", "environment differs"),
@@ -148,8 +149,8 @@ def _when_strict(record: Mapping[str, object]) -> dict[str, object]:
 
 
 def _differing(base: Mapping[str, object], head: Mapping[str, object]) -> list[str]:
-    def text(value: object) -> str:
-        return UNRECORDED if value is None else str(value)
+    def text(value: object) -> str:  # a record is a file anyone can edit: what it says is printed as one clean line
+        return UNRECORDED if value is None else harbor.printable(str(value), SETTING_CHARS_SHOWN)
 
     return [
         f"{name} ({text(base[name])} at base, {text(head[name])} at head)" for name in base if base[name] != head[name]
@@ -214,11 +215,16 @@ def _pair(
     mismatch = run_mismatch or _difference(base, head, base_row, head_row, strict)
     if mismatch:
         return Change(case_id, base_row["outcome"], head_row["outcome"], INCOMPATIBLE, mismatch, **facts)
-    dropped = base_row.get("enforced") is True and head_row.get("enforced") is False
-    if dropped and head_row["outcome"] not in replay.WRONG:
-        note = "it was enforced in the base run and is not in the head run, though the case's content is the same"
-        return Change(case_id, base_row["outcome"], head_row["outcome"], NEWLY_UNENFORCED, note, **facts)
     kind = transition(base_row["outcome"], head_row["outcome"])
+    dropped = base_row.get("enforced") is True and head_row.get("enforced") is False
+    # A case the base run already failed counts too: recording a known defect against it is how a failure goes quiet.
+    # A head run that reached no verdict keeps that name: it is unsettled already, and nobody unenforced the case.
+    if dropped and kind not in (REGRESSION, *INCONCLUSIVE):
+        note = (
+            "it was enforced in the base run and is not in the head run, though the case's content is the same: "
+            "a known defect was recorded against it, or its review no longer counts"
+        )
+        return Change(case_id, base_row["outcome"], head_row["outcome"], NEWLY_UNENFORCED, note, **facts)
     note = str(head_row.get("reason", "")) if kind in EXPLAINED_BY_HEAD else ""
     confirmed = kind != REGRESSION or head_row["status"] == replay.FAIL
     if not confirmed:
@@ -314,5 +320,7 @@ def exit_code(changes: Sequence[Change], unmet: Sequence[str] = (), require_head
     if require_head_pass and head_failures(changes):
         return replay.EXIT_REGRESSION
     unsettled = any(change.change in (*UNSETTLED, REGRESSION) for change in changes)
-    nothing_compared = not summary(changes)["comparable"]
+    # A task's reference solution is the control, not a case: two records that share only that compared nothing.
+    control = f"/{replay.REFERENCE}"
+    nothing_compared = all(change.change in NOT_A_PAIR or change.case_id.endswith(control) for change in changes)
     return replay.EXIT_UNDETERMINED if unsettled or nothing_compared or unmet else replay.EXIT_OK

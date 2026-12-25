@@ -1155,3 +1155,36 @@ def test_a_results_file_someone_emptied_is_refused_by_compare(
     assert main(["compare", "--base-results", str(sound), "--head-results", str(emptied)]) == 2
 
     assert "lists no result" in capsys.readouterr().err
+
+
+def test_an_error_message_never_starts_a_line_of_its_own_making(
+    make_task: Callable, make_case: Callable, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Seen in review: a key in a case file was printed raw, and a CI runner obeys a line that starts with ::error::"""
+    cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, make_task())
+    case_file = cases_dir / TASK_NAME / "only-a" / "case.toml"
+    case_file.write_text(case_file.read_text() + '\n[context]\n"x\\n::error::forged\\u001b[2J" = 1\n')
+
+    assert main(["cases", "list", str(cases_dir)]) == 2
+
+    told = capsys.readouterr().err
+    assert told.count("\n") == 1 and "\x1b" not in told and "must be text" in told
+
+
+def test_a_review_shows_every_test_it_signs_for_and_the_run_settings_it_records(
+    make_task: Callable, make_case: Callable, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Seen in review: a long list of test names was cut without a mark, and the run settings were not shown."""
+    taskset = make_task()
+    cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset, status="proposed")
+    case_file = cases_dir / TASK_NAME / "only-a" / "case.toml"
+    names = [f"test.sh::check_number_{number:04d}_{'x' * 40}" for number in range(120)]
+    listed = f"[expectation]\nrequired_fail = {json.dumps(names)}\n\n[task]\n"
+    case_file.write_text(case_file.read_text().replace("[task]\n", listed))
+    review = ["cases", "review", str(cases_dir), f"{TASK_NAME}/only-a", "--reviewer", "A. Maintainer"]
+
+    assert main([*review, "--taskset", str(taskset)]) == 0
+
+    shown = capsys.readouterr().out
+    assert all(name in shown for name in names)
+    assert "run settings:" in shown and "environment_memory_mb=256" in shown

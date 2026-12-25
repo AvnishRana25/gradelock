@@ -23,7 +23,7 @@ PLAYED_BACK = "a recording played again is the same trial, so a repeat of one co
 NO_CONTEXT = ("case records no execution context", "cases record no execution context")
 NO_CONTEXT_MEANS = " (a change to the task's run settings would not show; not recorded is not the same as changed)"
 CONTEXT_UNKNOWN = ("case's run settings are not known", "cases' run settings are not known")
-CONTEXT_UNKNOWN_MEANS = " (the task's task.toml cannot be read)"
+CONTEXT_UNKNOWN_MEANS = " (the task's task.toml cannot be read, or two of its settings share a name)"
 CONTEXT_HINT = (
     "the reviews still stand: run settings are no part of what a review signs. Record them as they are now with "
     "`gradelock cases revalidate`"

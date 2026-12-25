@@ -27,8 +27,15 @@ SHARED_TOP = ("schema_version", "started_at", "finished_at", "duration_sec", "gr
 SHARED_TOP += ("tasks", "execution", "coverage", "policy_problems", "exit_code")
 SHARED_RESULT = ("case_id", "claim", "expected", "outcome", "status", "enforced", "known_defect", "review_status")
 # Added after the first schema: read with .get, so a record written before them can still be shared.
-SHARED_RESULT_LATER = ("target_evidence", "context")
-NOT_SHARED_OF_A_TASK = ("context",)  # its run settings by name and value; their digest is shared instead
+SHARED_RESULT_LATER = {
+    "target_evidence": ("outcome_verified", "requirement_verified", "unexpected_rejection", "required_test_missing")
+    + ("unrelated_failure", "incomplete_evidence", "inconsistent_evidence", "infrastructure_failure"),
+    "context": ("same", "changed", "unrecorded", "unknown"),
+}
+# Of a task, only these are shared, and only as digests. Its run settings by name and value are not.
+DIGESTS_OF_A_TASK = ("instruction_sha256", "environment_sha256", "tests_sha256", "solution_sha256")
+DIGESTS_OF_A_TASK += ("task_toml_sha256", "settings_sha256", "context_sha256", "docker_image_digest")
+SHA256 = re.compile(r"[0-9a-f]{64}")
 SHARED_REVIEW = ("state", "status", "reviewed_at", "reviewed_sha256", "content_sha256", "schema_version")
 SHARED_OBSERVATION = ("reward", "error_kind", "solution_exit_code", "seconds", "started_at", "start_attempts")
 # A test's status is text from inside the container. Only these are exported under their own name.
@@ -141,6 +148,22 @@ def _shared_run(run: Mapping[str, object]) -> dict[str, object]:
     }
 
 
+def _shared_task(digests: Mapping[str, object]) -> dict[str, object]:
+    """What may be published of a task: digests, and the image it names with any login in the name hidden."""
+    image = digests.get("docker_image")
+    shared = {key: value for key, value in digests.items() if key in DIGESTS_OF_A_TASK and _is_digest_or_unset(value)}
+    pinned = digests.get("docker_image_pinned")
+    return {
+        **shared,
+        **({"docker_image": URL_LOGIN.sub(f"://{REDACTED}@", image)} if isinstance(image, str) else {}),
+        **({"docker_image_pinned": pinned} if isinstance(pinned, bool) or pinned is None else {}),
+    }
+
+
+def _is_digest_or_unset(value: object) -> bool:
+    return value is None or (isinstance(value, str) and bool(SHA256.fullmatch(value)))
+
+
 def export(record: Mapping[str, object]) -> dict[str, object]:
     """A copy of a results record that can be published.
 
@@ -161,14 +184,12 @@ def export(record: Mapping[str, object]) -> dict[str, object]:
             "args": [_without_folders(str(argument)) for argument in harbor["args"]],
         },
         "taskset": {**source, "path": Path(str(source["path"])).name},
-        "tasks": {
-            task: {key: value for key, value in digests.items() if key not in NOT_SHARED_OF_A_TASK}
-            for task, digests in record["tasks"].items()
-        },
+        "tasks": {task: _shared_task(digests) for task, digests in record["tasks"].items()},
         "results": [
             {
                 **{key: row[key] for key in SHARED_RESULT},
-                **{key: row.get(key) for key in SHARED_RESULT_LATER},
+                # One of a few words each. In a file someone edited, anything else is not copied.
+                **{key: row.get(key) if row.get(key) in words else None for key, words in SHARED_RESULT_LATER.items()},
                 "review": {key: row["review"].get(key) for key in SHARED_REVIEW},
                 "distribution": row["distribution"],
                 "runs": [_shared_run(run) for run in row["runs"]],

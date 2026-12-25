@@ -231,7 +231,7 @@ def test_run_settings_rewritten_since_the_baseline_are_noticed(locked: tuple, tm
 
 
 def test_a_baseline_written_before_0_2_0_holds_no_run_settings_and_is_not_called_changed(locked: tuple) -> None:
-    """Not recorded then is not the same as different now."""
+    """Not recorded then is not the same as different now: the base branch's lock may still be an old one."""
     loaded, results, lock = locked
     old = json.loads(lock.read_text())
     for entry in old["cases"].values():
@@ -239,7 +239,6 @@ def test_a_baseline_written_before_0_2_0_holds_no_run_settings_and_is_not_called
     lock.write_text(json.dumps(old))
     record_settings(loaded[0], "256")
 
-    assert policy.lock_drift(lock, reload(loaded), TODAY) == ()
     assert unmet(policy.Policy(baseline=policy.read_lock(lock)), reload(loaded), results) == ()
 
 
@@ -372,3 +371,15 @@ def test_a_copy_of_a_reviewed_case_is_not_a_reviewed_case(judged: Callable) -> N
     assert [case.review_state for case in copies] == [cases.CURRENT, cases.CHANGED, cases.CHANGED]
     assert (counts["reviewed"], counts["enforced"], counts["stale"]) == (1, 1, 2)
     assert unmet(policy.Policy(min_reviewed=2, min_enforced=2), copies, results) != ()
+
+
+def test_a_lock_file_stripped_of_run_settings_no_longer_matches_the_cases(locked: tuple) -> None:
+    """Seen in review: one change could strip them from the lock and the next rewrite a case's [context],
+    with no baseline left to answer to. A lock written before 0.2.0 fails the same way: write it again."""
+    loaded, _, lock = locked
+    stripped = json.loads(lock.read_text())
+    for entry in stripped["cases"].values():
+        del entry["context_sha256"]
+    lock.write_text(json.dumps(stripped))
+
+    assert policy.lock_drift(lock, loaded, TODAY) == tuple(sorted(case.id for case in loaded))

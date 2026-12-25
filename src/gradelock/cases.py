@@ -24,6 +24,7 @@ import os
 import re
 import tomllib
 import unicodedata
+from collections import Counter
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -53,6 +54,7 @@ LEGACY = "legacy"  # reviewed under schema 1, which signed nothing
 UNREVIEWED = "unreviewed"
 SHA256_HEX_LENGTH = 64
 MAX_TEST_ID_CHARS = 2000  # a longer test id is not an id
+MAX_NAMED_TESTS = 500  # in one case's [expectation], all its lists together
 EXPECTATION_TABLE = "expectation"
 REQUIRED_FAIL, REQUIRED_FAIL_ANY = "required_fail", "required_fail_any"
 REQUIRED_PASS, REQUIRED_RUN = "required_pass", "required_run"
@@ -311,7 +313,7 @@ def _test_ids(value: object, where: str, key: str) -> tuple[str, ...]:
         if not isinstance(name, str) or not name.strip() or len(name) > MAX_TEST_ID_CHARS:
             limit = f"text of 1 to {MAX_TEST_ID_CHARS} characters, written as the grader's report lists them"
             raise CaseError(f"{where}: {EXPECTATION_TABLE}.{key} holds something else than test ids, which are {limit}")
-    twice = sorted({name for name in value if value.count(name) > 1})
+    twice = sorted(name for name, count in Counter(value).items() if count > 1)
     if twice:
         raise CaseError(f"{where}: {EXPECTATION_TABLE}.{key} names {twice[0]!r} twice")
     return tuple(value)
@@ -340,6 +342,14 @@ def parse_expectation(table: object, validity: str, where: object) -> Expectatio
     if unknown:
         raise CaseError(
             f"{where}: [{EXPECTATION_TABLE}] has no key {unknown[0]!r}; its keys are {', '.join(EXPECTATION_KEYS)}"
+        )
+    lists = [value for value in table.values() if isinstance(value, list)]
+    named = sum(len(item) if isinstance(item, list) else 1 for value in lists for item in value)
+    if (
+        named > MAX_NAMED_TESTS
+    ):  # every name is looked up in every report: a case file must not be able to stall a check
+        raise CaseError(
+            f"{where}: [{EXPECTATION_TABLE}] names more than {MAX_NAMED_TESTS} tests. A case is about one requirement"
         )
     expects = Expectation(
         required_fail=_test_ids(table.get(REQUIRED_FAIL, []), where, REQUIRED_FAIL),
@@ -394,6 +404,9 @@ def load_case(case_dir: Path) -> Case:
     for name in (case_dir.parent.name, case_dir.name):
         if not SAFE_NAME.fullmatch(name) or case_dir.name == RESERVED_CASE_NAME:
             raise CaseError(f"{case_dir}: {name!r} cannot be used as a task or case folder name")
+    for folder in (case_dir.parent, case_dir):
+        if folder.is_symlink():  # a command that rewrites the case would write wherever the link points
+            raise CaseError(f"{folder} is a link. A case is kept in a folder of its own, inside its cases folder")
     links = [path for path in case_dir.rglob("*") if path.is_symlink()]
     if links:
         raise CaseError(f"{links[0]}: a case may not contain links to other files")

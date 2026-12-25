@@ -296,3 +296,23 @@ def test_a_record_written_by_0_1_0_can_still_be_exported(tmp_path: Path, capsys:
     assert (shared["schema_version"], shared["sanitized"]) == (2, True)
     assert [row["target_evidence"] for row in shared["results"]] == [None] * 4
     assert "/work" not in json.dumps(shared)
+
+
+def test_an_edited_record_cannot_carry_text_of_its_own_into_an_export(record: dict) -> None:
+    """Seen in review: fields an export copies as they are could hold anything in a file someone edited."""
+    task = next(iter(record["tasks"]))
+    edited = {
+        **record,
+        "tasks": {
+            task: {
+                **record["tasks"][task],
+                "notes": "PRIVATE-1",
+                "docker_image": "https://user:PRIVATE-2@example.test/img:1",
+            }
+        },
+        "results": [{**row, "context": "PRIVATE-3", "target_evidence": "PRIVATE-4"} for row in record["results"]],
+    }
+
+    shared = json.dumps(meta.export(edited))
+
+    assert "PRIVATE" not in shared and "https://<redacted>@example.test/img:1" in shared

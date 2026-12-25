@@ -30,13 +30,14 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from gradelock.cases import CONTEXT_NOTES
+from gradelock.meta import REDACTED, URL_LOGIN
 
 # Tables of task.toml that say nothing about how a solution runs: the grader's own settings, and descriptions.
 NOT_KEPT = ("verifier", "metadata", "task")
 SAME = "same"
 CHANGED = "changed"
 UNRECORDED = "unrecorded"  # the case holds no [context]: every case written before 0.2.0
-UNKNOWN = "unknown"  # the task's task.toml cannot be read now
+UNKNOWN = "unknown"  # the task's task.toml cannot be read now, or two of its settings share a name
 NOT_SET = "(not set)"
 NO_NAMES = "(none)"
 NOT_A_KEY_CHARACTER = re.compile(r"[^A-Za-z0-9_-]")
@@ -52,25 +53,34 @@ def _entry(table: str, key: str, value: object) -> tuple[str, str]:
     name = f"task_{name}" if name in CONTEXT_NOTES else name
     if key == "env" and isinstance(value, Mapping):
         return f"{name}_names", ",".join(sorted(value)) or NO_NAMES  # what is set, never what it is set to
-    if isinstance(value, (Mapping, list)):
+    if key == "env" or isinstance(value, (Mapping, list)):
         return f"{name}_sha256", _digest(value)  # it may hold a header or a URL with a token in it
-    return name, value if isinstance(value, str) else json.dumps(value, default=str)
+    text = URL_LOGIN.sub(f"://{REDACTED}@", value) if isinstance(value, str) else json.dumps(value, default=str)
+    # A line break or a control character could not be written into a case file as one plain line.
+    return (name, text) if text.isprintable() else (f"{name}_sha256", _digest(value))
 
 
 def settings(task_dir: Path) -> dict[str, str] | None:
-    """The task's run settings by name, in order. None when its task.toml cannot be read: unknown, not empty."""
+    """The task's run settings by name, in order. None when they cannot be known: unknown, not empty.
+
+    That is when task.toml cannot be read, and when two of its settings would be recorded under
+    one name (`[environment] memory_mb` beside `[environment_memory] mb`): one would hide the other.
+    """
     try:
         task = tomllib.loads((task_dir / "task.toml").read_text())
     except (OSError, ValueError):
         return None
-    found: dict[str, str] = {}
+    entries: list[tuple[str, str]] = []
     for key, value in task.items():
         if key in NOT_KEPT:
             continue
-        inner = value.items() if isinstance(value, Mapping) else ()
-        found.update(_entry(key, name, item) for name, item in inner)
-        if not isinstance(value, Mapping):
-            found.update([_entry("toml", key, value)])
+        if isinstance(value, Mapping) and key != "env":
+            entries += [_entry(key, name, item) for name, item in value.items()]
+        else:
+            entries.append(_entry("toml", key, value))
+    found = dict(entries)
+    if len(found) != len(entries):
+        return None
     # A setting left empty is a setting not made. A case file could not tell the two apart either.
     return {name: found[name] for name in sorted(found) if found[name] != ""}
 

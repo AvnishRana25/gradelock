@@ -138,6 +138,13 @@ reviewed_at = "2026-12-25"
 """
 
 
+@pytest.fixture(autouse=True)
+def _away_from_the_repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test runs in its own folder. A command's default folders (`.gradelock/runs`) are relative, and a
+    test that forgets to name one must never write into the repository's own working data."""
+    monkeypatch.chdir(tmp_path)
+
+
 @pytest.fixture
 def make_case(tmp_path: Path) -> Callable[..., Path]:
     """Return a function that writes one case for the fixture task, and returns the cases folder.

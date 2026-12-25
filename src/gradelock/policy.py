@@ -95,13 +95,9 @@ def lock_drift(path: Path, cases: Sequence[Case], today: date) -> tuple[str, ...
     changing: empty the file in one change, and the next change has nothing to answer to.
     """
     locked, current = read_lock(path), inventory(cases, today)
-
-    def known_then(name: str) -> dict[str, object] | None:
-        """The case's entry now, without what a lock written before 0.2.0 does not record."""
-        entry, then = current.get(name), locked.get(name) or {}
-        return entry and {key: value for key, value in entry.items() if key != CONTEXT_KEY or key in then}
-
-    return tuple(sorted(name for name in {*locked, *current} if locked.get(name) != known_then(name)))
+    # Whole entries: a lock that leaves out what this version records (a lock written before 0.2.0 holds no run
+    # settings) does not match, or the next change could alter what the lock no longer watches.
+    return tuple(sorted(name for name in {*locked, *current} if locked.get(name) != current.get(name)))
 
 
 def _is_case(result: replay.CaseResult) -> bool:

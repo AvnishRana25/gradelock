@@ -20,6 +20,7 @@ confirmed outcome is wrong and is not already recorded as a known defect.
 from __future__ import annotations
 
 import dataclasses
+import functools
 import io
 import subprocess
 import tarfile
@@ -332,6 +333,21 @@ def _judge_case(
     )
 
 
+def _with_context(
+    results: Iterable[CaseResult], cases: Sequence[Case], settings: Mapping[str, str] | None
+) -> tuple[CaseResult, ...]:
+    """Each case's result with how its recorded run settings stand against the task's now."""
+    on_record = {case.id: case.context for case in cases}
+
+    def one(result: CaseResult) -> CaseResult:
+        if result.case_id not in on_record:  # the reference solution, which is no case
+            return result
+        state, changes = context.state(on_record[result.case_id], settings)
+        return dataclasses.replace(result, context=state, context_changes=changes)
+
+    return tuple(one(result) for result in results)
+
+
 def replay_task(
     task_dir: Path,
     cases: Sequence[Case],
@@ -355,20 +371,7 @@ def replay_task(
     """
     today = today or date.today()
     active = [case for case in cases if case.review_status != RETIRED]
-    settings = context.settings(task_dir)
-    on_record = {case.id: case.context for case in active}
-
-    def placed(results: Iterable[CaseResult]) -> tuple[CaseResult, ...]:
-        """Each case's result with how its recorded run settings stand against the task's now."""
-
-        def one(result: CaseResult) -> CaseResult:
-            if result.case_id not in on_record:  # the reference solution
-                return result
-            state, changes = context.state(on_record[result.case_id], settings)
-            return dataclasses.replace(result, context=state, context_changes=changes)
-
-        return tuple(one(result) for result in results)
-
+    placed = functools.partial(_with_context, cases=active, settings=context.settings(task_dir))
     instruction = task_dir / "instruction.md"
     instruction_sha256 = file_digest(instruction) if instruction.is_file() else ""
     environment_sha256 = tree_digest(task_dir / "environment")

@@ -148,5 +148,9 @@ def main(argv: list[str] | None = None) -> int:
         return fail(str(error))
     except Exception as error:  # noqa: BLE001
         # Exit code 1 means "a confirmed wrong verdict". A crash must never be mistaken for one.
-        print(f"gradelock: stopped by an unexpected error: {type(error).__name__}: {error}", file=sys.stderr)
+        fail(f"stopped by an unexpected error: {type(error).__name__}: {error}")
+        return replay.EXIT_UNDETERMINED
+    except KeyboardInterrupt:
+        # Results are written when a run ends, so an interrupted one leaves no record that could be taken for whole.
+        fail("interrupted before it finished: no verdict, and no results file. Check for a container left running")
         return replay.EXIT_UNDETERMINED

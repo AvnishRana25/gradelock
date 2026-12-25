@@ -11,11 +11,13 @@ recorded", never "different": the functions here answer None for it.
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from collections.abc import Mapping
 from pathlib import Path
 
-from gradelock import replay
+from gradelock import harbor, replay
+from gradelock.cases import SAFE_NAME
 
 SCHEMA_VERSION = 3  # what this version writes
 READABLE_SCHEMAS = (2, SCHEMA_VERSION)  # 2 is what Gradelock 0.1.0 wrote
@@ -38,6 +40,9 @@ STATUSES = {
 }
 UNDETERMINED_ONLY = (replay.UNDETERMINED,)
 
+# <task>/<case> as a case folder may be named, or <task>/(reference) for the task's own solution.
+CASE_ID = re.compile(rf"{SAFE_NAME.pattern}/(?:{SAFE_NAME.pattern}|{re.escape(replay.REFERENCE)})")
+
 
 class RecordError(Exception):
     """A results record cannot be read, is not one this version understands, or contradicts itself."""
@@ -54,6 +59,8 @@ def _checked_row(row: object, number: int) -> None:
     case_id, outcome, status = row.get("case_id"), row.get("outcome"), row.get("status")
     if not isinstance(case_id, str) or not case_id.strip():
         raise RecordError(f"result {number} has no case id")
+    if not CASE_ID.fullmatch(case_id):  # it is printed, in a terminal and in a table: never as someone made it up
+        raise RecordError(f"result {number}: {harbor.printable(case_id)!r} is not the id of a case")
     if not isinstance(outcome, str) or outcome not in OUTCOMES:
         raise RecordError(f"{case_id}: its outcome is not one a replay gives")
     if not isinstance(status, str) or status not in STATUSES.get(outcome, UNDETERMINED_ONLY):

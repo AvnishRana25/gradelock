@@ -463,3 +463,50 @@ def test_between_two_records_another_architecture_is_noted_and_refused_when_stri
     assert main(pair) == replay.EXIT_OK
     assert "machine architecture" in capsys.readouterr().out
     assert main([*pair, "--require-comparable-cases"]) == replay.EXIT_UNDETERMINED
+
+
+@pytest.mark.parametrize(
+    "extra",
+    ["\n[environment_memory]\nmb = 256\n", '\n[environment]\n"memory.mb" = 256\n'],
+    ids=["a table named like a setting", "a key that only differs in its punctuation"],
+)
+def test_two_settings_that_would_share_a_name_make_the_context_unknown(tmp_path: Path, extra: str) -> None:
+    """Seen in review: the second setting took the first one's name, so a raised memory limit read as unchanged."""
+    raised = TASK_TOML.replace("memory_mb = 256", "memory_mb = 99999")
+    if "[environment]" in extra:
+        raised, extra = raised.replace("memory_mb = 99999", 'memory_mb = 99999\n"memory.mb" = 256'), ""
+    (tmp_path / "task.toml").write_text(raised + extra)
+
+    assert context.settings(tmp_path) is None
+    assert context.state(RECORDED, context.settings(tmp_path)) == (context.UNKNOWN, ())
+
+
+def test_nothing_called_env_and_no_login_is_ever_copied(tmp_path: Path) -> None:
+    """Seen in review: a top-level [env] table, an env written as text and a login in an image name were copied."""
+    (tmp_path / "task.toml").write_text(
+        TASK_TOML.replace("memory_mb = 256", f'memory_mb = 256\nenv = "TOKEN={SECRET}"')
+        + f'docker_image = "https://user:{SECRET}@example.test/img:1"\n\n[env]\nAPI_KEY = "{SECRET}"\n'
+    )
+
+    settings = context.settings(tmp_path)
+
+    assert SECRET not in json.dumps(settings)
+    assert settings["toml_env_names"] == "API_KEY" and len(settings["environment_env_sha256"]) == 64
+    assert settings["environment_docker_image"] == "https://<redacted>@example.test/img:1"
+
+
+def test_a_setting_that_is_not_one_plain_line_is_kept_as_a_digest(
+    make_task: Callable, make_case: Callable, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Seen in review: a value with a line separator in it was recorded once, and then the case could not be
+    written again."""
+    taskset = make_task()
+    cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset)
+    change(taskset, "memory_mb = 256", 'memory_mb = 256\nworkdir = "/app\\u2028/x"')
+
+    assert revalidate(cases_dir, taskset) == replay.EXIT_OK
+    assert revalidate(cases_dir, taskset) == replay.EXIT_OK  # and again, with nothing to change
+
+    recorded = cases.load_cases(cases_dir)[0].context
+    assert "environment_workdir" not in recorded and len(recorded["environment_workdir_sha256"]) == 64
+    assert "unchanged" in capsys.readouterr().out

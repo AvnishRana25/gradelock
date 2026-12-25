@@ -17,8 +17,13 @@ SHOWN_CHARS = 4000  # of a requirement or a justification, when a case is shown 
 
 
 def fail(message: str) -> int:
-    print(f"gradelock: {message}", file=sys.stderr)
+    """Say why nothing was done, on one line. A message can quote a case file, a task file or a record that
+    someone else wrote, and a CI runner obeys a line that starts with a command of its own."""
+    print(f"gradelock: {harbor.printable(message, MESSAGE_CHARS)}", file=sys.stderr)
     return EXIT_USAGE_ERROR
+
+
+MESSAGE_CHARS = 4000
 
 
 def new_run_dir(runs_dir: Path, suffix: str = "") -> Path:

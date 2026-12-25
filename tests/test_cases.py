@@ -132,3 +132,25 @@ def test_tree_digest_never_follows_a_link(tmp_path: Path) -> None:
     outside.write_text("two")
 
     assert cases.tree_digest(folder) == before
+
+
+def test_a_case_folder_that_is_a_link_is_refused(make_task: Callable, make_case: Callable, tmp_path: Path) -> None:
+    """Seen in review: a command that rewrites a case would have written through the link, outside the cases."""
+    cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, make_task())
+    elsewhere = tmp_path / "elsewhere"
+    (cases_dir / TASK_NAME / "only-a").rename(elsewhere)
+    (cases_dir / TASK_NAME / "only-a").symlink_to(elsewhere, target_is_directory=True)
+
+    with pytest.raises(cases.CaseError, match="is a link"):
+        cases.load_cases(cases_dir)
+
+
+def test_a_case_cannot_name_tests_without_limit() -> None:
+    """Every name is looked up in every test report. Without a limit, a case file in a pull request could
+    keep a check busy for as long as it liked."""
+    names = [f"checks.py::test_{number}" for number in range(cases.MAX_NAMED_TESTS + 1)]
+
+    with pytest.raises(cases.CaseError, match="names more than 500 tests"):
+        cases.parse_expectation({"required_fail": names[:1], "required_fail_any": [names[1:]]}, "invalid", "x")
+
+    assert len(cases.parse_expectation({"required_fail": names[:-1]}, "invalid", "x").names()) == cases.MAX_NAMED_TESTS
