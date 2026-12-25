@@ -643,8 +643,9 @@ def _add_replay_commands(commands: argparse._SubParsersAction) -> None:
     command = commands.add_parser(
         "compare",
         help="replay at two revisions of the graders, or read two saved results, and report what changed",
-        description="Exit code: 1 a case graded correctly at base is graded wrongly at head, 2 the comparison "
-        "cannot vouch for head (no verdict, flaky, or the two runs are not comparable), 0 otherwise.",
+        description="Exit code: 1 an enforced case graded correctly at base is graded wrongly at head, 2 the "
+        "comparison cannot vouch for head (no verdict, flaky, a regression on a case that is not enforced, or "
+        "the two runs are not comparable), 0 otherwise.",
     )
     command.add_argument("cases_dir", type=Path, nargs="?", help="folder of cases, when replaying at two revisions")
     command.add_argument("--base", help="git revision of the task set to compare from")

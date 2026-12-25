@@ -33,6 +33,10 @@ SECRET = "hunter2-very-secret"
             ["--index", f"https://user:{SECRET}@example.test/simple"],
             ["--index", "https://<redacted>@example.test/simple"],
         ),
+        (
+            [f"--index=https://user:{SECRET}@example.test/simple?token={SECRET}"],
+            ["--index=https://<redacted>@example.test/simple?token=<redacted>"],
+        ),
         ([], []),
     ],
 )

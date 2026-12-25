@@ -168,8 +168,8 @@ not accept it in this session, no case is judged.
 | Code | `replay` | `compare` | `demo` |
 |---|---|---|---|
 | 0 | nothing wrong, every requirement met | no regression, nothing unsettled | every scenario as expected |
-| 1 | a confirmed wrong verdict on an enforced case, or on a reference solution | a case graded correctly at base is graded wrongly at head | a scenario came out differently |
-| 2 | something could not be determined, a requirement was not met, or the command could not run | the comparison cannot vouch for head | it could not run |
+| 1 | a confirmed wrong verdict on an enforced case, or on a reference solution | an enforced case graded correctly at base is graded wrongly at head | a scenario came out differently |
+| 2 | something could not be determined, a requirement was not met, or the command could not run | the comparison cannot vouch for head, or the only regressions are on cases that are not enforced | it could not run |
 
 Exit code 1 is reserved for a confirmed wrong verdict. A crash, a bad argument, a missing
 file and an unreadable case all exit 2.

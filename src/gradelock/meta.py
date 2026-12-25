@@ -57,10 +57,8 @@ def redact(arguments: Sequence[str]) -> list[str]:
         hidden = _hidden(argument)
         if hide_next:
             safe.append(REDACTED)
-        elif hidden is not None:
-            safe.append(hidden)
-        else:
-            safe.append(URL_LOGIN.sub(f"://{REDACTED}@", argument))
+        else:  # a login in a URL is hidden whether or not anything else in the argument was
+            safe.append(URL_LOGIN.sub(f"://{REDACTED}@", argument if hidden is None else hidden))
         names_a_secret = argument.startswith("-") and bool(SENSITIVE_NAME.search(argument))
         hide_next = not hide_next and "=" not in argument and names_a_secret
     return safe

@@ -124,14 +124,17 @@ For each task that has cases:
 
 | Harbor reports | Verdict |
 |---|---|
-| No reward, a reward outside 0 to 1, or a trial Harbor marks as failed | undetermined |
+| No reward, a reward that is not exactly 0 or 1, or a trial Harbor marks as failed | undetermined |
 | The solution script itself exited with an error | undetermined |
 | Full marks, and every test in the control's report ended the same way here | accept |
 | Full marks, but a test failed, none passed, or the report differs from the control's | undetermined |
 | A test report that lists no test, is not a plain file, or cannot be read | undetermined |
 | The grader left more than one test report | all are read; one that cannot be trusted spoils the run |
-| Less than full marks, and a test the control passed ran and failed | reject |
-| Less than full marks, but no such test failed, or there is no test report | undetermined |
+| Reward 0, and a test the control passed ran and failed | reject |
+| Reward 0, but no such test failed, or there is no test report | undetermined |
+
+Partial credit is never read as a rejection. The full table, with the evidence class each
+row is given, is in [REFERENCE.md](REFERENCE.md#verdicts-evidence-outcomes-and-statuses).
 
 One check uses nothing the container wrote: the grader's Python files are read on the host
 and any `test_*` function that never appears in the report is listed.
@@ -248,6 +251,12 @@ Then 144 of the 159 runs were judged again from their saved folders with the fin
 Those four verdicts changed, as described; the other 140 held. The remaining 15 left no
 folder or were not read again.
 
+That count was checked again with version 0.1.0 and could not be reproduced exactly. The
+run records itemise 141 of the 159 runs, plus 3 in a rerun file, which is where 144 comes
+from. Of those, 135 still have a trial folder that can be read. Judged with the 0.1.0
+code, 131 verdicts are the same and 4 differ: the same four. So "144 judged again, 140
+held" should read "135 judged again, 131 held"; the conclusion is unchanged.
+
 A second review found that a link placed in a task folder could make the probe write
 outside its own folder, and that Harbor grades a container even when the solution never
 ran in it. Neither occurred in these runs; both are refused now, with tests.
@@ -341,7 +350,7 @@ has about 3.8 GB, so only tasks that ask for 2 GB or less are tried, one at a ti
 | Replay of the same cases when three verdicts needed confirming | 11.8 minutes, 11 runs |
 | Step-removal calibration, 16 shortened solutions | 28 minutes, 26 runs, counting the later rerun |
 | Step-removal probe, 8 tasks tried, 53 shortened solutions | 107 minutes, 88 runs |
-| The two tests that drive real Harbor on a hand-written task | 11 minutes |
+| The two tests that drive real Harbor on a hand-written task | 11 minutes that afternoon; 4.5 minutes (269 s) that evening with the images' layers cached |
 | All Harbor runs recorded today | 159 runs, 3.6 hours: 81 accepted, 59 rejected, 19 no verdict |
 | Runs that gave no verdict | 19 of 159; 12 of them from Docker or the network. See the table above |
 
