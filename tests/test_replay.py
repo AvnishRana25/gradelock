@@ -511,7 +511,7 @@ def test_the_life_of_a_known_defect(make_task: Callable, make_case: Callable) ->
     assert replay_with(ACCEPTED).status == replay.KNOWN
 
     # 5. A person confirms the fix. The review is untouched, and the case is enforced from now on.
-    resolved = casefile.resolve_case(case_dir, TODAY, "A. Maintainer", revision="abc123")
+    resolved = casefile.resolve_case(case_dir, TODAY, "A. Maintainer", revision="abc123", reason="seen fixed")
     assert (resolved.review_state, resolved.enforced(TODAY)) == (cases.CURRENT, True)
     locked_in = replay_with(REJECTED)
     assert (locked_in.outcome, locked_in.status, locked_in.enforced) == (replay.CORRECT_REJECT, replay.PASS, True)

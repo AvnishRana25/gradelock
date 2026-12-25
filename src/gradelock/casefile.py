@@ -21,6 +21,8 @@ from gradelock.cases import (
     LEGACY_SCHEMA_VERSION,
     PROPOSED,
     RESERVED_CASE_NAME,
+    RESOLVED_ON_EVIDENCE,
+    RESOLVED_ON_WORD,
     REVIEWED,
     SAFE_NAME,
     SCHEMA_VERSION,
@@ -209,8 +211,20 @@ def review_case(
     return reviewed
 
 
-def resolve_case(case_dir: Path, today: date, resolved_by: str, revision: str = "") -> Case:
-    """Record that the case's known defect was seen fixed. From now on a wrong verdict on it is a regression."""
+def resolve_case(
+    case_dir: Path,
+    today: date,
+    resolved_by: str,
+    revision: str = "",
+    reason: str = "",
+    evidence: Mapping[str, str] | None = None,
+) -> Case:
+    """Record that the case's known defect was seen fixed. From now on a wrong verdict on it is a regression.
+
+    The record says what it rests on: `evidence`, the provenance of a replay record that
+    showed the fix (see resolution.py), or else `reason`, a person's own word for it. It
+    names the revision of the case it was made for, and it is never written over.
+    """
     case = load_case(case_dir)
     if not case.known_defect:
         raise CaseError(f"{case.id}: has no known_defect to resolve")
@@ -218,5 +232,15 @@ def resolve_case(case_dir: Path, today: date, resolved_by: str, revision: str = 
         raise CaseError(f"{case.id}: its known defect was already resolved by {case.resolved_by} on {case.resolved_at}")
     if not resolved_by.strip():
         raise CaseError(f"{case.id}: a resolution needs the name of the person confirming the fix")
-    fields = {"resolved_by": resolved_by.strip(), "resolved_at": today.isoformat(), "revision": revision.strip()}
+    if evidence is None and not reason.strip():
+        raise CaseError(f"{case.id}: a resolution with no run behind it needs a reason, in the resolver's own words")
+    fields = {
+        "resolved_by": resolved_by.strip(),
+        "resolved_at": today.isoformat(),
+        "kind": RESOLVED_ON_WORD if evidence is None else RESOLVED_ON_EVIDENCE,
+        "known_defect": case.known_defect,
+        "content_sha256": case.content_sha256,
+        **(evidence or {"reason": reason.strip()}),
+        "revision": revision.strip() or (evidence or {}).get("revision", ""),
+    }
     return _rewrite(case_dir, RESOLUTION_TABLE, fields)

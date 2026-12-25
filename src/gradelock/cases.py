@@ -40,6 +40,9 @@ PROPOSED = "proposed"
 REVIEWED = "reviewed"  # a named person judged the claim against the instruction
 SYNTHETIC = "synthetic"  # the task and the solution were written together, so the claim holds by construction
 RETIRED = "retired"
+RESOLVED_ON_EVIDENCE = "evidence"  # a replay record showed the known defect fixed
+RESOLVED_ON_WORD = "manual"  # a person said so, with no run behind it
+RESOLUTION_KINDS = (RESOLVED_ON_EVIDENCE, RESOLVED_ON_WORD)
 SIGNED = (REVIEWED, SYNTHETIC)  # the statuses that carry a content digest and are enforced
 # What a case's review is worth right now.
 CURRENT = "current"
@@ -109,6 +112,7 @@ class Case:
     resolved_by: str  # who confirmed the known defect was fixed; from then on the case is enforced again
     resolved_at: str
     resolved_revision: str
+    resolved_kind: str  # evidence (a replay record showed the fix), manual (a person's word), or empty: not recorded
     review_status: str  # proposed, reviewed, synthetic or retired, as written in the file
     reviewed_by: str
     reviewed_at: str
@@ -253,6 +257,26 @@ def _digest(data: dict[str, object], case_file: Path, dotted_key: str) -> str:
     return value
 
 
+def _resolution(data: dict[str, object], case_file: Path) -> tuple[str, str, str, str]:
+    """Who recorded the known defect as fixed, when, at which grader revision, and on what: evidence or their word.
+
+    A resolution written by 0.1.0 does not say on what, and that stays empty: it is not guessed.
+    """
+    if "resolution" not in data:
+        return "", "", "", ""
+    kind = _optional_text(data, case_file, "resolution.kind")
+    if kind and kind not in RESOLUTION_KINDS:
+        raise CaseError(f"{case_file}: resolution.kind must be one of {', '.join(RESOLUTION_KINDS)}, not {kind!r}")
+    if _lookup(data, "resolution.content_sha256") is not None:
+        _digest(data, case_file, "resolution.content_sha256")
+    return (
+        _text(data, case_file, "resolution.resolved_by").strip(),  # a resolution names who confirmed the fix
+        _optional_date(data, case_file, "resolution.resolved_at"),
+        _optional_text(data, case_file, "resolution.revision"),
+        kind,
+    )
+
+
 def _known_defect(data: dict[str, object], case_file: Path) -> tuple[str, str]:
     """The link and the expiry day. Written as plain text, or as a table with `url` and optional `expires`."""
     value = data.get("known_defect", "")
@@ -364,8 +388,7 @@ def load_case(case_dir: Path) -> Case:
     environment_sha256 = _digest(data, case_file, "task.environment_sha256")
     known_defect, known_defect_expires = _known_defect(data, case_file)
     review_status, reviewed_by, reviewed_at, review_notes, reviewed_sha256 = _review(data, case_file, schema_version)
-    if "resolution" in data:
-        _text(data, case_file, "resolution.resolved_by")  # a resolution names the person who confirmed the fix
+    resolved_by, resolved_at, resolved_revision, resolved_kind = _resolution(data, case_file)
     expects = NO_EXPECTATION
     if EXPECTATION_TABLE in data:
         expects = parse_expectation(data[EXPECTATION_TABLE], validity, case_file)
@@ -379,9 +402,10 @@ def load_case(case_dir: Path) -> Case:
         justification=justification,
         known_defect=known_defect,
         known_defect_expires=known_defect_expires,
-        resolved_by=_optional_text(data, case_file, "resolution.resolved_by"),
-        resolved_at=_optional_date(data, case_file, "resolution.resolved_at"),
-        resolved_revision=_optional_text(data, case_file, "resolution.revision"),
+        resolved_by=resolved_by,
+        resolved_at=resolved_at,
+        resolved_revision=resolved_revision,
+        resolved_kind=resolved_kind,
         review_status=review_status,
         reviewed_by=reviewed_by,
         reviewed_at=reviewed_at,

@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import hashlib
 import json
 from datetime import date
 from pathlib import Path
 
-from gradelock import casefile, harbor, importers, policy, replay
+from gradelock import casefile, harbor, importers, policy, records, replay, resolution
 from gradelock.cases import load_case, load_cases
 from gradelock.cli_common import SHOWN_CHARS, fail
 
@@ -93,20 +94,26 @@ def _cases_review(args: argparse.Namespace) -> int:
 
 
 def _cases_resolve(args: argparse.Namespace) -> int:
-    revision = args.revision
+    """Record a known defect as fixed: on a replay record that shows it, or on a person's word, said to be that."""
+    if bool(args.results) == args.manual:
+        return fail(
+            "say what the resolution rests on: --results FILE, a replay record that shows the case as fixed, or "
+            "--manual with --reason, your own word for it"
+        )
+    if args.manual and not args.reason.strip():
+        return fail("--manual needs --reason: why the defect is taken to be fixed, with no run to show it")
+    case = load_case(args.cases_dir / args.case_id)
+    proof = None
     if args.results:
         try:
-            record = json.loads(args.results.read_text())
-            statuses = {row["case_id"]: row["status"] for row in record["results"]}
-            revision = revision or str(record["taskset"]["commit"] or "")
-        except (OSError, ValueError, KeyError, TypeError) as error:
-            return fail(f"{args.results}: not a results file this version wrote: {error}")
-        if statuses.get(args.case_id) != replay.FIXED:
-            seen = statuses.get(args.case_id, "not in that run")
-            return fail(f"{args.case_id}: that run does not show the defect as fixed (status: {seen})")
-    case = casefile.resolve_case(args.cases_dir / args.case_id, date.today(), args.by, revision)
+            record = records.load(args.results)
+            proof = resolution.evidence(case, record, hashlib.sha256(args.results.read_bytes()).hexdigest())
+        except records.RecordError as error:
+            return fail(str(error))
+    case = casefile.resolve_case(case.path, date.today(), args.by, args.revision, args.reason, proof)
     by = harbor.printable(case.resolved_by)
-    print(f"{case.id}: its known defect is recorded as fixed by {by}. It is enforced from now on.")
+    on = "a replay record" if proof else "their word, with no run behind it"
+    print(f"{case.id}: its known defect is recorded as fixed by {by}, on {on}. It is enforced from now on.")
     return replay.EXIT_OK
 
 
@@ -193,8 +200,20 @@ def add_commands(commands: argparse._SubParsersAction) -> None:
     command.add_argument("cases_dir", type=Path)
     command.add_argument("case_id", help="<task>/<case>")
     command.add_argument("--by", required=True, help="the name of the person confirming the fix")
-    command.add_argument("--results", type=Path, help="a results.json that shows this case as fixed")
-    command.add_argument("--revision", default="", help="the grader revision the fix was seen at")
+    command.add_argument(
+        "--results",
+        type=Path,
+        help="a results.json in which this case, as it is now, shows as fixed; what it rested on is kept in the case",
+    )
+    command.add_argument(
+        "--manual",
+        action="store_true",
+        help="record the fix on your own word instead, with --reason; it is kept as that and not as evidence",
+    )
+    command.add_argument("--reason", default="", help="with --manual: why the defect is taken to be fixed")
+    command.add_argument(
+        "--revision", default="", help="the grader revision the fix was seen at (default: the commit in --results)"
+    )
     command.set_defaults(handler=_cases_resolve)
 
     command = group.add_parser("lock", help="write the inventory of cases, for `replay --baseline`")

@@ -145,13 +145,15 @@ def test_resolving_a_known_defect_makes_the_case_enforced_without_undoing_its_re
     reviewed = casefile.review_case(case_dir, TODAY, reviewer="A. Reviewer")
     assert (reviewed.exemption(TODAY), reviewed.enforced(TODAY)) == (DEFECT, False)
 
-    resolved = casefile.resolve_case(case_dir, TODAY, " A. Maintainer ", revision="abc123")
+    resolved = casefile.resolve_case(case_dir, TODAY, " A. Maintainer ", revision="abc123", reason=" seen fixed ")
 
-    assert (resolved.resolved_by, resolved.resolved_at, resolved.resolved_revision) == (
+    assert (resolved.resolved_by, resolved.resolved_at, resolved.resolved_revision, resolved.resolved_kind) == (
         "A. Maintainer",
         "2026-12-25",
         "abc123",
+        "manual",
     )
+    assert 'reason = "seen fixed"' in case_file.read_text()
     assert (resolved.exemption(TODAY), resolved.enforced(TODAY), resolved.review_state) == ("", True, cases.CURRENT)
     assert resolved.known_defect == DEFECT  # the link stays, as the history of the case
 
@@ -159,16 +161,30 @@ def test_resolving_a_known_defect_makes_the_case_enforced_without_undoing_its_re
 def test_only_a_case_with_an_open_known_defect_can_be_resolved(new_case: Callable) -> None:
     case_dir = new_case()
     with pytest.raises(cases.CaseError, match="no known_defect"):
-        casefile.resolve_case(case_dir, TODAY, "A. Maintainer")
+        casefile.resolve_case(case_dir, TODAY, "A. Maintainer", reason="seen fixed")
 
     case_file = case_dir / "case.toml"
     case_file.write_text(case_file.read_text().replace("[task]", f'known_defect = "{DEFECT}"\n\n[task]'))
     with pytest.raises(cases.CaseError, match="name of the person"):
-        casefile.resolve_case(case_dir, TODAY, " ")
-    casefile.resolve_case(case_dir, TODAY, "A. Maintainer")
+        casefile.resolve_case(case_dir, TODAY, " ", reason="seen fixed")
+    with pytest.raises(cases.CaseError, match="needs a reason"):  # a fix nobody saw run must at least be explained
+        casefile.resolve_case(case_dir, TODAY, "A. Maintainer")
+    casefile.resolve_case(case_dir, TODAY, "A. Maintainer", reason="seen fixed")
 
     with pytest.raises(cases.CaseError, match="already resolved by A. Maintainer"):
-        casefile.resolve_case(case_dir, TODAY, "Someone Else")
+        casefile.resolve_case(case_dir, TODAY, "Someone Else", reason="seen fixed")
+
+
+def test_a_resolution_written_by_0_1_0_still_loads_and_does_not_say_what_it_rested_on(new_case: Callable) -> None:
+    case_dir = new_case()
+    case_file = case_dir / "case.toml"
+    defect = f'known_defect = "{DEFECT}"\n\n[task]'
+    resolved = '\n[resolution]\nresolved_by = "A. Maintainer"\nresolved_at = "2026-12-25"\n'
+    case_file.write_text(case_file.read_text().replace("[task]", defect) + resolved)
+
+    case = cases.load_case(case_dir)
+
+    assert (case.resolved_by, case.resolved_kind, case.exemption(TODAY)) == ("A. Maintainer", "", "")
 
 
 def test_a_known_defect_can_carry_an_expiry_day_after_which_it_excuses_nothing(new_case: Callable) -> None:
