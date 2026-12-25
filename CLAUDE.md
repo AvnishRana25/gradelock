@@ -19,7 +19,7 @@ that decides whether an AI agent solved a benchmark task.
   69 shortened solutions, none judged a grader defect (an AI reading no person has checked).
   Spend no more time on it.
 - **Next:** the owner reviews the six cases; then a CI run on Linux; then more cases from published reports.
-- Public on GitHub since 25 Dec 2026, with no licence chosen yet. Nothing has been posted to any
+- Public on GitHub since 25 Dec 2026 under the MIT licence. Nothing has been posted to any
   upstream project. Cases, run logs and benchmark files are not in the repository.
 - Open decisions are listed under "Decisions waiting on the owner" in the plan.
 

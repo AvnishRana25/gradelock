@@ -138,3 +138,7 @@ A reward is never believed on its own.
 
 - [docs/PLAN.md](docs/PLAN.md): design, evidence, measured costs and milestones
 - [docs/RESEARCH.md](docs/RESEARCH.md): similar tools, sources, and what is unproven
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

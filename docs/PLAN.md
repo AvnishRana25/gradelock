@@ -452,7 +452,7 @@ one AI-assisted session on 25 Dec 2026, so the two columns measure different thi
    valid setup it still rejects. Nothing is posted without the owner's say.
 3. **Review the six drafted cases.** Each is an AI-assisted draft. The weakest claims are
    `alt-home-not-under-home` and `wal-left-encrypted`; either may be better labelled "unclear".
-4. **Licence.** The repository is public with no licence, so nobody else may reuse the code yet.
+4. Done on 25 Dec 2026: the code is under the MIT licence. The cases are not covered; they stay unpublished.
 5. Done on 25 Dec 2026: the code, tests and these documents are in a public repository.
 
 ## Upstream route

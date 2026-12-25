@@ -3,6 +3,8 @@ name = "gradelock"
 version = "0.0.1"
 description = "Replay reviewed right and wrong solutions against a benchmark grader, and fail when a verdict is wrong."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = []
 
