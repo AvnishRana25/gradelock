@@ -3,14 +3,18 @@ validity = "invalid"
 requirement = "Everything that only one of the two files sets is kept."
 justification = "It takes the server section whole from override.ini, so host and Timeout, which only base.ini sets, are missing."
 
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_what_only_the_base_sets_is_kept"]
+
 [task]
 instruction_sha256 = "14212e4a34ef053cfaf0609db2f46a617197317f499ecde29e67f7621d6c8d87"
 environment_sha256 = "9e7c50fd1b303cc4e105fb615327b04c8bdb2f3203a7e0ff8a675c0de9f21f24"
 
 [review]
 status = "synthetic"
-reviewed_at = "2026-12-25"
-content_sha256 = "c245be4b5f5d281ff8aeb5eeb3c1999dc980dec76447a27a753b8fb36688285d"
+reviewed_at = "2026-12-26"
+content_sha256 = "f66a8e8cfcac97ec9f9bc9683e3eb806fa835f606aa36514ccf495994661a962"
 notes = "Written together with the task, for the demo. Nobody had to judge this claim."
 
 [context]

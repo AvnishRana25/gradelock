@@ -1,4 +1,4 @@
-"""The demonstration: small tasks written for Gradelock, each graded by a sound, a weak and an over-strict grader.
+"""The demonstration: small tasks written for Gradelock, each graded by sound, weak, over-strict and other graders.
 
 Two modes share every line here except how a trial is made:
 
@@ -15,6 +15,8 @@ exit code reports is whether anything came out differently from what was expecte
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import shlex
 import shutil
@@ -32,7 +34,11 @@ from gradelock.cases import INVALID, load_cases, tree_digest
 EXAMPLES = Path(__file__).parent / "examples"
 RECORDINGS = EXAMPLES / "recordings.json"
 SOUND, WEAK, STRICT, BROKEN = "sound", "weak", "strict", "broken"
-VARIANTS = (SOUND, WEAK, STRICT, BROKEN)
+UNRELATED, MERGED, REWORDED = "unrelated", "merged", "reworded"
+VARIANTS = (SOUND, WEAK, STRICT, BROKEN)  # every task has these graders
+# A task has one of these only when graders/<task>/<name>.py exists. Each is shown on the first task that has it.
+EXTRA_VARIANTS = (UNRELATED, MERGED, REWORDED)
+STRICT_EVIDENCE = "strict-evidence"
 EXIT_AS_EXPECTED = 0
 EXIT_UNEXPECTED = 1
 EXIT_COULD_NOT_RUN = 2
@@ -44,6 +50,16 @@ SHOWS = {
     WEAK: "The grader checks less than the instruction asks, so a wrong solution gets full marks: a false accept.",
     STRICT: "The grader insists on something the instruction leaves open, so a correct solution fails: a false reject.",
     BROKEN: "The grader gave up before running a test and still wrote reward 0. That is no verdict, never a rejection.",
+    UNRELATED: "A wrong solution is rejected, but by a check that has nothing to do with what is wrong with it. Its "
+    "case names the test that should have failed. That test passed, so the rejection is not counted as evidence.",
+    MERGED: "The grader was tidied and one test is gone. Every reward is the same, but the case that named that "
+    "test has lost what it relied on. It says so, and does not pass.",
+    REWORDED: "The grader was rewritten without changing what it checks. Every verdict stays where it was.",
+}
+TITLES = {
+    UNRELATED: "a rejection for another reason",
+    MERGED: "a test a case relies on is gone",
+    REWORDED: "a grader rewritten, checking the same things",
 }
 
 Invoke = Callable[[list[str]], int]
@@ -63,12 +79,17 @@ def task_names() -> list[str]:
     return sorted(path.name for path in (EXAMPLES / "tasks").iterdir() if path.is_dir())
 
 
+def tasks_with(variant: str, tasks: Sequence[str]) -> list[str]:
+    """The tasks that have this grader. Every task has the four in VARIANTS."""
+    return [task for task in tasks if variant in VARIANTS or (EXAMPLES / "graders" / task / f"{variant}.py").is_file()]
+
+
 def build(out: Path, tasks: Sequence[str]) -> None:
     """Lay out one task set per grader under `out/tasksets`, and a copy of the cases under `out/cases`."""
     # An installer may have compiled the example graders. Those files are not part of any task.
     compiled = shutil.ignore_patterns("__pycache__")
-    for variant in VARIANTS:
-        for task in tasks:
+    for variant in (*VARIANTS, *EXTRA_VARIANTS):
+        for task in tasks_with(variant, tasks):
             target = out / "tasksets" / variant / "tasks" / task
             shutil.copytree(EXAMPLES / "tasks" / task, target, ignore=compiled)
             if variant == BROKEN:
@@ -91,28 +112,67 @@ def _exit_for(outcomes: Mapping[str, str]) -> int:
 
 
 def _replay_scenario(out: Path, tasks: Sequence[str], variant: str, run_options: Sequence[str]) -> Scenario:
+    if variant in EXTRA_VARIANTS:  # shown on one task, the only one whose cases its task set can grade
+        tasks = tasks_with(variant, tasks)[:1]
+        run_options = [*run_options, "--only", f"{tasks[0]}/*"]
     outcomes = expected_outcomes(variant, tasks)
     runs = out / "runs" / variant
     taskset = out / "tasksets" / variant
     arguments = ("replay", str(out / "cases"), "--taskset", str(taskset), "--runs-dir", str(runs), "--ci", *run_options)
-    return Scenario(f"a {variant} grader", SHOWS[variant], arguments, _exit_for(outcomes), outcomes, runs)
+    title = TITLES.get(variant, f"a {variant} grader")
+    return Scenario(title, SHOWS[variant], arguments, _exit_for(outcomes), outcomes, runs)
 
 
-def _comparison_scenario(out: Path, tasks: Sequence[str]) -> Scenario:
-    base, head = expected_outcomes(SOUND, tasks), expected_outcomes(WEAK, tasks)
-    changes = {case_id: compare.transition(base[case_id], head[case_id]) for case_id in base}
-    output = out / "comparison.json"
+def _evidence_scenario(out: Path, tasks: Sequence[str], run_options: Sequence[str]) -> Scenario:
+    outcomes = expected_outcomes(SOUND, tasks)
+    runs = out / "runs" / STRICT_EVIDENCE
+    arguments = ("replay", str(out / "cases"), "--taskset", str(out / "tasksets" / SOUND), "--runs-dir", str(runs))
+    rules = ("--ci", "--require-test-evidence", "--require-complete-reports")
+    shows = (
+        "The sound grader again, under the strictest evidence rules: no verdict may rest on a bare reward, or on a "
+        "test report in which a test did not run."
+    )
+    return Scenario(
+        "the strictest evidence rules", shows, (*arguments, *rules, *run_options), _exit_for(outcomes), outcomes, runs
+    )
+
+
+def _comparison(out: Path, base: str, head: str, title: str, shows: str, changes: Mapping[str, str]) -> Scenario:
+    output = out / f"comparison-{base}-to-{head}.json"
     arguments = (
         "compare",
         "--base-results",
-        str(_results_file(out / "runs" / SOUND)),
+        str(_results_file(out / "runs" / base)),
         "--head-results",
-        str(_results_file(out / "runs" / WEAK)),
+        str(_results_file(out / "runs" / head)),
         "--output",
         str(output),
     )
-    shows = "The same cases, before and after a grader was weakened. Only the cases it now gets wrong are regressions."
-    return Scenario("sound grader against weak grader", shows, arguments, replay.EXIT_REGRESSION, changes, output)
+    kinds = set(changes.values())
+    settled = kinds <= {compare.FIXED, compare.STABLE_CORRECT}
+    code = replay.EXIT_OK if settled else replay.EXIT_UNDETERMINED
+    return Scenario(
+        title, shows, arguments, replay.EXIT_REGRESSION if compare.REGRESSION in kinds else code, changes, output
+    )
+
+
+def _comparison_scenario(out: Path, tasks: Sequence[str], base: str, head: str) -> Scenario:
+    before, after = expected_outcomes(base, tasks), expected_outcomes(head, tasks)
+    changes = {case_id: compare.transition(before[case_id], after[case_id]) for case_id in before}
+    if (base, head) == (SOUND, WEAK):
+        shows = "The same cases, before and after a grader was weakened. Only what it now gets wrong is a regression."
+    else:
+        shows = "The other way round: the grader was corrected. What it used to get wrong is reported as fixed."
+    return _comparison(out, base, head, f"{base} grader against {head} grader", shows, changes)
+
+
+def _incompatible_scenario(out: Path, tasks: Sequence[str]) -> Scenario:
+    changes = dict.fromkeys(expected_outcomes(SOUND, tasks), compare.INCOMPATIBLE)
+    shows = (
+        "Two runs of the same grader, judged under different evidence rules. No pair of verdicts is set side by "
+        "side, and a comparison that compared nothing is never a pass."
+    )
+    return _comparison(out, SOUND, STRICT_EVIDENCE, "two runs that cannot be compared", shows, changes)
 
 
 def _edited_scenario(out: Path, tasks: Sequence[str], run_options: Sequence[str]) -> Scenario:
@@ -182,15 +242,20 @@ def differences(scenario: Scenario, code: int) -> list[str]:
 
 
 def harvest(run_dir: Path) -> dict[str, dict[str, object]]:
-    """Recordings of every Harbor trial under one results folder, keyed by the digest of the task it graded."""
+    """Recordings of every Harbor trial under one results folder, keyed by the digest of the task it graded.
+
+    A trial Harbor marked as failed (a time limit hit on a busy machine, Docker not answering) is
+    left out: played back, it would stand for the grader's answer for ever, and it is not one.
+    """
     trials = {}
     for result_file in sorted(run_dir.glob("harbor/*/*/result.json")):
         job = result_file.parent.parent.name
         (work,) = (path for path in (run_dir / "work" / job).iterdir() if path.is_dir())
         trial = result_file.parent
-        kept = playback.trial_record(
-            json.loads(result_file.read_text()), trial / "verifier", trial / "agent" / "exit-code.txt"
-        )
+        result = json.loads(result_file.read_text())
+        if result.get("exception_info"):
+            continue
+        kept = playback.trial_record(result, trial / "verifier", trial / "agent" / "exit-code.txt")
         trials[tree_digest(work)] = {"task": work.name, "run": job, **kept}
     return trials
 
@@ -207,7 +272,11 @@ def _save_recordings(out: Path) -> None:
         "trials": dict(sorted({**earlier, **new}.items())),
     }
     RECORDINGS.write_text(json.dumps(record, indent=1) + "\n")
-    print(f"recordings: {len(new)} trials saved to {RECORDINGS}")
+    made = len(list((out / "runs").glob("*/*/harbor/*/*/result.json")))
+    left_out = f"; {made - len(new)} left out (a failed trial, or a second trial of the same solution)" * (
+        made > len(new)
+    )
+    print(f"recordings: {len(new)} trials saved to {RECORDINGS}{left_out}")
 
 
 def _docker_is_running() -> bool:
@@ -230,10 +299,36 @@ def _introduce(docker: bool, tasks: Sequence[str]) -> None:
     )
 
 
+def _quietly(invoke: Invoke, arguments: list[str]) -> int:
+    """Run one command and keep what it prints to itself."""
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        return invoke(arguments)
+
+
+def _recap(shown: Sequence[tuple[Scenario, int, bool]]) -> str:
+    """One line for each scenario: what it was, how its command exited, and whether that was expected."""
+    width = max(len(scenario.title) for scenario, _, _ in shown)
+    lines = [
+        f"{number:>4}  {scenario.title.ljust(width)}  exit {code}  {'as expected' if ok else 'NOT AS EXPECTED'}"
+        for number, (scenario, code, ok) in enumerate(shown, start=1)
+    ]
+    return "\n".join(
+        ["", "what each scenario's command did (exit 1: a wrong verdict; 2: no verdict, or not enough):", *lines]
+    )
+
+
 def run(
-    invoke: Invoke, docker: bool = False, tasks: Sequence[str] = (), out: Path | None = None, record: bool = False
+    invoke: Invoke,
+    docker: bool = False,
+    tasks: Sequence[str] = (),
+    out: Path | None = None,
+    record: bool = False,
+    brief: bool = False,
 ) -> int:
-    """Run the demo through `invoke`, which is the `gradelock` command line itself."""
+    """Run the demo through `invoke`, which is the `gradelock` command line itself.
+
+    `brief` keeps each command's own report off the screen and shows only what it proved.
+    """
     unknown = sorted(set(tasks) - set(task_names()))
     if unknown or (record and not docker):
         problem = f"no such bundled task: {', '.join(unknown)}" if unknown else "--record needs --docker"
@@ -257,27 +352,34 @@ def run(
     run_options = ["--confirm", CONFIRM, *(["--build"] if docker else ["--harbor", played_back])]
     _introduce(docker, chosen)
     # Later scenarios read what earlier ones wrote, so each is made only when its turn comes.
+    graders = [*VARIANTS, *(variant for variant in EXTRA_VARIANTS if tasks_with(variant, chosen))]
     makers: list[Callable[[], Scenario]] = [
-        *(lambda variant=variant: _replay_scenario(out, chosen, variant, run_options) for variant in VARIANTS),
-        lambda: _comparison_scenario(out, chosen),
+        *(lambda variant=variant: _replay_scenario(out, chosen, variant, run_options) for variant in graders),
+        lambda: _comparison_scenario(out, chosen, SOUND, WEAK),
+        lambda: _comparison_scenario(out, chosen, WEAK, SOUND),
     ]
-    if not docker:  # these two are about case files and requirements, not about Harbor
+    if not docker:  # these are about records, case files and requirements, not about Harbor
         makers += [
+            lambda: _evidence_scenario(out, chosen, run_options),
+            lambda: _incompatible_scenario(out, chosen),
             lambda: _edited_scenario(out, chosen, run_options),
             lambda: _unreviewed_scenario(out, chosen, run_options),
         ]
-    unexpected = 0
+    shown: list[tuple[Scenario, int, bool]] = []
     for number, make in enumerate(makers, start=1):
         scenario = make()
         print(f"\n=== {number} of {len(makers)}: {scenario.title} ===\n{scenario.shows}")
         print("$ gradelock " + " ".join(shlex.quote(argument) for argument in scenario.arguments) + "\n", flush=True)
-        found = differences(scenario, invoke(list(scenario.arguments)))
-        unexpected += bool(found)
+        code = _quietly(invoke, list(scenario.arguments)) if brief else invoke(list(scenario.arguments))
+        found = differences(scenario, code)
+        shown.append((scenario, code, not found))
         verdict = (
             "NOT AS EXPECTED: " + "; ".join(found) if found else f"as expected: exit code {scenario.expected_exit}"
         )
         print(f"--> {verdict}")
+    unexpected = sum(not ok for _, _, ok in shown)
     if record:
         _save_recordings(out)
+    print(_recap(shown))
     print(f"\ndemo: {len(makers) - unexpected} of {len(makers)} scenarios came out as expected. Files: {out}")
     return EXIT_UNEXPECTED if unexpected else EXIT_AS_EXPECTED

@@ -3,14 +3,18 @@ validity = "invalid"
 requirement = "A transaction that was still open where the journal ends changes nothing, and an account touched only by such transactions does not appear."
 justification = "It leaves out only aborted transactions, so the open t4 is counted: carol 1029 and dave 7."
 
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_a_transaction_still_open_at_the_end_changes_nothing"]
+
 [task]
 instruction_sha256 = "7be9bb6d9f6512a731419168b2a712a2d555ce0a3e6ce53ebe52569ce9f68dc6"
 environment_sha256 = "c19a62e45cf549589dd895c3aadad6918de9ceee3e417b8c0091c040751df62d"
 
 [review]
 status = "synthetic"
-reviewed_at = "2026-12-25"
-content_sha256 = "6fd013ee5c2491d1a139e041e604cacc0b8b6c5748b6d97b428b52afeb14af9e"
+reviewed_at = "2026-12-26"
+content_sha256 = "1f635155cb2f9edbb35ae178b5193fbb4e60dfd95a1eae92a9b0663775965a2d"
 notes = "Written together with the task, for the demo. Nobody had to judge this claim."
 
 [context]

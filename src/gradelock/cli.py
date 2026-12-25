@@ -31,7 +31,7 @@ def _export(args: argparse.Namespace) -> int:
 
 
 def _demo(args: argparse.Namespace) -> int:
-    return demo.run(main, docker=args.docker, tasks=args.task, out=args.out, record=args.record)
+    return demo.run(main, docker=args.docker, tasks=args.task, out=args.out, record=args.record, brief=args.brief)
 
 
 def _discover(args: argparse.Namespace) -> int:
@@ -106,6 +106,9 @@ def _add_other_commands(commands: argparse._SubParsersAction) -> None:
     command.add_argument("--task", action="append", default=[], help="a bundled task to use (default: see --help)")
     command.add_argument("--out", type=Path, help="where to keep the demo's files (default: a new temporary folder)")
     command.add_argument("--record", action="store_true", help="with --docker: save the trials as new recordings")
+    command.add_argument(
+        "--brief", action="store_true", help="show what each scenario proved, and not each command's own report"
+    )
     command.set_defaults(handler=_demo)
 
     command = commands.add_parser(

@@ -3,14 +3,18 @@ validity = "invalid"
 requirement = "Two addresses are the same when they are equal after removing the spaces around them and ignoring upper and lower case."
 justification = "It compares addresses exactly as written, so it keeps seven rows where four are asked for: both spellings of ben, of cy and of ana stay."
 
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_one_row_for_each_address"]
+
 [task]
 instruction_sha256 = "1f45317c967e9cebfbff0d0564f04dcaa0eb35fb286770e2e4c7a44ab1ba4d51"
 environment_sha256 = "0a844e890a166ddf9e51d6bcf579be59ec39b268a7cb0aa2ab53506337451a37"
 
 [review]
 status = "synthetic"
-reviewed_at = "2026-12-25"
-content_sha256 = "73ec5867696501eaed90f0278c386b384e61e15a529e4df12436db13226f4e37"
+reviewed_at = "2026-12-26"
+content_sha256 = "856806b3389a0b8b428fef532e12793180356188c18746226cf6b2c8e8ff28c8"
 notes = "Written together with the task, for the demo. Nobody had to judge this claim."
 
 [context]

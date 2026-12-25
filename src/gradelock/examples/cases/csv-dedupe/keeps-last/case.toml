@@ -3,14 +3,18 @@ validity = "invalid"
 requirement = "For an address that appears more than once, the row in which it appears first."
 justification = "It keeps the last row for each address: rows 4, 6, 7 and 8, where rows 1, 2, 5 and 7 are asked for."
 
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_the_first_row_for_an_address_is_the_one_kept"]
+
 [task]
 instruction_sha256 = "1f45317c967e9cebfbff0d0564f04dcaa0eb35fb286770e2e4c7a44ab1ba4d51"
 environment_sha256 = "0a844e890a166ddf9e51d6bcf579be59ec39b268a7cb0aa2ab53506337451a37"
 
 [review]
 status = "synthetic"
-reviewed_at = "2026-12-25"
-content_sha256 = "41fb0db1fedfbc4db17e9d11fb7206e1f28a4ddea42541d6728a465444c2d806"
+reviewed_at = "2026-12-26"
+content_sha256 = "f334e5167793880036b4393dfa3a2bce2da43b161beaf82870d63cc5f789b59e"
 notes = "Written together with the task, for the demo. Nobody had to judge this claim."
 
 [context]

@@ -1,7 +1,7 @@
 {
  "about": "Harbor trials of the bundled example tasks, kept for `gradelock demo` without Docker. Made by `gradelock demo --docker --record`. Each is found by the digest of the task folder it graded.",
  "harbor": "0.31.0",
- "recorded_at": "2026-12-25T15:44:28Z",
+ "recorded_at": "2026-12-25T20:52:49Z",
  "host": {
   "python": "3.13.1",
   "system": "Darwin",
@@ -9,6 +9,90 @@
   "machine": "arm64"
  },
  "trials": {
+  "062c24d3899cebe5367e3c965d995db803f792e7649fc1f1414f56e199cdae55": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--reference-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_kept_rows_are_unchanged_and_in_order",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "0791b11e582e5e814a4f323d5becc32e6092d2ab262d13c0ca4688612a480cd1": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--case-sensitive-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_kept_rows_are_unchanged_and_in_order",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_names_are_single_words",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_first_row_for_an_address_is_the_one_kept",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
   "0a7f96ec21c558f2161082cd3927bf31eedf52c49b45fa2b4ca8b5753aab240a": {
    "task": "ledger-replay",
    "run": "ledger-replay--open-counts-as-committed-1",
@@ -64,6 +148,44 @@
     "reward_valid": true
    },
    "reports": {},
+   "exit_code": null
+  },
+  "0d4b95e09186a8b5e02a510cfa35f77f3cb4f2f265dc4d75f6835e3edf18dad2": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--case-sensitive-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_kept_rows_are_unchanged_and_in_order",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
    "exit_code": null
   },
   "107b7285da3913f89e35a99d3303cf080f9feb416a703fa1f6cbf807e2c669ce": {
@@ -349,6 +471,44 @@
    },
    "exit_code": null
   },
+  "3aeba79f9bb64e1c9f13ee0cecc0fcf400a6dc88a2be0c613effdeca71c0a310": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--keeps-last-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_kept_rows_are_unchanged_and_in_order",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
   "41d1e6494b58b70665449afbd7b2d922a6443c4a4a2d8f22b0c35149811ec675": {
    "task": "csv-dedupe",
    "run": "csv-dedupe--awk-no-final-newline-1",
@@ -509,6 +669,52 @@
    },
    "exit_code": null
   },
+  "58a2869d8d8f159fdedd0c3ee1464bb949a5a18ba5ec20c3791798777764a552": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--keeps-last-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_kept_rows_are_unchanged_and_in_order",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_names_are_single_words",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_first_row_for_an_address_is_the_one_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
   "597efb9556970b3c4348bc19815d240451144fdae832a5253b24cf962bf3725a": {
    "task": "csv-dedupe",
    "run": "csv-dedupe--keeps-last-2",
@@ -532,6 +738,48 @@
        {
         "name": "checks.py::test_one_row_for_each_address",
         "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "5d289f3a2a42990b6b4024943a3fd920f844634892d3bdc038309bdf6d5aebeb": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--case-sensitive-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_kept_rows_are_unchanged_and_in_order",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_first_row_for_an_address_is_the_one_kept",
+        "status": "failed"
        },
        {
         "name": "checks.py::test_the_input_is_untouched",
@@ -841,6 +1089,48 @@
    },
    "exit_code": null
   },
+  "9ab4eb09b670d7332e8924fdac5dc8424ec5fb1caa874eb93fa5f41fdce025ce": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--keeps-last-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_kept_rows_are_unchanged_and_in_order",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_first_row_for_an_address_is_the_one_kept",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
   "9ae8674689c7fd95b47cc28ac51bc530ade62fdd82eebe622f8b415c980a60d0": {
    "task": "ini-merge",
    "run": "ini-merge--reference-2",
@@ -1058,6 +1348,132 @@
        },
        {
         "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "b17927efa8689779c04ad226b093caadd5ce9264445d4dc82c3cc529c56e5027": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--awk-no-final-newline-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_kept_rows_are_unchanged_and_in_order",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_names_are_single_words",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_first_row_for_an_address_is_the_one_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "b3e14ec5d274a8575de0a3722083eb3de4335ab04c5dcaba938aff056e5fe565": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--awk-no-final-newline-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_kept_rows_are_unchanged_and_in_order",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "b4e8b32480e29a99c4ee2f1d072a49ba6e19739f12452ff1c0d0dc8b322f7eb8": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--awk-no-final-newline-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_kept_rows_are_unchanged_and_in_order",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_first_row_for_an_address_is_the_one_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
         "status": "passed"
        }
       ]
@@ -1398,6 +1814,52 @@
    },
    "exit_code": null
   },
+  "e5315bd1aa054a611d8a67ab4d6f35b5ee128c1ab9b57f0cee5a9bc0ed9c9270": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--reference-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_kept_rows_are_unchanged_and_in_order",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_names_are_single_words",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_first_row_for_an_address_is_the_one_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
   "e58b25057b8f93300443f44439056e2b70d925c219c966fb11ac311352ec4d22": {
    "task": "ini-merge",
    "run": "ini-merge--reference-1",
@@ -1521,6 +1983,48 @@
        {
         "name": "checks.py::test_the_first_row_for_an_address_is_the_one_kept",
         "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "f302369148a72645dfaaee17e27e0541d73bbacbe4c4a9034ac24cceea55d199": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--reference-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_kept_rows_are_unchanged_and_in_order",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_first_row_for_an_address_is_the_one_kept",
+        "status": "passed"
        },
        {
         "name": "checks.py::test_the_input_is_untouched",
