@@ -536,3 +536,49 @@ def test_a_setting_that_is_not_one_plain_line_is_kept_as_a_digest(
     recorded = cases.load_cases(cases_dir)[0].context
     assert "environment_workdir" not in recorded and len(recorded["environment_workdir_sha256"]) == 64
     assert "unchanged" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("line", "name"),
+    [
+        (f'index = "https://example.test/simple#token={SECRET}"', "environment_index"),
+        (f'[auth]\nvalue = "{SECRET}"', "auth_value"),
+    ],
+)
+def test_a_secret_named_only_by_its_table_or_carried_after_a_hash_is_kept_as_a_digest(
+    tmp_path: Path, line: str, name: str
+) -> None:
+    """Seen in review: only the key was looked at, never the table it sits in, and only `?`, never `#`."""
+    (tmp_path / "task.toml").write_text(
+        f"{TASK_TOML}\n{line}\n"
+        if line.startswith("[")
+        else TASK_TOML.replace("memory_mb = 256", f"memory_mb = 256\n{line}")
+    )
+
+    settings = context.settings(tmp_path)
+
+    assert SECRET not in json.dumps(settings)
+    assert name not in settings and len(settings[f"{name}_sha256"]) == 64
+
+
+@pytest.mark.parametrize(
+    ("real", "made_to_look_like_it"),
+    [
+        ('mirror = "https://user:pass@example.test/x"', 'mirror_sha256 = "{environment_mirror_sha256}"'),
+        ('env = { A = "1", B = "2" }', 'env_names = "{environment_env_names}"'),
+        ("hosts = [1, 2]", 'hosts_sha256 = "{environment_hosts_sha256}"'),
+    ],
+)
+def test_no_setting_can_be_written_to_pass_for_the_record_of_another(
+    tmp_path: Path, real: str, made_to_look_like_it: str
+) -> None:
+    """Seen in review: a login was kept as `mirror_sha256`, and a task that set a key of that very name to
+    the digest was recorded just the same, so taking the login away showed no change."""
+    (tmp_path / "task.toml").write_text(TASK_TOML.replace("memory_mb = 256", f"memory_mb = 256\n{real}"))
+    before = context.settings(tmp_path)
+    forged = made_to_look_like_it.format(**before)
+    (tmp_path / "task.toml").write_text(TASK_TOML.replace("memory_mb = 256", f"memory_mb = 256\n{forged}"))
+
+    after = context.settings(tmp_path)
+
+    assert context.state(before, after)[0] == context.CHANGED

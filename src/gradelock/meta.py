@@ -16,8 +16,13 @@ from pathlib import Path
 
 REDACTED = "<redacted>"
 SENSITIVE_NAME = re.compile(r"token|secret|password|passwd|credential|auth|api[_-]?key|private[_-]?key", re.IGNORECASE)
-# Up to the last @: a password may hold a slash or an @ of its own. Hiding too much is the safe mistake.
-URL_LOGIN = re.compile(r"://\S*@")
+# The login in front of a host. A password may hold an @ of its own, and one written after `name:` may hold
+# a slash; `host:port/...@...` is a path and not a login, or `harbor@v0.31.0` in a git URL would be hidden
+# and two harnesses would read as one. ponytail: a password that is all digits up to a slash, or one with a
+# slash that is longer than the limit, is missed. The limit keeps a long hostile argument from costing seconds.
+URL_LOGIN = re.compile(r"://(?:[^/\s]*@|[^/\s:@]*:(?!\d+(?:[/\s]|$))\S{0,4096}@)")
+# No image is named with a query or a fragment, and a token could ride in one.
+URL_TAIL = re.compile(r"[?#].*", re.DOTALL)
 PINNED_HARBOR = re.compile(r"harbor==([0-9][\w.]*)")
 # The folders leading up to a file name, as in /Users/someone/tools/harbor. A URL's slashes are left alone.
 FOLDERS = re.compile(r"(?<![\w.~:/])/(?:[^/]+/)+")
@@ -149,6 +154,10 @@ def _shared_run(run: Mapping[str, object]) -> dict[str, object]:
     }
 
 
+def _shared_image(image: str) -> str:
+    return URL_LOGIN.sub(f"://{REDACTED}@", URL_TAIL.sub("", image))
+
+
 def _shared_task(digests: Mapping[str, object]) -> dict[str, object]:
     """What may be published of a task: digests, and the image it names with any login in the name hidden."""
     image = digests.get("docker_image")
@@ -156,7 +165,7 @@ def _shared_task(digests: Mapping[str, object]) -> dict[str, object]:
     pinned = digests.get("docker_image_pinned")
     return {
         **shared,
-        **({"docker_image": URL_LOGIN.sub(f"://{REDACTED}@", image)} if isinstance(image, str) else {}),
+        **({"docker_image": _shared_image(image)} if isinstance(image, str) else {}),
         **({"docker_image_pinned": pinned} if isinstance(pinned, bool) or pinned is None else {}),
     }
 

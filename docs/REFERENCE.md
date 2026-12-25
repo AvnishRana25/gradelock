@@ -204,10 +204,12 @@ a change still shows and the value does not:
 
 - of an `env` table only the variable names are recorded, never a value;
 - a nested table or a list;
-- a value under a key named like a secret (`token`, `secret`, `password`, `credential`,
-  `auth`, `api_key`, `private_key`);
-- a URL that carries a login or a query string;
-- a value that is not one printable line.
+- a value whose key, or whose table, is named like a secret (`token`, `secret`,
+  `password`, `credential`, `auth`, `api_key`, `private_key`);
+- a URL that carries a login, a query string or a fragment;
+- a value that is not one printable line;
+- a setting whose own name ends in `_sha256` or `_names`, as the names made here do, so
+  that no setting can be written to pass for the record of another.
 
 That is a filter on names and shapes, not a promise. A token written inside an ordinary
 setting, such as an argument string, is copied as it is. A digest of a short or guessable
@@ -453,6 +455,9 @@ cases with nothing left to answer to. A baseline that lists no case is refused. 
 written by 0.1.0 holds neither run settings nor a known defect's last day, and so fails
 `--check` under 0.2.0: write it again once with `gradelock cases lock`. As a baseline an
 old lock still works; what it does not hold is read as not recorded, never as changed.
+There is one exception. A case that a known defect excuses now, against a baseline that
+holds no last day for it, is reported: the old lock cannot show that the day was not
+moved on, so the change that writes the lock again answers for it once.
 
 So a pull request that changes, retires or removes an enforced case fails with exit code
 2, even when it writes a new lock: the base branch's lock still says otherwise. That is
@@ -573,6 +578,12 @@ its commit is `null`.
 | `results[].runs[]` | `verdict`, `reason`, `evidence`, and `observation`: `reward`, `error`, `error_kind`, `tests`, `solution_exit_code`, `seconds`, `trial_dir`, `start_attempts`, `started_at`, `recorded` |
 
 Harbor's own folder for each trial is kept beside the file, under `harbor/`.
+
+Harbor is started in an empty temporary folder, not in the folder `gradelock` was run in.
+Harbor loads a `.env.local` from the folder it is started in, and in a CI job that folder
+is a pull request's checkout, where the file could point Docker at the pull request's own
+configuration. So a relative path in `--harbor` or `--harbor-args` is not relative to
+your folder: give whole paths.
 
 Not recorded, because it cannot be read reliably after the fact: the digest of the image
 a trial ran in, and the versions of anything a grader installed from the network while it

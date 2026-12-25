@@ -75,6 +75,11 @@ def _excused_for_longer(before: Mapping[str, object], now: Mapping[str, object])
     return bool(was) and to is not None and (to == "" or to > was)
 
 
+def _excuse_the_baseline_cannot_date(before: Mapping[str, object], now: Mapping[str, object]) -> bool:
+    """A lock written before 0.2.0 holds no last day, so it cannot show one being moved on."""
+    return EXCUSE_KEY not in before and not before.get("enforced") and now[EXCUSE_KEY] is not None
+
+
 def write_lock(path: Path, cases: Sequence[Case], today: date) -> None:
     if path.is_symlink():
         raise PolicyError(f"{path}: is a link, and a baseline is never written through one")
@@ -177,6 +182,9 @@ def _baseline_problems(baseline: Inventory, current: Inventory, selected: set[st
         # Moving the last day on keeps a wrong verdict excused. Nothing else in a lock would show it.
         "excused by a known defect for longer than in the baseline": [
             name for name in both if _excused_for_longer(baseline[name], current[name])
+        ],
+        "excused by a known defect, in a baseline that does not say until when": [
+            name for name in both if _excuse_the_baseline_cannot_date(baseline[name], current[name])
         ],
     }
     return [f"{what}: {_listed(names)}; {UPDATE_HINT}" for what, names in found.items() if names]

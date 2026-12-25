@@ -783,3 +783,34 @@ def test_a_task_that_can_reach_the_host_is_pointed_out(make_task: Callable) -> N
         "it brings its own docker-compose file, which can mount folders of this machine",
         "its task.toml reads this machine's environment variables (${...})",
     )
+
+
+def test_harbor_is_started_in_an_empty_folder_and_never_where_gradelock_was_run(
+    make_task: Callable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Seen in review: Harbor loads `.env.local` from the folder it is started in. In a CI job that folder is
+    the pull request's checkout, and a DOCKER_CONFIG set there points Docker at the pull request's own plugins."""
+    task_dir = make_task() / "tasks" / TASK_NAME
+    stand_in = tmp_path / "where.py"
+    stand_in.write_text(
+        "import json, os, sys\n"
+        "from pathlib import Path\n"
+        "seen = {'cwd': os.getcwd(), 'files': os.listdir('.'), 'args': sys.argv[2:]}\n"
+        "Path(sys.argv[1]).write_text(json.dumps(seen))\n"
+    )
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    (checkout / ".env.local").write_text("DOCKER_CONFIG=planted\n")
+    monkeypatch.chdir(checkout)
+    monkeypatch.setattr(harbor, "START_ATTEMPTS", 1)  # the stand-in writes no trial, which would be tried again
+    command = f"{sys.executable} {stand_in} {tmp_path / 'seen.json'}"
+
+    harbor.run_solution(task_dir, task_dir / "solution", Path("run"), "x-1", command, ())
+
+    seen = json.loads((tmp_path / "seen.json").read_text())
+    args = seen["args"]
+    assert seen["files"] == [] and Path(seen["cwd"]).resolve() != checkout.resolve()
+    # A folder given relative to where Gradelock was run still means that folder.
+    assert Path(args[args.index("-p") + 1]).resolve() == (checkout / "run" / "work" / "x-1" / TASK_NAME).resolve()
+    assert Path(args[args.index("-o") + 1]).resolve() == (checkout / "run" / "harbor").resolve()
+    assert Path(args[args.index("-p") + 1]).is_absolute() and Path(args[args.index("-o") + 1]).is_absolute()

@@ -41,6 +41,7 @@ UNKNOWN = "unknown"  # the task's task.toml cannot be read now, or two of its se
 NOT_SET = "(not set)"
 NO_NAMES = "(none)"
 NOT_A_KEY_CHARACTER = re.compile(r"[^A-Za-z0-9_-]")
+MADE_HERE = ("_sha256", "_names")  # how the names of settings kept as a digest, or as a list of names, end
 
 
 def _digest(value: object) -> str:
@@ -56,10 +57,13 @@ def _entry(table: str, key: str, value: object) -> tuple[str, str]:
     if key == "env" or isinstance(value, (Mapping, list)):
         return f"{name}_sha256", _digest(value)  # it may hold a header or a URL with a token in it
     text = value if isinstance(value, str) else json.dumps(value, default=str)
-    # Kept as a digest, so that a change still shows: a key that is named like a secret, a URL that carries a
-    # login or a query, and text with a line break or a control character, which no case file could hold as a line.
-    carries_a_secret = SENSITIVE_NAME.search(key) or ("://" in text and ("@" in text or "?" in text))
-    return (f"{name}_sha256", _digest(value)) if carries_a_secret or not text.isprintable() else (name, text)
+    # Kept as a digest, so that a change still shows: a setting whose table or key is named like a secret, a
+    # URL that carries a login, a query or a fragment, and text with a line break or a control character,
+    # which no case file could hold as a line. And a setting whose own name ends as the names made here do,
+    # so that none can be written to pass for the record of another.
+    carries_a_secret = SENSITIVE_NAME.search(name) or ("://" in text and any(mark in text for mark in "@?#"))
+    as_digest = carries_a_secret or name.endswith(MADE_HERE) or not text.isprintable()
+    return (f"{name}_sha256", _digest(value)) if as_digest else (name, text)
 
 
 def settings(task_dir: Path) -> dict[str, str] | None:

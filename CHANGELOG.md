@@ -45,10 +45,21 @@ Upgrading: [docs/MIGRATION.md](docs/MIGRATION.md).
   package index and build tools and so replace Gradelock itself. The step now runs
   outside the checkout with `--no-config`, and the workflow sets `UV_NO_CONFIG`. Its
   replay job could also be skipped, and so pass as a required check, when the job before
-  it failed; it now runs in that case. Copy the new file.
+  it failed; it now runs in that case. The action that installs `uv` took the version to
+  install from the pull request's files; the workflow now names one. Copy the new file.
+- **Security, in 0.1.0 itself:** Harbor was started in the folder `gradelock` was run in.
+  Harbor 0.31.0 loads a `.env.local` from that folder, and a `DOCKER_CONFIG` set there
+  points Docker at a folder of the pull request's own, plugins included. That the file is
+  loaded and the folder resolved was confirmed by reading Harbor's source; that a planted
+  plugin then runs was not tried. Harbor is now started in an empty temporary folder.
 
 ### Changed
 
+- **changed** Harbor is started in an empty temporary folder. A relative path in
+  `--harbor` or `--harbor-args` no longer means a path in your folder: give whole paths.
+- **changed** Against a lock file written by 0.1.0, a case that a known defect excuses is
+  reported by `--baseline`: that lock holds no last day, so it cannot show the day was
+  not moved on. Write the lock again in a change someone approves.
 - **changed** A test report with an entry that has no name, a status outside `passed`,
   `failed`, `skipped`, `pending`, `other`, or a field of the wrong type is refused whole
   (the trial is `undetermined`). 0.1.0 dropped the entry and believed the rest.

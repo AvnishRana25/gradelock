@@ -119,6 +119,10 @@ jobs:
           fetch-depth: 0 # the base commit is needed for the baseline and for the comparison
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          # Named here so that the pull request cannot choose it: with no version given, the
+          # action is documented to look for one in the checkout's uv.toml and pyproject.toml.
+          version: "0.11.23"
       - name: Find the base commit
         # The default checkout is GitHub's merge of the pull request into the base branch.
         # Its first parent is the base commit that merge was made on, which can be newer
@@ -174,12 +178,20 @@ jobs:
         # alone: requiring a case for every task would fail every pull request in a
         # repository that is adding cases a few at a time. A renamed task is a new task
         # (--no-renames), and a name is never handed to `echo` or left for git to quote.
+        # A file beside the task folders is not a task. A folder where the base branch had
+        # a file is a new one. The names go one to a line, so a name that holds a line
+        # break stops the job: it could read as two tasks that already have cases.
         run: |
           git diff --no-renames -z --name-only --diff-filter=A "$BASE_SHA" HEAD -- tasks |
             while IFS= read -r -d '' path; do
+              case "$path" in tasks/*/*) ;; *) continue ;; esac
               task=${path#tasks/}
               task=${task%%/*}
-              if ! git cat-file -e "$BASE_SHA:tasks/$task" 2>/dev/null; then
+              case "$task" in *$'\n'*)
+                echo "::error::A task folder's name holds a line break. Rename it."
+                exit 2 ;;
+              esac
+              if [ "$(git cat-file -t "$BASE_SHA:tasks/$task" 2>/dev/null)" != tree ]; then
                 printf '%s\n' "$task"
               fi
             done | sort -u > "$RUNNER_TEMP/required-tasks"

@@ -15,6 +15,7 @@ import os
 import shlex
 import shutil
 import subprocess
+import tempfile
 import time
 import warnings
 from collections import Counter
@@ -327,7 +328,9 @@ def run_solution(
 ) -> Observation:
     """Grade `solution_dir` as the solution to `task_dir` in a fresh Harbor trial called `name`.
 
-    `harbor_args` are extra arguments for `harbor run`, such as `--force-build`. If Harbor
+    `harbor_args` are extra arguments for `harbor run`, such as `--force-build`. Harbor is not
+    started in the caller's folder, so a relative path in them or in `harbor_command` is not
+    one the caller would recognise: give whole paths. If Harbor
     exits without starting a trial at all, it is started again after a pause. A trial that
     started and then died is not: that may be the task's own doing, and is reported as it is.
     """
@@ -344,9 +347,14 @@ def run_solution(
         except (OSError, shutil.Error) as error:
             return _failed(f"the task could not be copied: {error}", time.monotonic() - started)
         try:
-            command = [*shlex.split(harbor_command), "run", "-p", str(work), "-a", "oracle", "-o", str(jobs)]
-            command += ["--job-name", job, "--quiet", *harbor_args]
-            done = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=HARBOR_TIMEOUT_SEC)
+            folders = ["-p", str(work.absolute()), "-a", "oracle", "-o", str(jobs.absolute())]
+            command = [*shlex.split(harbor_command), "run", *folders, "--job-name", job, "--quiet", *harbor_args]
+            # Harbor loads `.env.local` from the folder it is started in, and in a CI job that folder is a
+            # pull request's checkout. So it is started in an empty one that nobody else has written to.
+            with tempfile.TemporaryDirectory(prefix="gradelock-harbor-") as empty:
+                done = subprocess.run(
+                    command, cwd=empty, capture_output=True, text=True, errors="replace", timeout=HARBOR_TIMEOUT_SEC
+                )
         except subprocess.TimeoutExpired:
             # ponytail: Harbor is stopped, but a container it started may live on. Removing it would
             # mean knowing Harbor's own names for its containers; a person is told instead.

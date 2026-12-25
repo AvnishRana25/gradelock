@@ -411,3 +411,27 @@ def test_a_lock_file_stripped_of_run_settings_no_longer_matches_the_cases(locked
     lock.write_text(json.dumps(stripped))
 
     assert policy.lock_drift(lock, loaded, TODAY) == tuple(sorted(case.id for case in loaded))
+
+
+def test_a_baseline_that_does_not_say_how_long_an_excuse_lasts_cannot_vouch_for_it(
+    locked: tuple, tmp_path: Path
+) -> None:
+    """Seen in review: a lock written by 0.1.0 holds no last day, so against it a last day could be moved on
+    in the very change that writes the lock again. That one change now needs someone to approve it."""
+    loaded, results, _ = locked
+    case_file = loaded[0].path / "case.toml"
+    excused = f'[known_defect]\nurl = "{DEFECT}"\nexpires = "2027-01-10"\n\n[task]'
+    case_file.write_text(case_file.read_text().replace("[task]", excused))
+    lock = tmp_path / "from-0.1.0.lock.json"
+    policy.write_lock(lock, reload(loaded), TODAY)
+    old = json.loads(lock.read_text())
+    for entry in old["cases"].values():
+        del entry["excused_until"]
+    lock.write_text(json.dumps(old))
+
+    found = unmet(policy.Policy(baseline=policy.read_lock(lock)), reload(loaded), results)
+
+    assert [problem.split(":")[0] for problem in found] == [
+        "excused by a known defect, in a baseline that does not say until when"
+    ]
+    assert loaded[0].id in found[0]

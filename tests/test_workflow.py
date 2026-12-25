@@ -36,6 +36,7 @@ ROOT = Path(__file__).parent.parent
 LOCK_CHECK = "The lock file in this pull request lists exactly its cases"
 REPLAY = "Replay every case against the graders in this pull request"
 COMPARE = "What changed between the two"
+NEW_TASKS = "Tasks this pull request adds must come with a case"
 STEP_TIMEOUT_SEC = 120
 GIT_IDENTITY = {
     "GIT_AUTHOR_NAME": "A. Contributor",
@@ -538,3 +539,52 @@ def test_a_pull_request_that_touches_no_task_and_no_case_skips_the_replay(benchm
     run = run_workflow(repo, tmp_path)
 
     assert (run.relevant, run.steps, run.failed) == (False, {}, False)
+
+
+def test_a_task_folder_named_across_two_lines_cannot_pass_for_two_tasks_that_have_cases(
+    benchmark: Callable, tmp_path: Path
+) -> None:
+    """Seen in review: the names are written one to a line, so a folder called `csv-dedupe<line break>csv-dedupe`
+    read as a task that already has cases, and the new task needed none."""
+    repo = benchmark()
+    new_task = demo.EXAMPLES / "tasks" / "ini-merge"
+    pull_request(repo, lambda repo: shutil.copytree(new_task, repo / "tasks" / "csv-dedupe\ncsv-dedupe"))
+
+    run = run_workflow(repo, tmp_path)
+
+    assert run.failed and run.steps[NEW_TASKS] != 0 and REPLAY not in run.steps
+
+
+def test_a_folder_that_takes_the_place_of_a_file_is_a_new_task(benchmark: Callable, tmp_path: Path) -> None:
+    """Seen in review: the base branch had something of that name, which was all that was asked."""
+    repo = benchmark(prepare=lambda repo: (repo / "tasks" / "later").write_text("soon\n"))
+
+    def replace(repo: Path) -> None:
+        (repo / "tasks" / "later").unlink()
+        shutil.copytree(demo.EXAMPLES / "tasks" / "ini-merge", repo / "tasks" / "later")
+
+    pull_request(repo, replace)
+
+    run = run_workflow(repo, tmp_path)
+
+    assert (run.failed, run.steps[REPLAY]) == (True, 2)
+    assert (run.temp / "required-tasks").read_text() == "later\n"
+
+
+def test_a_file_added_beside_the_task_folders_is_not_a_task(benchmark: Callable, tmp_path: Path) -> None:
+    repo = benchmark()
+    pull_request(repo, lambda repo: (repo / "tasks" / "README.md").write_text("The tasks.\n"))
+
+    run = run_workflow(repo, tmp_path)
+
+    assert (run.relevant, run.failed) == (True, False)
+    assert (run.temp / "required-tasks").read_text() == ""
+
+
+def test_the_pull_request_does_not_choose_the_version_of_uv() -> None:
+    """Seen in review, and not executed here: with no version given, the action that installs uv looks for
+    one in the checkout's own `uv.toml` and `pyproject.toml` (its README, read on 26 Dec 2026)."""
+    steps = WORKFLOW["jobs"]["replay"]["steps"]
+    (setup,) = [step for step in steps if str(step.get("uses", "")).startswith("astral-sh/setup-uv@")]
+
+    assert re.fullmatch(r"\d+\.\d+\.\d+", setup["with"]["version"])
