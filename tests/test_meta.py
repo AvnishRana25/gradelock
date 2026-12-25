@@ -167,14 +167,14 @@ def test_the_exported_copy_keeps_the_verdicts_and_drops_what_is_private(record: 
     ],
 )
 def test_the_exported_copy_names_no_folder_on_this_machine(record: dict, command: str, shared: str) -> None:
-    arguments = ["--ve", "CACHE=/var/cache/my uv", "--index=https://example.test/simple/"]
+    arguments = ["--ve", "CACHE=/var/cache/my uv", "--index=https://example.test/simple/", "-o/srv/client-x/jobs"]
 
     exported = meta.export({**record, "harbor": {"command": command, "version": None, "args": arguments}})
 
     assert exported["harbor"] == {
         "command": shared,
         "version": None,
-        "args": ["--ve", "CACHE=my uv", "--index=https://example.test/simple/"],
+        "args": ["--ve", "CACHE=my uv", "--index=https://example.test/simple/", "-ojobs"],
     }
 
 

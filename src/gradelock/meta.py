@@ -20,6 +20,7 @@ URL_LOGIN = re.compile(r"://[^/@\s]+@")
 PINNED_HARBOR = re.compile(r"harbor==([0-9][\w.]*)")
 # The folders leading up to a file name, as in /Users/someone/tools/harbor. A URL's slashes are left alone.
 FOLDERS = re.compile(r"(?<![\w.~:/])/(?:[^/]+/)+")
+GLUED_FLAG = re.compile(r"^(-[A-Za-z])(/.*)$")
 GIT_TIMEOUT_SEC = 30
 # What a shared copy keeps. Anything not listed here is dropped, so a new field is private until someone decides.
 SHARED_TOP = ("schema_version", "started_at", "finished_at", "duration_sec", "gradelock", "harbor", "host")
@@ -114,6 +115,12 @@ def taskset(path: Path, ref: str | None) -> dict[str, object]:
     return {"path": str(path), "ref": ref, "commit": commit, "dirty": None if status is None else bool(status)}
 
 
+def _without_folders(word: str) -> str:
+    """One word of a command line with the folders leading up to any file name removed."""
+    glued = GLUED_FLAG.match(word)  # -o/some/where/file: the flag and its value written as one word
+    return glued.group(1) + FOLDERS.sub("", glued.group(2)) if glued else FOLDERS.sub("", word)
+
+
 def _shared_run(run: Mapping[str, object]) -> dict[str, object]:
     seen = run["observation"]
     statuses = [status if status in SHARED_TEST_STATUSES else "other" for _, status in seen["tests"]]
@@ -140,8 +147,8 @@ def export(record: Mapping[str, object]) -> dict[str, object]:
         # A command or an argument can name a file anywhere on this machine. Only the file's own name is kept.
         "harbor": {
             **harbor,
-            "command": shlex.join(FOLDERS.sub("", word) for word in shlex.split(str(harbor["command"]))),
-            "args": [FOLDERS.sub("", str(argument)) for argument in harbor["args"]],
+            "command": shlex.join(_without_folders(word) for word in shlex.split(str(harbor["command"]))),
+            "args": [_without_folders(str(argument)) for argument in harbor["args"]],
         },
         "taskset": {**source, "path": Path(str(source["path"])).name},
         "results": [
