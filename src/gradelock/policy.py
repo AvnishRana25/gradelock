@@ -25,6 +25,7 @@ UPDATE_HINT = (
 )
 
 Inventory = Mapping[str, Mapping[str, object]]
+CONTEXT_KEY = "context_sha256"
 
 
 class PolicyError(Exception):
@@ -57,6 +58,9 @@ def inventory(cases: Sequence[Case], today: date) -> dict[str, dict[str, object]
             "content_sha256": case.content_sha256,
             "known_defect": bool(case.exemption(today)),
             "enforced": case.enforced(today),
+            # Not signed by the review, so it is watched here: a change can rewrite a case's [context] to match
+            # a task it has just altered, and only a baseline someone else approved will notice.
+            CONTEXT_KEY: context.fingerprint(case.context) if case.context is not None else None,
         }
         for case in cases
     }
@@ -91,7 +95,13 @@ def lock_drift(path: Path, cases: Sequence[Case], today: date) -> tuple[str, ...
     changing: empty the file in one change, and the next change has nothing to answer to.
     """
     locked, current = read_lock(path), inventory(cases, today)
-    return tuple(sorted(name for name in {*locked, *current} if locked.get(name) != current.get(name)))
+
+    def known_then(name: str) -> dict[str, object] | None:
+        """The case's entry now, without what a lock written before 0.2.0 does not record."""
+        entry, then = current.get(name), locked.get(name) or {}
+        return entry and {key: value for key, value in entry.items() if key != CONTEXT_KEY or key in then}
+
+    return tuple(sorted(name for name in {*locked, *current} if locked.get(name) != known_then(name)))
 
 
 def _is_case(result: replay.CaseResult) -> bool:
@@ -153,6 +163,12 @@ def _baseline_problems(baseline: Inventory, current: Inventory, selected: set[st
             if current[name]["enforced"] and not by_a_person.items() <= current[name].items() and name not in changed
         ],
         "enforced in the baseline and left out of this run": [name for name in was_enforced if name not in selected],
+        # A baseline written before 0.2.0 holds no context: not recorded then, so nothing to set this one against.
+        "run settings on record (its [context]) changed since the baseline": [
+            name
+            for name in both
+            if CONTEXT_KEY in baseline[name] and baseline[name][CONTEXT_KEY] != current[name][CONTEXT_KEY]
+        ],
     }
     return [f"{what}: {_listed(names)}; {UPDATE_HINT}" for what, names in found.items() if names]
 

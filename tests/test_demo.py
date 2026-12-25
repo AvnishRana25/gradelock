@@ -47,6 +47,27 @@ def test_the_recorded_demo_shows_every_kind_of_result(tmp_path: Path, capsys: py
     assert sum(change["change"] == "regression" for change in changes["changes"]) == 3 and changes["exit_code"] == 1
 
 
+def test_a_recording_played_back_is_never_passed_off_as_a_trial_run_now(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The weak grader's FAIL is confirmed by playing one recording a second time. That must be said."""
+    out = tmp_path / "demo"
+    main(["demo", "--out", str(out), "--task", "csv-dedupe"])
+
+    (results_file,) = (out / "runs" / "weak").glob("*/results.json")
+    record = json.loads(results_file.read_text())
+
+    failed = next(row for row in record["results"] if row["status"] == replay.FAIL)
+    assert (failed["distribution"]["runs"], failed["distribution"]["recorded"]) == (2, 2)
+    assert all(run["observation"]["recorded"] for row in record["results"] for run in row["runs"])
+    assert record["execution"]["recorded_runs"] == record["execution"]["runs_made"] == 5
+    told = capsys.readouterr().out
+    assert "(5 runs, 5 of them recordings played back and not trials run now; a recording played again" in told
+    capsys.readouterr()
+    assert main(["export", str(results_file)]) == 0
+    assert '"recorded": true' in capsys.readouterr().out  # and an export still says so
+
+
 def test_the_recorded_demo_can_run_on_one_task(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     out = tmp_path / "demo"
 

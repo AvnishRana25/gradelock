@@ -165,6 +165,8 @@ def _how_it_was_run(
             "repeat": args.repeat,
             "max_runs": args.max_runs,
             "runs_made": sum(len(result.runs) for result in results),
+            # Of those, recordings a stand-in played back. A gate that means anything has none.
+            "recorded_runs": sum(run.observation.recorded for result in results for run in result.runs),
             "require_test_evidence": args.require_test_evidence,
             "require_complete_reports": args.require_complete_reports,
             "require_target_evidence": args.require_target_evidence,

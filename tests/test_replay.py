@@ -360,6 +360,7 @@ def test_repeat_runs_every_solution_that_many_times_even_when_nothing_is_surpris
         "rejected": 3,
         "undetermined": 0,
         "infrastructure_failures": 0,
+        "recorded": 0,
     }
     assert replay.distribution(reference.runs)["accepted"] == 3
 
@@ -376,6 +377,7 @@ def test_one_disagreeing_run_among_the_repeats_is_flaky_and_counted(replayed: Ca
         "rejected": 4,
         "undetermined": 0,
         "infrastructure_failures": 0,
+        "recorded": 0,
     }
     assert "runs disagreed (reject, accept, reject, reject, reject)" in result.reason
     assert replay.exit_code([result]) == replay.EXIT_UNDETERMINED

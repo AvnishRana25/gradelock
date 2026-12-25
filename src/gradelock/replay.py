@@ -126,6 +126,8 @@ def distribution(runs: Sequence[Run]) -> dict[str, int]:
         "rejected": sum(run.verdict == REJECT for run in runs),
         "undetermined": sum(run.verdict == UNDETERMINED for run in runs),
         "infrastructure_failures": sum(run.evidence == harbor.INFRASTRUCTURE_FAILURE for run in runs),
+        # Recordings played back, not trials run now. However many, they are one trial seen that many times.
+        "recorded": sum(run.observation.recorded for run in runs),
     }
 
 

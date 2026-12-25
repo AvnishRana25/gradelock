@@ -152,6 +152,7 @@ def test_a_record_holds_what_is_needed_to_repeat_the_run(record: dict) -> None:
         "rejected": 0,
         "undetermined": 0,
         "infrastructure_failures": 0,
+        "recorded": 0,
     }
     assert [run["evidence"] for run in result["runs"]] == ["verified"] * 3
     assert all(run["observation"]["started_at"].endswith("Z") for run in result["runs"])

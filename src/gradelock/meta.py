@@ -136,6 +136,7 @@ def _shared_run(run: Mapping[str, object]) -> dict[str, object]:
         "verdict": run["verdict"],
         "evidence": run["evidence"],
         **{key: seen[key] for key in SHARED_OBSERVATION},
+        "recorded": seen.get("recorded", False),  # a recording played back; not known to records before 0.2.0
         "tests": {status: statuses.count(status) for status in sorted(set(statuses))},
     }
 

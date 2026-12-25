@@ -27,6 +27,7 @@ from typing import NamedTuple
 from gradelock.cases import CASE_FILE, MAX_TEST_ID_CHARS
 
 DEFAULT_HARBOR = "uvx --from harbor==0.31.0 harbor"
+RECORDED_MARK = "recorded_trial"  # the key a stand-in sets to true in result.json when it plays a recording back
 # Harbor enforces each task's own build, solution and grader timeouts. This only stops a hung harness.
 HARBOR_TIMEOUT_SEC = 3600.0
 OUTPUT_TAIL_CHARS = 500
@@ -91,6 +92,9 @@ class Observation:
     never_started: bool = False  # Harbor left no trial folder at all: the harness's trouble, not the task's
     error_kind: str = ""  # which kind of failure `error` describes; empty when there is a reward
     started_at: str = ""  # when the trial was started, in UTC; empty for a trial that was not run here
+    # Written by a stand-in that plays a recorded trial back (gradelock.playback), not run now. Playing one
+    # recording twice is one trial seen twice: it is never an independent confirmation.
+    recorded: bool = False
 
 
 class Judgement(NamedTuple):
@@ -262,8 +266,20 @@ def _read_exit_code(path: Path, solution_failed: bool) -> int:
     return code or (UNKNOWN_EXIT_CODE if solution_failed else 0)
 
 
+def _played_back(job_dir: Path) -> bool:
+    """Whether the trial under `job_dir` says of itself that it is a recording played back."""
+    try:
+        return any(json.loads(path.read_text()).get(RECORDED_MARK) is True for path in job_dir.glob("*/result.json"))
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 def read_trial(job_dir: Path, seconds: float, harbor_output: str) -> Observation:
-    """Read the single trial Harbor wrote under `job_dir`."""
+    """Read the single trial Harbor wrote under `job_dir`, and note whether it was run now or played back."""
+    return dataclasses.replace(_read_trial(job_dir, seconds, harbor_output), recorded=_played_back(job_dir))
+
+
+def _read_trial(job_dir: Path, seconds: float, harbor_output: str) -> Observation:
     results = sorted(job_dir.glob("*/result.json"))
     if len(results) != 1:
         tail = printable(" ".join(harbor_output.split())[-OUTPUT_TAIL_CHARS:], OUTPUT_TAIL_CHARS)

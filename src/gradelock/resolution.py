@@ -14,25 +14,36 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from gradelock import expectation, harbor, records, replay
+from gradelock import context, expectation, harbor, records, replay
 from gradelock.cases import CURRENT, Case, CaseError
 
 
-def _task_problem(case: Case, record: Mapping[str, object]) -> str:
+def _task_problem(case: Case, record: Mapping[str, object], row: Mapping[str, object]) -> str:
     task = record["tasks"].get(case.task, {})
     if not task.get("tests_sha256"):
         return "that run does not record which grader it ran (no digest of the task's tests)"
     for key, part in (("instruction_sha256", "instruction"), ("environment_sha256", "environment")):
         if task.get(key) != getattr(case, key):
             return f"that run was of a task with another {part} than the one this case records"
+    # Run settings that were not on record, or cannot be known, are not held against the run: only a known change.
+    ran_under, on_record = task.get("context_sha256"), case.context
+    moved_on = ran_under and on_record is not None and context.fingerprint(on_record) != ran_under
+    if row.get("context") == context.CHANGED or moved_on:
+        return (
+            "that run was made under run settings that are not the ones this case has on record. Acknowledge "
+            "them with `gradelock cases revalidate` and replay the case again"
+        )
     return ""
 
 
 def _quality_problem(case: Case, row: Mapping[str, object]) -> str:
     """Why the runs behind the row are too weak to close a defect on; empty when they are not."""
     runs = row.get("runs") or []
-    if len(runs) < replay.RUNS_NEEDED_FOR_A_SURPRISE:
-        return f"that run holds fewer than {replay.RUNS_NEEDED_FOR_A_SURPRISE} runs of the case"
+    # A recording played back twice is one trial seen twice, and confirms nothing.
+    fresh = [run for run in runs if not (run.get("observation") or {}).get("recorded")]
+    if len(fresh) < replay.RUNS_NEEDED_FOR_A_SURPRISE:
+        played = f" ({len(runs) - len(fresh)} were recordings played back)" if len(fresh) < len(runs) else ""
+        return f"that run holds fewer than {replay.RUNS_NEEDED_FOR_A_SURPRISE} runs of the case made afresh{played}"
     weak = sorted({str(run.get("evidence")) for run in runs} - {harbor.VERIFIED})
     if weak:
         return f"its verdict does not rest on a complete test report in every run (evidence: {', '.join(weak)})"
@@ -67,7 +78,7 @@ def _problem(case: Case, record: Mapping[str, object], row: Mapping[str, object]
             "that run is of a different revision of this case: its solution, its files or its claim have changed "
             "since. Replay the case as it is now"
         )
-    return _task_problem(case, record) or _quality_problem(case, row)
+    return _task_problem(case, record, row) or _quality_problem(case, row)
 
 
 def evidence(case: Case, record: Mapping[str, object], results_sha256: str) -> dict[str, str]:
@@ -86,6 +97,7 @@ def evidence(case: Case, record: Mapping[str, object], results_sha256: str) -> d
         "revision": commit if isinstance(commit, str) else "",
         "results_sha256": results_sha256,
         "tests_sha256": str(record["tasks"][case.task]["tests_sha256"]),
+        "context_sha256": str(record["tasks"][case.task].get("context_sha256") or ""),
         "target_evidence": str(row.get("target_evidence") or ""),
         "verdict_engine": str(replay.VERDICT_ENGINE),
     }

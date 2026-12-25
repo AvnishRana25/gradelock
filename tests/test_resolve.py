@@ -89,6 +89,7 @@ def test_the_whole_life_of_a_known_defect_when_the_case_changes_on_the_way(
         "content_sha256": case.content_sha256,
         "results_sha256": hashlib.sha256(new_evidence.read_bytes()).hexdigest(),
         "tests_sha256": json.loads(new_evidence.read_text())["tasks"][TASK_NAME]["tests_sha256"],
+        "context_sha256": json.loads(new_evidence.read_text())["tasks"][TASK_NAME]["context_sha256"],
         "target_evidence": "outcome_verified",
         "verdict_engine": str(replay.VERDICT_ENGINE),
     }
@@ -138,6 +139,10 @@ def test_a_manual_resolution_is_recorded_as_a_persons_word_and_nothing_more(
     }
 
 
+def played_back(run: dict) -> dict:
+    return {**run, "observation": {**run["observation"], "recorded": True}}
+
+
 def spoiled(record: dict, **row_changes: object) -> dict:
     rows = [{**row, **row_changes} if row["case_id"] == CASE_ID else row for row in record["results"]]
     return {**record, "results": rows}
@@ -168,6 +173,8 @@ def spoiled(record: dict, **row_changes: object) -> dict:
             "complete test report",
         ),
         (lambda r: spoiled(r, runs=r["results"][-1]["runs"][:1], distribution={"runs": 1}), "fewer than 2 runs"),
+        (lambda r: spoiled(r, runs=[played_back(run) for run in r["results"][-1]["runs"]]), "recordings played back"),
+        (lambda r: spoiled(r, context="changed"), "not the ones this case has on record"),
     ],
     ids=[
         "the case is not in it",
@@ -183,6 +190,8 @@ def spoiled(record: dict, **row_changes: object) -> dict:
         "older verdict rules",
         "weak evidence",
         "one run",
+        "a recording played back, however often",
+        "other run settings",
     ],
 )
 def test_evidence_that_is_not_about_this_case_as_it_is_now_is_refused(
@@ -226,6 +235,30 @@ def test_no_run_speaks_for_a_case_whose_review_does_not_stand(
 
     assert "its review is changed" in capsys.readouterr().err
     assert resolution(cases_dir) == {}
+
+
+def test_evidence_made_under_run_settings_the_case_has_since_left_is_refused(
+    known_defect: tuple[Path, Path, list[str]],
+    replay_args: Callable,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Not recorded is not held against a run; settings known to differ are."""
+    taskset, cases_dir, resolve = known_defect
+    fix_the_grader(taskset)
+    acknowledge = ["cases", "revalidate", str(cases_dir), "--taskset", str(taskset), "--by", "A. Maintainer"]
+    main(replay_args(cases_dir, taskset))  # the case records no run settings yet
+    before = results_files(tmp_path)[-1]
+    task_toml = taskset / "tasks" / TASK_NAME / "task.toml"
+    task_toml.write_text(task_toml.read_text().replace("memory_mb = 256", "memory_mb = 64"))
+    assert main(acknowledge) == replay.EXIT_OK
+    capsys.readouterr()
+
+    assert main([*resolve, "--results", str(before)]) == 2
+    assert "not the ones this case has on record" in capsys.readouterr().err
+    main(replay_args(cases_dir, taskset))
+    assert main([*resolve, "--results", str(results_files(tmp_path)[-1])]) == replay.EXIT_OK
+    assert len(resolution(cases_dir)["context_sha256"]) == 64
 
 
 def test_a_case_that_names_tests_is_resolved_only_on_evidence_through_those_tests(

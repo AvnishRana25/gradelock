@@ -203,7 +203,44 @@ def test_cases_that_match_the_baseline_meet_it(locked: tuple) -> None:
         "content_sha256": loaded[0].content_sha256,
         "known_defect": False,
         "enforced": True,
+        "context_sha256": None,  # these cases record no run settings
     }
+
+
+def record_settings(case: cases.Case, memory_mb: str) -> None:
+    case_file = case.path / "case.toml"
+    text = case_file.read_text().split("\n[context]")[0]
+    case_file.write_text(f'{text}\n[context]\nenvironment_memory_mb = "{memory_mb}"\n')
+
+
+def test_run_settings_rewritten_since_the_baseline_are_noticed(locked: tuple, tmp_path: Path) -> None:
+    """A case's [context] is not signed by its review. A change that alters the task and the context
+    together would otherwise acknowledge itself."""
+    loaded, results, _ = locked
+    record_settings(loaded[0], "256")
+    lock = tmp_path / "with-context.lock.json"
+    policy.write_lock(lock, reload(loaded), TODAY)
+    assert unmet(policy.Policy(baseline=policy.read_lock(lock)), reload(loaded), results) == ()
+
+    record_settings(loaded[0], "64")
+
+    (problem,) = unmet(policy.Policy(baseline=policy.read_lock(lock)), reload(loaded), results)
+    assert problem.startswith("run settings on record (its [context]) changed since the baseline:")
+    assert loaded[0].id in problem and reload(loaded)[0].review_state == cases.CURRENT
+    assert policy.lock_drift(lock, reload(loaded), TODAY) == (loaded[0].id,)
+
+
+def test_a_baseline_written_before_0_2_0_holds_no_run_settings_and_is_not_called_changed(locked: tuple) -> None:
+    """Not recorded then is not the same as different now."""
+    loaded, results, lock = locked
+    old = json.loads(lock.read_text())
+    for entry in old["cases"].values():
+        del entry["context_sha256"]
+    lock.write_text(json.dumps(old))
+    record_settings(loaded[0], "256")
+
+    assert policy.lock_drift(lock, reload(loaded), TODAY) == ()
+    assert unmet(policy.Policy(baseline=policy.read_lock(lock)), reload(loaded), results) == ()
 
 
 def test_a_case_removed_since_the_baseline_is_noticed(locked: tuple) -> None:

@@ -19,6 +19,7 @@ CHANGE_HEADERS = ("case", "base", "head", "change")
 COVERAGE_ORDER = ("reviewed", "synthetic", "proposed", "retired", "known_defects", "stale", "skipped", "inconclusive")
 MAX_NOTE_CHARS = 2000
 NAMES_SHOWN = 8
+PLAYED_BACK = "a recording played again is the same trial, so a repeat of one confirms nothing"
 NO_CONTEXT = ("case records no execution context", "cases record no execution context")
 NO_CONTEXT_MEANS = " (a change to the task's run settings would not show; not recorded is not the same as changed)"
 CONTEXT_UNKNOWN = ("case's run settings are not known", "cases' run settings are not known")
@@ -119,6 +120,10 @@ def _summary(results: Sequence[replay.CaseResult]) -> str:
     made = sum(len(result.runs) for result in results)
     seconds = sum(run.observation.seconds for result in results for run in result.runs)
     statuses = ", ".join(f"{count} {status}" for status, count in counts.items()) or "no cases"
+    recorded = sum(run.observation.recorded for result in results for run in result.runs)
+    if recorded:
+        runs = f"{made} runs, {recorded} of them recordings played back and not trials run now; {PLAYED_BACK}"
+        return f"summary: {statuses} ({runs}, {seconds:.0f}s)"
     return f"summary: {statuses} ({made} Harbor runs, {seconds:.0f}s)"
 
 

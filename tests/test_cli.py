@@ -515,6 +515,7 @@ def test_repeat_and_required_test_evidence_reach_the_run_and_the_record(
         "repeat": 3,
         "max_runs": 0,
         "runs_made": 6,
+        "recorded_runs": 0,
         "require_test_evidence": True,
         "require_complete_reports": False,
         "require_target_evidence": False,
@@ -695,7 +696,9 @@ def test_a_known_defect_is_resolved_only_on_evidence_and_then_guards_against_its
     capsys.readouterr()
     assert main(replay_args(cases_dir, taskset, "--ci")) == replay.EXIT_REGRESSION
     assert "recorded as fixed by A. Maintainer" in capsys.readouterr().out
-    assert main(resolve) == 2  # and it cannot be resolved a second time
+    capsys.readouterr()
+    assert main([*resolve, "--manual", "--reason", "once more"]) == 2  # and it cannot be resolved a second time
+    assert "already resolved by A. Maintainer" in capsys.readouterr().err
 
 
 def test_resolve_refuses_a_results_file_it_cannot_read(
