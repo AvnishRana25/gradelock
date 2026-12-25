@@ -39,6 +39,7 @@ NO_POLICY = {
     "require_task": [],
     "require_both_claims": False,
     "baseline": None,
+    "require_target_evidence": False,
 }
 NOT_THE_SOLUTIONS_SETTINGS = ("verifier", "metadata")  # tables of task.toml that say nothing about how a solution runs
 
@@ -132,6 +133,7 @@ def _policy(args: argparse.Namespace) -> policy.Policy:
         require_tasks=tuple(args.require_task),
         require_both_claims=args.require_both_claims,
         baseline=policy.read_lock(args.baseline) if args.baseline else None,
+        require_target_evidence=args.require_target_evidence,
     )
 
 
@@ -156,6 +158,7 @@ def _how_it_was_run(
             "runs_made": sum(len(result.runs) for result in results),
             "require_test_evidence": args.require_test_evidence,
             "require_complete_reports": args.require_complete_reports,
+            "require_target_evidence": args.require_target_evidence,
             "enforce_all": args.enforce_all,
             "max_memory_mb": args.max_memory_mb,
         },
@@ -318,6 +321,12 @@ def _add_policy_options(command: argparse.ArgumentParser) -> None:
         "--require-both-claims",
         action="store_true",
         help="exit 2 unless every task that has a case has an enforced valid one and an enforced invalid one",
+    )
+    command.add_argument(
+        "--require-target-evidence",
+        action="store_true",
+        help="exit 2 unless every enforced case is graded correctly through tests it names itself: a case with "
+        "no [expectation] shows only that the reward came out right, not why",
     )
     command.add_argument(
         "--baseline", type=Path, help="exit 2 if a case in this `gradelock cases lock` file is gone, changed or weaker"

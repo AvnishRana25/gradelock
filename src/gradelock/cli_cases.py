@@ -13,7 +13,7 @@ from gradelock.cases import load_case, load_cases
 from gradelock.cli_common import SHOWN_CHARS, fail
 
 LOCK_FILE = "gradelock.lock.json"
-CASE_LIST_HEADERS = ("case", "claim", "status", "review", "enforced", "reviewed by", "known defect")
+CASE_LIST_HEADERS = ("case", "claim", "status", "review", "enforced", "names tests", "reviewed by", "known defect")
 
 
 def _cases_list(args: argparse.Namespace) -> int:
@@ -26,6 +26,7 @@ def _cases_list(args: argparse.Namespace) -> int:
             case.review_status,
             case.review_state,
             "yes" if case.enforced(today) else "no",
+            str(len(case.expectation.names())) if case.expectation else "-",
             harbor.printable(case.reviewed_by) or "-",
             ("resolved" if case.resolved_by else "active" if case.exemption(today) else "expired")
             if case.known_defect
@@ -80,6 +81,8 @@ def _cases_review(args: argparse.Namespace) -> int:
     print(f"  requirement:   {harbor.printable(case.requirement, SHOWN_CHARS)}")
     print(f"  justification: {harbor.printable(case.justification.strip(), SHOWN_CHARS)}")
     print(f"  files:         {harbor.printable(', '.join(name for name in files if name != 'case.toml'), SHOWN_CHARS)}")
+    for key, names in case.expectation.signed().items():
+        print(f"  {(key + ':').ljust(14)} {harbor.printable(json.dumps(names), SHOWN_CHARS)}")
     signed = casefile.review_case(case.path, date.today(), args.reviewer or "", args.notes, args.synthetic, task_dir)
     moved = (signed.instruction_sha256, signed.environment_sha256) != (case.instruction_sha256, case.environment_sha256)
     if moved:

@@ -360,7 +360,8 @@ def test_ci_passes_when_an_enforced_case_is_graded_correctly(
     assert main(replay_args(cases_dir, taskset, "--ci", "--min-enforced", "1", "--require-task", TASK_NAME)) == 0
 
     assert (
-        "coverage: 1 enforced, 1 of them graded correctly; 1 selected of 1 found: 1 reviewed" in capsys.readouterr().out
+        "coverage: 1 enforced, 1 of them graded correctly (0 through tests the case names); 1 selected of 1 found: "
+        "1 reviewed" in capsys.readouterr().out
     )
     assert saved_results(tmp_path)["policy_problems"] == []
 
@@ -516,6 +517,7 @@ def test_repeat_and_required_test_evidence_reach_the_run_and_the_record(
         "runs_made": 6,
         "require_test_evidence": True,
         "require_complete_reports": False,
+        "require_target_evidence": False,
         "enforce_all": False,
         "max_memory_mb": 0.0,
     }
@@ -607,7 +609,7 @@ def test_cases_list_shows_what_each_review_is_worth_now(
     assert main(["cases", "list", str(cases_dir)]) == 0
 
     rows = {line.split()[0]: line.split()[1:] for line in capsys.readouterr().out.splitlines() if "/" in line}
-    assert rows[f"{TASK_NAME}/current"] == ["invalid", "reviewed", "current", "yes", "A.", "Reviewer", "-"]
+    assert rows[f"{TASK_NAME}/current"] == ["invalid", "reviewed", "current", "yes", "-", "A.", "Reviewer", "-"]
     assert rows[f"{TASK_NAME}/draft"][1:4] == ["proposed", "unreviewed", "no"]
     assert rows[f"{TASK_NAME}/edited"][1:4] == ["reviewed", "changed", "no"]
     assert rows[f"{TASK_NAME}/legacy"][1:4] == ["reviewed", "legacy", "no"]
@@ -1014,3 +1016,58 @@ def test_a_skipped_test_is_reported_and_only_fails_the_run_when_complete_reports
     assert [row["outcome"] for row in strict["results"]] == [replay.INCONCLUSIVE, replay.INCONCLUSIVE]
     assert strict["execution"]["require_complete_reports"] is True
     assert "complete test report is required" in capsys.readouterr().out
+
+
+SEES_NEITHER_FILE = "#!/bin/bash\ntrue\n"
+STOPS_EARLY = GRADE_BOTH_FILES + "# stop at the first failure\n"
+MUST_FAIL_B = '[expectation]\nrequired_fail = ["test.sh::b"]\n'
+
+
+def test_a_rejection_that_never_reached_the_test_for_the_requirement_passed_every_strict_flag_before(
+    make_task: Callable, make_case: Callable, replay_args: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The reference passes a and b. The case's run fails a, and the test for b never appears."""
+    taskset = make_task(grader=STOPS_EARLY)
+    strict = ("--ci", "--require-reviewed", "--require-test-evidence")
+    unnamed = make_case("no-b", "invalid", SEES_NEITHER_FILE, taskset, cases="unnamed")
+    named = make_case("no-b", "invalid", SEES_NEITHER_FILE, taskset, cases="named", extra=MUST_FAIL_B)
+
+    assert main(replay_args(unnamed, taskset, *strict)) == replay.EXIT_OK  # as in 0.1.0: only the outcome is checked
+    outcome_only = saved_results(tmp_path)["results"][-1]
+    assert main(replay_args(unnamed, taskset, *strict, "--require-target-evidence")) == replay.EXIT_UNDETERMINED
+    assert "no-b" in saved_results(tmp_path)["policy_problems"][0]
+    assert main(replay_args(named, taskset, *strict)) == replay.EXIT_UNDETERMINED
+    named_row = saved_results(tmp_path)["results"][-1]
+
+    assert outcome_only["runs"][0]["observation"]["tests"] == [["test.sh::a", "failed"]]
+    assert (outcome_only["outcome"], outcome_only["target_evidence"]) == ("correct_reject", "outcome_verified")
+    assert (named_row["outcome"], named_row["target_evidence"]) == ("inconclusive", "required_test_missing")
+    assert "required test missing" in capsys.readouterr().out
+
+
+def test_a_rejection_through_the_named_test_meets_the_strictest_requirement(
+    make_task: Callable, make_case: Callable, replay_args: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    taskset = make_task()
+    cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset, extra=MUST_FAIL_B)
+    strict = ("--ci", "--require-reviewed", "--require-test-evidence", "--require-target-evidence")
+
+    assert main(replay_args(cases_dir, taskset, *strict)) == replay.EXIT_OK
+
+    saved = saved_results(tmp_path)
+    assert saved["results"][-1]["target_evidence"] == "requirement_verified"
+    assert saved["coverage"]["requirement_verified"] == 1
+    assert "1 through tests the case names" in capsys.readouterr().out
+    assert main(["cases", "list", str(cases_dir)]) == replay.EXIT_OK
+    assert "names tests" in capsys.readouterr().out
+
+
+def test_a_review_shows_the_tests_the_reviewer_is_signing_for(
+    make_task: Callable, make_case: Callable, capsys: pytest.CaptureFixture[str]
+) -> None:
+    taskset = make_task()
+    cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset, status="proposed", extra=MUST_FAIL_B)
+
+    assert main(["cases", "review", str(cases_dir), f"{TASK_NAME}/only-a", "--reviewer", "A Person"]) == replay.EXIT_OK
+
+    assert 'required_fail: ["test.sh::b"]' in capsys.readouterr().out

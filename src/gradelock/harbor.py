@@ -24,7 +24,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import NamedTuple
 
-from gradelock.cases import CASE_FILE
+from gradelock.cases import CASE_FILE, MAX_TEST_ID_CHARS
 
 DEFAULT_HARBOR = "uvx --from harbor==0.31.0 harbor"
 # Harbor enforces each task's own build, solution and grader timeouts. This only stops a hung harness.
@@ -38,7 +38,6 @@ MAX_EXTRA_REPORTS = 10
 REPORT_SEPARATOR = ": "
 MAX_REPORT_BYTES = 5_000_000
 MAX_TEST_NAME_CHARS = 200  # of a test id when it is shown; its identity is never cut
-MAX_TEST_ID_CHARS = 2000  # a longer id is not an id: the report is not trusted
 SHOWN_DIGEST_CHARS = 8
 # The statuses the CTRF report format defines. Only passed and failed say that a test ran.
 PASSED, FAILED = "passed", "failed"

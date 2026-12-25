@@ -6,7 +6,8 @@ reject the second. Replaying a case gives one of these outcomes:
     correct_accept, correct_reject   the grader agrees with the claim
     false_accept, false_reject       the grader disagrees with the claim
     flaky                            repeated runs disagreed with each other
-    inconclusive                     runs finished, but without the evidence needed for a verdict
+    inconclusive                     runs finished, but without the evidence needed for a verdict, or the
+                                     verdict was not shown by the tests the case names
     infra_failure                    no run produced a reward at all
     stale                            the task, or the case itself, changed since the case was reviewed; not run
     unsupported                      this machine cannot run the task; not run
@@ -27,7 +28,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
-from gradelock import harbor
+from gradelock import expectation, harbor
 from gradelock.cases import RETIRED, VALID, Case, file_digest, tree_digest
 from gradelock.harbor import ACCEPT, REJECT, UNDETERMINED, Observation
 
@@ -90,6 +91,7 @@ class CaseResult:
     review_status: str
     runs: tuple[Run, ...]
     enforced: bool = False  # a trusted case with no exemption: a wrong verdict on it fails the run
+    target_evidence: str = ""  # what the runs are evidence of, apart from the verdict; see `expectation`
     review: Mapping[str, object] = field(default_factory=dict)  # who reviewed it, when, and what that is worth now
 
 
@@ -303,13 +305,19 @@ def _judge_case(
     )
     result = _judged(case.id, case.validity, exemption, enforce_all or case.trusted, runs, anticipated, repeat)
     history = _defect_history(case, exemption) if result.outcome in WRONG and not enforce_all else ""
+    target, told = expectation.assess(case.expectation, expected, runs, reference_tests)
+    # The grader agreed with the claim, but not through the tests the case names. That is no evidence that it
+    # checks what the case is about, and it is not a wrong verdict either.
+    if case.expectation and result.outcome in CORRECT and target != expectation.REQUIREMENT_VERIFIED:
+        result = dataclasses.replace(result, outcome=INCONCLUSIVE, status=UNDETERMINED)
     return dataclasses.replace(
         result,
-        reason=history + result.reason,
+        reason="; ".join(part for part in (told, history + result.reason) if part),
         known_defect=case.known_defect,
         review_status=case.review_status,
         enforced=case.enforced(today) and bool(runs),
         review=provenance(case),
+        target_evidence=target,
     )
 
 

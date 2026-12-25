@@ -9,9 +9,11 @@ The claim is made against the task's instruction, never against its grader. The 
 the thing under test, so a case does not pin it.
 
 A review signs a digest of everything the claim rests on: the solution files, the claim, its
-reason, and the instruction and environment it was judged against. Change any of them and
-the review no longer applies. The `[review]` table and the known-defect record are left out
-of the digest, so recording a review or resolving a defect does not undo the review.
+reason, the instruction and environment it was judged against, and the tests the case says
+must show the verdict (`[expectation]`), when it names any. Change any of them and the
+review no longer applies. The `[review]` table, the known-defect record and the recorded
+execution context are left out of the digest, so recording a review, resolving a defect or
+acknowledging a change of memory or timeout does not undo the review.
 """
 
 from __future__ import annotations
@@ -22,8 +24,8 @@ import os
 import re
 import tomllib
 import unicodedata
-from collections.abc import Collection
-from dataclasses import dataclass
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 
@@ -45,6 +47,11 @@ CHANGED = "changed"  # the content no longer matches the digest the review signe
 LEGACY = "legacy"  # reviewed under schema 1, which signed nothing
 UNREVIEWED = "unreviewed"
 SHA256_HEX_LENGTH = 64
+MAX_TEST_ID_CHARS = 2000  # a longer test id is not an id
+EXPECTATION_TABLE = "expectation"
+REQUIRED_FAIL, REQUIRED_FAIL_ANY = "required_fail", "required_fail_any"
+REQUIRED_PASS, REQUIRED_RUN = "required_pass", "required_run"
+EXPECTATION_KEYS = (REQUIRED_FAIL, REQUIRED_FAIL_ANY, REQUIRED_PASS, REQUIRED_RUN)
 # Folder names become file paths, Harbor job names and git arguments, so they are kept plain.
 SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 RESERVED_CASE_NAME = "reference"  # the task's own solution is run under this name
@@ -56,6 +63,36 @@ REVIEW_PROBLEMS = {
 
 class CaseError(Exception):
     """A case file is missing something, or says something this version does not understand."""
+
+
+@dataclass(frozen=True)
+class Expectation:
+    """The tests a case says must show its verdict. Empty when the case names none: only the outcome is checked."""
+
+    required_fail: tuple[str, ...] = ()  # each must have run and failed
+    required_fail_any: tuple[tuple[str, ...], ...] = ()  # groups: at least one test of each must have run and failed
+    required_pass: tuple[str, ...] = ()  # each must have run and passed
+    required_run: tuple[str, ...] = ()  # each must have run, whatever it showed
+
+    def names(self) -> tuple[str, ...]:
+        grouped = (name for group in self.required_fail_any for name in group)
+        return tuple(dict.fromkeys((*self.required_fail, *grouped, *self.required_pass, *self.required_run)))
+
+    def __bool__(self) -> bool:
+        return bool(self.names())
+
+    def signed(self) -> dict[str, object]:
+        """What a review signs of it. The order the names were written in is not part of it."""
+        fields = {
+            REQUIRED_FAIL: sorted(self.required_fail),
+            REQUIRED_FAIL_ANY: sorted(sorted(group) for group in self.required_fail_any),
+            REQUIRED_PASS: sorted(self.required_pass),
+            REQUIRED_RUN: sorted(self.required_run),
+        }
+        return {key: value for key, value in fields.items() if value}
+
+
+NO_EXPECTATION = Expectation()
 
 
 @dataclass(frozen=True)
@@ -80,6 +117,7 @@ class Case:
     content_sha256: str  # the digest of the case as it is on disk now
     instruction_sha256: str  # the instruction the claim was judged against
     environment_sha256: str  # the environment the solution was written for
+    expectation: Expectation = field(default=NO_EXPECTATION)  # the tests that must show the verdict, if any are named
 
     @property
     def review_state(self) -> str:
@@ -148,10 +186,12 @@ def claim_digest(
     instruction_sha256: str,
     environment_sha256: str,
     files_sha256: str,
+    expectation: Mapping[str, object] | None = None,
 ) -> str:
     """The digest a review signs: the claim and everything it rests on, and nothing about the review itself.
 
     The case's own name is part of it, so a copy of a reviewed case under another name is not a reviewed case.
+    A case that names no test signs exactly what it signed before expectations existed.
     """
     claim = {
         "format": DIGEST_FORMAT,
@@ -163,6 +203,7 @@ def claim_digest(
         "instruction_sha256": instruction_sha256,
         "environment_sha256": environment_sha256,
         "files_sha256": files_sha256,
+        **({EXPECTATION_TABLE: expectation} if expectation else {}),
     }
     return hashlib.sha256(json.dumps(claim, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
@@ -222,6 +263,63 @@ def _known_defect(data: dict[str, object], case_file: Path) -> tuple[str, str]:
     return _text(data, case_file, "known_defect.url").strip(), _optional_date(data, case_file, "known_defect.expires")
 
 
+def _test_ids(value: object, where: str, key: str) -> tuple[str, ...]:
+    if not isinstance(value, list):
+        raise CaseError(f"{where}: {EXPECTATION_TABLE}.{key} must be a list of test ids")
+    for name in value:
+        if not isinstance(name, str) or not name.strip() or len(name) > MAX_TEST_ID_CHARS:
+            limit = f"text of 1 to {MAX_TEST_ID_CHARS} characters, written as the grader's report lists them"
+            raise CaseError(f"{where}: {EXPECTATION_TABLE}.{key} holds something else than test ids, which are {limit}")
+    twice = sorted({name for name in value if value.count(name) > 1})
+    if twice:
+        raise CaseError(f"{where}: {EXPECTATION_TABLE}.{key} names {twice[0]!r} twice")
+    return tuple(value)
+
+
+def _groups(value: object, where: str) -> tuple[tuple[str, ...], ...]:
+    """One group written as a list of ids, or several written as a list of such lists."""
+    if isinstance(value, list) and value and all(isinstance(group, list) for group in value):
+        groups = tuple(_test_ids(group, where, REQUIRED_FAIL_ANY) for group in value)
+    elif isinstance(value, list) and not any(isinstance(group, list) for group in value):
+        groups = (_test_ids(value, where, REQUIRED_FAIL_ANY),)
+    else:
+        groups = ((),)
+    if not all(groups):
+        raise CaseError(
+            f"{where}: {EXPECTATION_TABLE}.{REQUIRED_FAIL_ANY} must be a list of test ids, or a list of groups of them"
+        )
+    return groups
+
+
+def parse_expectation(table: object, validity: str, where: object) -> Expectation:
+    """Read an `[expectation]` table. One that cannot mean what it says is an error, never a weaker check."""
+    if not isinstance(table, dict):
+        raise CaseError(f"{where}: [{EXPECTATION_TABLE}] must be a table")
+    unknown = sorted(set(table) - set(EXPECTATION_KEYS))
+    if unknown:
+        raise CaseError(
+            f"{where}: [{EXPECTATION_TABLE}] has no key {unknown[0]!r}; its keys are {', '.join(EXPECTATION_KEYS)}"
+        )
+    expects = Expectation(
+        required_fail=_test_ids(table.get(REQUIRED_FAIL, []), where, REQUIRED_FAIL),
+        required_fail_any=_groups(table[REQUIRED_FAIL_ANY], where) if REQUIRED_FAIL_ANY in table else (),
+        required_pass=_test_ids(table.get(REQUIRED_PASS, []), where, REQUIRED_PASS),
+        required_run=_test_ids(table.get(REQUIRED_RUN, []), where, REQUIRED_RUN),
+    )
+    must_fail = {*expects.required_fail, *(name for group in expects.required_fail_any for name in group)}
+    if validity == VALID and must_fail:
+        raise CaseError(f"{where}: a valid case cannot expect a test to fail; name the tests it must pass")
+    if validity == INVALID and not must_fail:
+        needed = f"{REQUIRED_FAIL} or {REQUIRED_FAIL_ANY}"
+        raise CaseError(f"{where}: an invalid case's [{EXPECTATION_TABLE}] must name a test that must fail ({needed})")
+    if not expects:
+        raise CaseError(f"{where}: [{EXPECTATION_TABLE}] must name at least one test")
+    both = sorted(must_fail & set(expects.required_pass))
+    if both:
+        raise CaseError(f"{where}: {both[0]!r} is in both {REQUIRED_FAIL} and {REQUIRED_PASS}")
+    return expects
+
+
 def _review(data: dict[str, object], case_file: Path, schema_version: int) -> tuple[str, str, str, str, str]:
     """Status, reviewer, day, notes and the digest the review signed. A status that claims a review must back it."""
     status = _text(data, case_file, "review.status", (PROPOSED, REVIEWED, SYNTHETIC, RETIRED))
@@ -268,6 +366,9 @@ def load_case(case_dir: Path) -> Case:
     review_status, reviewed_by, reviewed_at, review_notes, reviewed_sha256 = _review(data, case_file, schema_version)
     if "resolution" in data:
         _text(data, case_file, "resolution.resolved_by")  # a resolution names the person who confirmed the fix
+    expects = NO_EXPECTATION
+    if EXPECTATION_TABLE in data:
+        expects = parse_expectation(data[EXPECTATION_TABLE], validity, case_file)
     return Case(
         id=f"{task}/{case_dir.name}",
         task=task,
@@ -295,9 +396,11 @@ def load_case(case_dir: Path) -> Case:
             instruction_sha256,
             environment_sha256,
             tree_digest(case_dir, exclude=(CASE_FILE,)),
+            expects.signed(),
         ),
         instruction_sha256=instruction_sha256,
         environment_sha256=environment_sha256,
+        expectation=expects,
     )
 
 

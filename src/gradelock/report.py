@@ -14,7 +14,7 @@ from gradelock.cases import CURRENT, UNREVIEWED
 from gradelock.compare import Change
 from gradelock.harbor import printable
 
-RESULT_HEADERS = ("status", "case", "claim", "review", "outcome", "runs", "a/r/u", "time")
+RESULT_HEADERS = ("status", "case", "claim", "review", "outcome", "evidence of", "runs", "a/r/u", "time")
 CHANGE_HEADERS = ("case", "base", "head", "change")
 COVERAGE_ORDER = ("reviewed", "synthetic", "proposed", "retired", "known_defects", "stale", "skipped", "inconclusive")
 MAX_NOTE_CHARS = 2000
@@ -49,6 +49,7 @@ def _result_rows(results: Sequence[replay.CaseResult]) -> list[tuple[str, ...]]:
                 result.claim,
                 _review_label(result),
                 result.outcome,
+                result.target_evidence.replace("_", " ") or "-",
                 str(spread["runs"]),
                 f"{spread['accepted']}/{spread['rejected']}/{spread['undetermined']}",
                 f"{sum(run.observation.seconds for run in result.runs):.0f}s",
@@ -93,7 +94,8 @@ def coverage_line(coverage: Mapping[str, int]) -> str:
     """What the run actually protected, and what it left out, in one line."""
     rest = ", ".join(f"{coverage[key]} {key.replace('_', ' ')}" for key in COVERAGE_ORDER)
     return (
-        f"coverage: {coverage['enforced']} enforced, {coverage['protected']} of them graded correctly; "
+        f"coverage: {coverage['enforced']} enforced, {coverage['protected']} of them graded correctly "
+        f"({coverage.get('requirement_verified', 0)} through tests the case names); "
         f"{coverage['selected']} selected of {coverage['discovered']} found: {rest}"
     )
 

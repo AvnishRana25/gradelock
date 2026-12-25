@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from gradelock import replay
+from gradelock import expectation, replay
 from gradelock.cases import CURRENT, INVALID, PROPOSED, RETIRED, REVIEWED, SYNTHETIC, VALID, Case
 
 LOCK_SCHEMA_VERSION = 1
@@ -42,6 +42,8 @@ class Policy:
     require_tasks: tuple[str, ...] = ()  # each must have an enforced case
     require_both_claims: bool = False  # each task must have an enforced valid case and an enforced invalid one
     baseline: Inventory | None = None  # the trusted inventory to compare the cases with
+    # every enforced case must be graded correctly through the tests it names
+    require_target_evidence: bool = False
 
 
 def inventory(cases: Sequence[Case], today: date) -> dict[str, dict[str, object]]:
@@ -125,6 +127,9 @@ def coverage(
         "inconclusive": sum(result.outcome in unsettled for result in judged),
         "enforced": sum(result.enforced for result in judged),
         "protected": sum(result.enforced and result.outcome in replay.CORRECT for result in judged),
+        "requirement_verified": sum(
+            result.enforced and result.target_evidence == expectation.REQUIREMENT_VERIFIED for result in judged
+        ),
     }
 
 
@@ -199,6 +204,16 @@ def problems(
         found.append(
             "a known defect no longer shows and the fix is not confirmed; "
             f"lock it in with `gradelock cases resolve`: {_listed(fixed)}"
+        )
+    untargeted = [
+        result.case_id
+        for result in judged
+        if result.enforced and result.target_evidence != expectation.REQUIREMENT_VERIFIED
+    ]
+    if policy.require_target_evidence and untargeted:
+        found.append(
+            "not graded correctly through tests the case itself names (an [expectation] in its case.toml): "
+            f"{_listed(untargeted)}"
         )
     if policy.baseline is not None:
         found += _baseline_problems(policy.baseline, inventory(discovered, today), {case.id for case in selected})

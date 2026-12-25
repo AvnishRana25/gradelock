@@ -66,6 +66,7 @@ def test_coverage_counts_what_was_found_run_and_enforced(judged: Callable) -> No
         "inconclusive": 1,
         "enforced": 4,  # good, wrong, made-up, broken: a case that ran, is trusted and has no exemption
         "protected": 3,  # of those, the ones the grader got right
+        "requirement_verified": 0,  # of those, the ones shown by tests the case names: none of these names any
     }
 
 
