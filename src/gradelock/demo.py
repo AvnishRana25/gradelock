@@ -37,7 +37,7 @@ EXIT_AS_EXPECTED = 0
 EXIT_UNEXPECTED = 1
 EXIT_COULD_NOT_RUN = 2
 DOCKER_CHECK_TIMEOUT_SEC = 30
-DOCKER_CONFIRM = "1"  # one extra run for a surprise keeps a real demo near a quarter of an hour
+CONFIRM = "1"  # one extra run for a surprise keeps a real demo near a quarter of an hour; played back the same
 EDITED_LINE = "\n# edited after the review\n"
 SHOWS = {
     SOUND: "The grader checks what the instruction asks. Every valid solution is accepted, every invalid one rejected.",
@@ -224,7 +224,8 @@ def _introduce(docker: bool, tasks: Sequence[str]) -> None:
     about = json.loads(RECORDINGS.read_text())
     print(
         f"RECORDED TRIALS: this plays back Harbor {about['harbor']} runs of the bundled tasks, recorded on "
-        f"{about['recorded_at'][:10]}.\nNothing is graded afresh and Docker is not used. "
+        f"{about['recorded_at'][:10]}.\nNothing is graded afresh and Docker is not used. One recording is kept for "
+        "each solution, so a\nrun that is repeated plays the same one back. "
         "For real trials run `gradelock demo --docker`."
     )
 
@@ -251,8 +252,9 @@ def run(
     # A real demo uses one task unless more are named: each task adds about fifteen Harbor trials.
     chosen = list(tasks) or (task_names()[:1] if docker else task_names())
     build(out, chosen)
-    played_back = f"{shlex.quote(sys.executable)} -m gradelock.playback {shlex.quote(str(RECORDINGS))}"
-    run_options = ["--build", "--confirm", DOCKER_CONFIRM] if docker else ["--harbor", played_back]
+    # -P: never import from the folder the demo happens to be run in.
+    played_back = f"{shlex.quote(sys.executable)} -P -m gradelock.playback {shlex.quote(str(RECORDINGS))}"
+    run_options = ["--confirm", CONFIRM, *(["--build"] if docker else ["--harbor", played_back])]
     _introduce(docker, chosen)
     # Later scenarios read what earlier ones wrote, so each is made only when its turn comes.
     makers: list[Callable[[], Scenario]] = [

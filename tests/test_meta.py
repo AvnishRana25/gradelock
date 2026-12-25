@@ -1,6 +1,7 @@
 """Tests for what is recorded about a run, and for the copy of a record that is safe to publish."""
 
 import json
+import shlex
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -22,6 +23,10 @@ SECRET = "hunter2-very-secret"
         (["--ve", f"OPENAI_API_KEY={SECRET}"], ["--ve", "OPENAI_API_KEY=<redacted>"]),
         (["--ve", f"db_password={SECRET}"], ["--ve", "db_password=<redacted>"]),
         ([f"--auth-token={SECRET}"], ["--auth-token=<redacted>"]),
+        ([f"--ve=HF_TOKEN={SECRET}"], ["--ve=HF_TOKEN=<redacted>"]),
+        ([f"--ae=OPENAI_API_KEY={SECRET}", "--build"], ["--ae=OPENAI_API_KEY=<redacted>", "--build"]),
+        ([f"--ve=PASSWORD={SECRET}=with=equals"], ["--ve=PASSWORD=<redacted>"]),
+        (["--ve=UV_HTTP_TIMEOUT=300"], ["--ve=UV_HTTP_TIMEOUT=300"]),
         (["--api-key", SECRET, "--build"], ["--api-key", "<redacted>", "--build"]),
         (["--secret", SECRET], ["--secret", "<redacted>"]),
         (
@@ -110,6 +115,7 @@ def test_a_record_holds_what_is_needed_to_repeat_the_run(record: dict) -> None:
         "tests_sha256",
         "solution_sha256",
         "task_toml_sha256",
+        "settings_sha256",
         "docker_image",
         "docker_image_digest",
     }
@@ -154,6 +160,7 @@ def test_the_exported_copy_keeps_the_verdicts_and_drops_what_is_private(record: 
     [
         ("/Users/someone/tools/harbor", "harbor"),
         ("'/opt/my tools/python' '/srv/ci/fake harbor.py'", "python 'fake harbor.py'"),
+        ("'/Users/John Smith/bin/harbor' run", "harbor run"),
         ("uvx --from harbor==0.31.0 harbor", "uvx --from harbor==0.31.0 harbor"),
         ("harbor --index=https://example.test/simple/", "harbor --index=https://example.test/simple/"),
         ("env CACHE=/var/cache/uv harbor", "env CACHE=uv harbor"),
@@ -195,3 +202,33 @@ def test_export_refuses_a_file_it_does_not_understand(tmp_path: Path, content: s
         results_file.write_text(content)
 
     assert main(["export", str(results_file)]) == 2
+
+
+def test_the_record_keeps_a_harbor_command_with_spaces_in_one_piece(
+    make_task: Callable, make_case: Callable, replay_args: Callable, tmp_path: Path
+) -> None:
+    """Joined with plain spaces, a folder called "John Smith" came apart and its second half was exported."""
+    taskset = make_task()
+    cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset)
+    spaced = tmp_path / "John Smith"
+    spaced.mkdir()
+    arguments = replay_args(cases_dir, taskset)
+    interpreter, script = shlex.split(arguments[arguments.index("--harbor") + 1])
+    (spaced / "harbor.py").write_text(Path(script).read_text())
+    arguments[arguments.index("--harbor") + 1] = shlex.join([interpreter, str(spaced / "harbor.py")])
+
+    assert main(arguments) == 0
+
+    saved = saved_results(tmp_path)
+    assert shlex.split(saved["harbor"]["command"]) == [interpreter, str(spaced / "harbor.py")]
+    assert "John" not in json.dumps(meta.export(saved)["harbor"])
+
+
+def test_a_status_the_container_made_up_is_not_exported(record: dict) -> None:
+    """Test results are exported as counts by status. The status is text from inside the container too."""
+    made_up = json.loads(json.dumps(record))
+    made_up["results"][-1]["runs"][0]["observation"]["tests"] = [["t::a", "passed"], ["t::b", "SECRET name /etc/x"]]
+
+    shared = meta.export(made_up)
+
+    assert shared["results"][-1]["runs"][0]["tests"] == {"other": 1, "passed": 1}

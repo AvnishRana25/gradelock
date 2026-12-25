@@ -17,6 +17,7 @@ from pathlib import Path
 
 from gradelock.cases import (
     CASE_FILE,
+    CURRENT,
     LEGACY_SCHEMA_VERSION,
     PROPOSED,
     RESERVED_CASE_NAME,
@@ -34,7 +35,13 @@ from gradelock.cases import (
 
 REVIEW_TABLE = "review"
 RESOLUTION_TABLE = "resolution"
-LEGACY_VERSION_LINE = re.compile(rf"^schema_version[ \t]*=[ \t]*{LEGACY_SCHEMA_VERSION}[ \t]*$", re.MULTILINE)
+# The version line of an old case file. A comment after the number is left where it is.
+LEGACY_VERSION = re.compile(
+    rf"^(schema_version[ \t]*=[ \t]*){LEGACY_SCHEMA_VERSION}(?=[ \t]*(?:#[^\n]*)?$)", re.MULTILINE
+)
+ONE_LINE_STRING = r"""(?:"(?:[^"\\\n]|\\.)*"|'[^'\n]*')"""
+KEY = re.compile(r"^[ \t]*([A-Za-z0-9_-]+)[ \t]*=")
+PLAIN_VALUE = re.compile(rf"^[ \t]*[A-Za-z0-9_-]+[ \t]*=[ \t]*{ONE_LINE_STRING}[ \t]*(#.*)?$")
 
 
 def _quoted(text: str) -> str:
@@ -43,24 +50,56 @@ def _quoted(text: str) -> str:
 
 
 def _with_table(text: str, name: str, fields: Mapping[str, str]) -> str:
-    """`text` with the table `name` replaced by `fields`, or added at the end when it is not there yet."""
-    table = "\n".join([f"[{name}]", *(f"{key} = {_quoted(value)}" for key, value in fields.items() if value)]) + "\n"
+    """`text` with the keys of `fields` set in the table `name`, which is added at the end when it is not there yet.
+
+    Every other line of the table stays as it is: its comments, and the keys this program
+    does not manage. A comment beside a value that is replaced is kept on a line of its own.
+    """
+    new = [f"{key} = {_quoted(value)}" for key, value in fields.items() if value]
     existing = re.search(rf"^\[{name}\][^\n]*\n(?:(?!\[)[^\n]*(?:\n|$))*", text, re.MULTILINE)
     if existing is None:
-        return f"{text.rstrip()}\n\n{table}"
+        return f"{text.rstrip()}\n\n" + "\n".join([f"[{name}]", *new]) + "\n"
+    header, *body = existing.group().splitlines()
+    kept: list[str] = []
+    for line in body:
+        key = KEY.match(line)
+        if key is None or key.group(1) not in fields:
+            kept += [line] if line.strip() else []
+            continue
+        plain = PLAIN_VALUE.match(line)
+        if plain is None:  # a value over several lines, or not a string: nothing here can replace it safely
+            raise CaseError(
+                f"the line `{line.strip()}` in [{name}] is not a plain one-line value; edit the file by hand"
+            )
+        kept += [plain.group(1)] if plain.group(1) else []
     rest = text[existing.end() :]
-    return text[: existing.start()] + table + (f"\n{rest}" if rest else "")
+    return text[: existing.start()] + "\n".join([header, *new, *kept]) + "\n" + (f"\n{rest}" if rest else "")
 
 
-def _rewrite(case_dir: Path, text: str, changed: Collection[str]) -> Case:
-    """Make `text` the case file, having checked that only the top-level keys in `changed` differ from before."""
+def _rewrite(
+    case_dir: Path, name: str, fields: Mapping[str, str], also_changed: Collection[str] = (), text: str | None = None
+) -> Case:
+    """Set `fields` in the table `name` of the case file, and check that nothing else in the file changed.
+
+    `text` is the file's text to start from when the caller has already edited it; the keys
+    in `also_changed` are the top-level keys that edit was allowed to touch.
+    """
     case_file = case_dir / CASE_FILE
     original = case_file.read_text()
     try:
+        text = _with_table(original if text is None else text, name, fields)
         before, after = tomllib.loads(original), tomllib.loads(text)
-    except ValueError as error:
+    except (CaseError, ValueError) as error:
         raise CaseError(f"{case_file}: could not be updated: {error}") from error
-    if {k: v for k, v in before.items() if k not in changed} != {k: v for k, v in after.items() if k not in changed}:
+    untouched = {name, *also_changed}
+    wanted = {
+        **{key: value for key, value in before.get(name, {}).items() if key not in fields},
+        **{key: value for key, value in fields.items() if value},
+    }
+    same_elsewhere = {k: v for k, v in before.items() if k not in untouched} == {
+        k: v for k, v in after.items() if k not in untouched
+    }
+    if not same_elsewhere or after.get(name) != wanted:
         raise CaseError(f"{case_file}: could not be updated without disturbing the rest of it; edit it by hand")
     case_file.write_text(text)
     try:
@@ -123,8 +162,8 @@ def review_case(case_dir: Path, today: date, reviewer: str = "", notes: str = ""
     case = load_case(case_dir)
     if not synthetic and not reviewer.strip():
         raise CaseError(f"{case.id}: a review needs the name of the person who did it")
-    text = (case_dir / CASE_FILE).read_text()
-    earlier = tomllib.loads(text).get(REVIEW_TABLE, {})
+    case_file = case_dir / CASE_FILE
+    original = case_file.read_text()
     fields = {
         "status": SYNTHETIC if synthetic else REVIEWED,
         "reviewed_by": "" if synthetic else reviewer.strip(),
@@ -132,10 +171,15 @@ def review_case(case_dir: Path, today: date, reviewer: str = "", notes: str = ""
         "content_sha256": case.content_sha256,
         "notes": notes.strip(),
     }
-    # Whatever else the table held, such as who drafted the case, is kept.
-    kept = {key: value for key, value in earlier.items() if key not in fields and isinstance(value, str)}
-    text = LEGACY_VERSION_LINE.sub(f"schema_version = {SCHEMA_VERSION}", text, count=1)
-    return _rewrite(case_dir, _with_table(text, REVIEW_TABLE, {**fields, **kept}), (REVIEW_TABLE, "schema_version"))
+    upgraded = LEGACY_VERSION.sub(rf"\g<1>{SCHEMA_VERSION}", original, count=1)
+    reviewed = _rewrite(case_dir, REVIEW_TABLE, fields, ("schema_version",), upgraded)
+    if reviewed.review_state != CURRENT:
+        case_file.write_text(original)  # a review that did not take must not look as if it had
+        raise CaseError(
+            f"{case.id}: the review could not be recorded: the case would still read as {reviewed.review_state}. "
+            "Edit the file by hand"
+        )
+    return reviewed
 
 
 def resolve_case(case_dir: Path, today: date, resolved_by: str, revision: str = "") -> Case:
@@ -148,5 +192,4 @@ def resolve_case(case_dir: Path, today: date, resolved_by: str, revision: str = 
     if not resolved_by.strip():
         raise CaseError(f"{case.id}: a resolution needs the name of the person confirming the fix")
     fields = {"resolved_by": resolved_by.strip(), "resolved_at": today.isoformat(), "revision": revision.strip()}
-    text = (case_dir / CASE_FILE).read_text()
-    return _rewrite(case_dir, _with_table(text, RESOLUTION_TABLE, fields), (RESOLUTION_TABLE,))
+    return _rewrite(case_dir, RESOLUTION_TABLE, fields)

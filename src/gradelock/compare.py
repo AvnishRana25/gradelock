@@ -42,7 +42,17 @@ TRANSITIONS = {
 UNSETTLED = (NEWLY_INCONCLUSIVE, STILL_INCONCLUSIVE, FLAKY, INCOMPATIBLE, REMOVED)
 EXPLAINED_BY_HEAD = (REGRESSION, NEWLY_INCONCLUSIVE, STILL_INCONCLUSIVE, FLAKY)
 ABSENT = "-"
-TASK_PARTS = (("instruction_sha256", "instruction"), ("environment_sha256", "environment"))
+TASK_PARTS = (
+    ("instruction_sha256", "instruction"),
+    ("environment_sha256", "environment"),
+    # Without --build Harbor runs the image task.toml names, with the memory and time it allows.
+    ("docker_image", "image (task.toml)"),
+    ("settings_sha256", "settings outside its verifier (task.toml)"),
+)
+NOT_ENFORCED = (
+    "not counted as a confirmed regression: the head run did not fail on this case, because it is not enforced "
+    "(nobody has reviewed it, or a known defect excuses it)"
+)
 
 
 class CompareError(Exception):
@@ -56,6 +66,9 @@ class Change:
     head: str
     change: str
     note: str = ""
+    # Whether the head run itself failed on this row. A wrong verdict on a draft, or on a case
+    # excused by a known defect, is a regression in name only: the claim was never confirmed.
+    enforced: bool = True
 
 
 def _kind(outcome: str) -> str:
@@ -130,14 +143,17 @@ def compare(base: Mapping[str, object], head: Mapping[str, object]) -> tuple[Cha
             )
             kind = INCOMPATIBLE if mismatch else transition(base_row["outcome"], head_row["outcome"])
             note = mismatch or (str(head_row.get("reason", "")) if kind in EXPLAINED_BY_HEAD else "")
-            change = Change(case_id, base_row["outcome"], head_row["outcome"], kind, note)
+            enforced = kind != REGRESSION or head_row.get("status") == replay.FAIL
+            if not enforced:
+                note = f"{note}; {NOT_ENFORCED}" if note else NOT_ENFORCED
+            change = Change(case_id, base_row["outcome"], head_row["outcome"], kind, note, enforced)
         changes = (*changes, change)
     return changes
 
 
 def exit_code(changes: Sequence[Change]) -> int:
-    """1: a regression. 2: something stops the comparison from vouching for the head grader. 0: neither."""
-    kinds = {change.change for change in changes}
-    if REGRESSION in kinds:
+    """1: a regression the head run failed on. 2: the comparison cannot vouch for the head grader. 0: neither."""
+    if any(change.change == REGRESSION and change.enforced for change in changes):
         return replay.EXIT_REGRESSION
-    return replay.EXIT_UNDETERMINED if kinds & set(UNSETTLED) else replay.EXIT_OK
+    unsettled = any(change.change in (*UNSETTLED, REGRESSION) for change in changes)
+    return replay.EXIT_UNDETERMINED if unsettled else replay.EXIT_OK

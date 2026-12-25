@@ -98,3 +98,19 @@ def test_import_is_a_command(
     assert "not a folder" in captured.err and "no <task>/<case>/solve.sh was found" in captured.err
     assert main(["cases", "list", str(cases_dir)]) == 0
     assert "proposed  unreviewed  no" in capsys.readouterr().out
+
+
+def test_a_link_in_the_source_is_never_followed(disclosures: Path, make_task: Callable, tmp_path: Path) -> None:
+    """A solve.sh that links to a private file would be copied into the cases folder as an ordinary file."""
+    secret = tmp_path / "id_rsa"
+    secret.write_text("a private key\n")
+    (disclosures / TASK_NAME / "linked-script").mkdir()
+    (disclosures / TASK_NAME / "linked-script" / "solve.sh").symlink_to(secret)
+    (disclosures / TASK_NAME / "linked-folder").symlink_to(tmp_path)
+    (tmp_path / "solve.sh").write_text("#!/bin/bash\n")
+
+    done = dict(importers.import_kernelmind(disclosures, tmp_path / "cases", make_task()))
+
+    assert done[f"{TASK_NAME}/linked-script"] == "skipped: its solve.sh is a link, and links are not followed"
+    assert f"{TASK_NAME}/linked-folder" not in done
+    assert not (tmp_path / "cases" / TASK_NAME / "linked-script").exists()

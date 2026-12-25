@@ -27,26 +27,41 @@ SHARED_TOP += ("tasks", "execution", "coverage", "policy_problems", "exit_code")
 SHARED_RESULT = ("case_id", "claim", "expected", "outcome", "status", "enforced", "known_defect", "review_status")
 SHARED_REVIEW = ("state", "status", "reviewed_at", "reviewed_sha256", "content_sha256", "schema_version")
 SHARED_OBSERVATION = ("reward", "error_kind", "solution_exit_code", "seconds", "started_at", "start_attempts")
+# A test's status is text from inside the container. Only these are exported under their own name.
+SHARED_TEST_STATUSES = ("passed", "failed", "skipped", "pending", "other")
+
+
+def _hidden(argument: str) -> str | None:
+    """`argument` with its value hidden, when a name in front of one of its `=` signs sounds like a secret.
+
+    Covers NAME=value and --flag=value, and --flag=NAME=value, the form Harbor's --ve and --ae take.
+    """
+    names = argument.split("=")[:-1]
+    for count, name in enumerate(names, start=1):
+        if SENSITIVE_NAME.search(name):
+            return "=".join(names[:count]) + f"={REDACTED}"
+    return None
 
 
 def redact(arguments: Sequence[str]) -> list[str]:
     """Command-line arguments with anything that looks like a secret hidden.
 
-    Hidden: the value in NAME=VALUE when NAME sounds like a secret, the argument after a flag
-    that does, and the login part of any URL. A secret under an innocent name is not caught,
+    Hidden: the value in NAME=VALUE or --flag=NAME=VALUE when NAME sounds like a secret, the
+    argument after a flag that does, and the login part of any URL. A secret under an innocent name is not caught,
     so do not put one on the command line.
     """
     safe: list[str] = []
     hide_next = False
     for argument in arguments:
-        name, equals, _ = argument.partition("=")
+        hidden = _hidden(argument)
         if hide_next:
             safe.append(REDACTED)
-        elif equals and SENSITIVE_NAME.search(name):
-            safe.append(f"{name}={REDACTED}")
+        elif hidden is not None:
+            safe.append(hidden)
         else:
             safe.append(URL_LOGIN.sub(f"://{REDACTED}@", argument))
-        hide_next = not hide_next and not equals and argument.startswith("-") and bool(SENSITIVE_NAME.search(argument))
+        names_a_secret = argument.startswith("-") and bool(SENSITIVE_NAME.search(argument))
+        hide_next = not hide_next and "=" not in argument and names_a_secret
     return safe
 
 
@@ -101,7 +116,7 @@ def taskset(path: Path, ref: str | None) -> dict[str, object]:
 
 def _shared_run(run: Mapping[str, object]) -> dict[str, object]:
     seen = run["observation"]
-    statuses = [status for _, status in seen["tests"]]
+    statuses = [status if status in SHARED_TEST_STATUSES else "other" for _, status in seen["tests"]]
     return {
         "verdict": run["verdict"],
         "evidence": run["evidence"],

@@ -6,15 +6,29 @@ and changes between two runs from `compare`.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 
 from gradelock import replay
 from gradelock.cases import CURRENT, UNREVIEWED
 from gradelock.compare import Change
+from gradelock.harbor import printable
 
 RESULT_HEADERS = ("status", "case", "claim", "review", "outcome", "runs", "a/r/u", "time")
 CHANGE_HEADERS = ("case", "base", "head", "change")
 COVERAGE_ORDER = ("reviewed", "synthetic", "proposed", "retired", "known_defects", "stale", "skipped", "inconclusive")
+MAX_NOTE_CHARS = 2000
+MARKDOWN_PUNCTUATION = re.compile(r"([\\`*_{}\[\]()<>#+!|~])")
+
+
+def _plain(text: object) -> str:
+    """A reason or a known-defect record on one printable line. Both can hold text from a container or a case file."""
+    return printable(str(text), MAX_NOTE_CHARS)
+
+
+def _as_markdown_text(text: str) -> str:
+    """Text shown as it is in a job summary: no HTML, no image, no link and no heading of its own."""
+    return MARKDOWN_PUNCTUATION.sub(r"\\\1", text.replace("&", "&amp;"))
 
 
 def _review_label(result: replay.CaseResult) -> str:
@@ -60,7 +74,8 @@ def _markdown_table(headers: Sequence[str], rows: Sequence[Sequence[str]]) -> li
 
 def _notes(results: Sequence[replay.CaseResult]) -> list[str]:
     return [
-        f"{result.case_id}: {result.reason}" + (f" [{result.known_defect}]" if result.known_defect else "")
+        f"{result.case_id}: {_plain(result.reason)}"
+        + (f" [{_plain(result.known_defect)}]" if result.known_defect else "")
         for result in results
         if result.status != replay.PASS or "note:" in result.reason
     ]
@@ -107,7 +122,8 @@ def markdown(
         lines += ["", "**Requirements not met**", "", *(f"- {problem}" for problem in problems)]
     notes = _notes(results)
     if notes:
-        lines += ["", "<details><summary>Details</summary>", "", *(f"- {note}" for note in notes), "", "</details>"]
+        escaped = [f"- {_as_markdown_text(note)}" for note in notes]
+        lines += ["", "<details><summary>Details</summary>", "", *escaped, "", "</details>"]
     return "\n".join(lines) + "\n"
 
 
@@ -123,7 +139,7 @@ def _change_summary(changes: Sequence[Change]) -> str:
 
 def render_comparison(changes: Sequence[Change]) -> str:
     """What changed between a base run and a head run, case by case."""
-    notes = [f"  {change.case_id}: {change.note}" for change in changes if change.note]
+    notes = [f"  {change.case_id}: {_plain(change.note)}" for change in changes if change.note]
     lines = [*_aligned(CHANGE_HEADERS, _change_rows(changes)), *(["", "details:", *notes] if notes else [])]
     return "\n".join([*lines, "", _change_summary(changes)])
 
@@ -131,7 +147,7 @@ def render_comparison(changes: Sequence[Change]) -> str:
 def markdown_comparison(title: str, changes: Sequence[Change], code: int) -> str:
     lines = [f"### {title}", "", f"Exit code **{code}**. {_change_summary(changes)}", ""]
     lines += _markdown_table(CHANGE_HEADERS, _change_rows(changes))
-    notes = [f"- {change.case_id}: {change.note}" for change in changes if change.note]
+    notes = [f"- {_as_markdown_text(f'{change.case_id}: {_plain(change.note)}')}" for change in changes if change.note]
     if notes:
         lines += ["", "<details><summary>Details</summary>", "", *notes, "", "</details>"]
     return "\n".join(lines) + "\n"

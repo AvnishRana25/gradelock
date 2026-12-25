@@ -37,6 +37,7 @@ def test_the_recorded_demo_shows_every_kind_of_result(tmp_path: Path, capsys: py
     report = capsys.readouterr().out
     assert report.startswith("RECORDED TRIALS: this plays back Harbor ") and "Nothing is graded afresh" in report
     assert "demo: 7 of 7 scenarios came out as expected" in report
+    assert " -P -m gradelock.playback " in report  # never imports from the folder the demo is run in
     expected = json.loads((demo.EXAMPLES / "expected.json").read_text())
     assert {variant: outcomes(out, variant) for variant in VARIANTS} == expected
     for kind in ("correct_accept", "correct_reject", "false_accept", "false_reject", "inconclusive", "stale"):

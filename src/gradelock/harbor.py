@@ -42,6 +42,7 @@ SOLUTION_EXIT_EXCEPTION = "NonZeroAgentExitCodeError"
 START_ATTEMPTS = 3
 START_RETRY_PAUSE_SEC = 30.0
 UNKNOWN_EXIT_CODE = 1
+EXIT_CODE_CHARS = 16
 ACCEPT = "accept"
 REJECT = "reject"
 UNDETERMINED = "undetermined"
@@ -86,8 +87,38 @@ class Judgement(NamedTuple):
     evidence: str
 
 
+TASK_PARTS = ("instruction.md", "task.toml", "environment", "tests", "solution")
+COMPOSE_FILES = ("docker-compose.yaml", "docker-compose.yml")
+
+
+def host_reach(task_dir: Path) -> tuple[str, ...]:
+    """Ways this task can reach beyond its container. Its author's code then runs with more than Docker's usual limits.
+
+    Read from Harbor 0.31.0's source, not measured here: Harbor adds a task's own compose
+    file to the one it runs, and fills `${NAME}` in task.toml from this machine's environment.
+    """
+    found: tuple[str, ...] = ()
+    if any((task_dir / "environment" / name).exists() for name in COMPOSE_FILES):
+        found += ("it brings its own docker-compose file, which can mount folders of this machine",)
+    try:
+        reads_environment = "${" in (task_dir / "task.toml").read_text(errors="replace")
+    except OSError:
+        reads_environment = False
+    if reads_environment:
+        found += ("its task.toml reads this machine's environment variables (${...})",)
+    return found
+
+
 def assemble_task(task_dir: Path, solution_dir: Path, work_root: Path) -> Path:
-    """Copy the task into `work_root` with `solution_dir` as its solution. The task folder is not touched."""
+    """Copy the task into `work_root` with `solution_dir` as its solution. The task folder is not touched.
+
+    A link is never followed. Links inside the folders are copied as links. A link standing
+    in for the task, for the solution or for one of the task's own parts would be followed
+    by the copy, and could carry any file of this machine into the container, so it is refused.
+    """
+    for part in (task_dir, solution_dir, *(task_dir / name for name in TASK_PARTS)):
+        if part.is_symlink():
+            raise OSError(f"{part} is a link, and a task is never copied through one")
     work = work_root / task_dir.name
 
     def skip_solution(folder: str, _: list[str]) -> list[str]:
@@ -114,8 +145,12 @@ def _failed(
     )
 
 
-def _printable(text: str, limit: int = MAX_TEST_NAME_CHARS) -> str:
-    """Text from inside the container, made safe to print in a terminal or a CI log."""
+def printable(text: str, limit: int = MAX_TEST_NAME_CHARS) -> str:
+    """Text someone else wrote, made safe to print in a terminal or a CI log: one line, nothing unprintable.
+
+    It may come from inside a container or from a case file in a pull request. Left as it is, an
+    escape sequence could repaint the terminal and a new line could start a command a CI runner obeys.
+    """
     return "".join(char if char.isprintable() else "?" for char in text[:limit])
 
 
@@ -136,7 +171,7 @@ def _read_tests(report: Path) -> tuple[tuple[str, str], ...] | None:
         tests = json.loads(report.read_text(errors="replace"))["results"]["tests"]
         if not isinstance(tests, list) or not tests:
             return None
-        return tuple((_printable(str(test["name"])), _printable(str(test["status"]))) for test in tests)
+        return tuple((printable(str(test["name"])), printable(str(test["status"]))) for test in tests)
     except (OSError, ValueError, KeyError, TypeError, RecursionError):
         return None
 
@@ -164,7 +199,7 @@ def _read_reports(verifier: Path) -> tuple[tuple[str, str], ...] | None:
         tests = _read_tests(verifier / name)
         if tests is None:
             return None
-        prefix = "" if name == REPORT_NAME else _printable(Path(name).stem) + REPORT_SEPARATOR
+        prefix = "" if name == REPORT_NAME else printable(Path(name).stem) + REPORT_SEPARATOR
         combined += tuple((prefix + test, status) for test, status in tests)
     return combined
 
@@ -176,8 +211,12 @@ def _without_report_name(test: str) -> str:
 
 
 def _read_exit_code(path: Path, solution_failed: bool) -> int:
+    code = 0
     try:
-        code = int(path.read_text()) if path.is_file() and not path.is_symlink() else 0
+        if path.is_file() and not path.is_symlink():
+            # The container wrote this file. A few characters are read, however large it is.
+            with path.open(errors="replace") as file:
+                code = int(file.read(EXIT_CODE_CHARS))
     except (OSError, ValueError):
         code = 0
     return code or (UNKNOWN_EXIT_CODE if solution_failed else 0)
@@ -187,7 +226,7 @@ def read_trial(job_dir: Path, seconds: float, harbor_output: str) -> Observation
     """Read the single trial Harbor wrote under `job_dir`."""
     results = sorted(job_dir.glob("*/result.json"))
     if len(results) != 1:
-        tail = _printable(" ".join(harbor_output.split())[-OUTPUT_TAIL_CHARS:], OUTPUT_TAIL_CHARS)
+        tail = printable(" ".join(harbor_output.split())[-OUTPUT_TAIL_CHARS:], OUTPUT_TAIL_CHARS)
         never_started = not any(path.is_dir() for path in job_dir.glob("*"))
         problem = f"Harbor wrote {len(results)} trial results, expected 1. Harbor said: {tail}"
         return _failed(problem, seconds, never_started=never_started)
@@ -201,7 +240,7 @@ def read_trial(job_dir: Path, seconds: float, harbor_output: str) -> Observation
     except (OSError, ValueError, AttributeError) as error:
         return _failed(f"Harbor's trial result cannot be read: {error}", seconds, str(trial))
     cause = f"{exception_type}: {exception.get('exception_message')}" if exception else "no cause"
-    cause = _printable(cause, OUTPUT_TAIL_CHARS)
+    cause = printable(cause, OUTPUT_TAIL_CHARS)
     usable = isinstance(reward, (int, float)) and not isinstance(reward, bool) and NO_MARKS <= reward <= FULL_MARKS
     solution_failed = exception_type == SOLUTION_EXIT_EXCEPTION
     trial_failed = bool(exception) and not solution_failed
@@ -240,6 +279,9 @@ def run_solution(
     for attempt in range(1, START_ATTEMPTS + 1):
         job = name if attempt == 1 else f"{name}-start{attempt}"
         started = time.monotonic()  # only the last attempt is timed: a pause is not the task being slow
+        if (jobs / job).exists():
+            # Harbor refuses a job name it has seen and writes nothing. What is in the folder is another run's result.
+            return _failed(f"a Harbor job called {job} is already in {jobs}; its result is not this run's", 0.0)
         try:
             work = assemble_task(task_dir, solution_dir, run_dir / "work" / job)
         except (OSError, shutil.Error) as error:
@@ -270,8 +312,8 @@ def _listed(names: Sequence[str]) -> str:
 def _statuses(tests: Sequence[tuple[str, str]]) -> dict[str, str]:
     """One status per test name. A name reported twice counts as failed if either report failed."""
     statuses: dict[str, str] = {}
-    for name, status in tests:
-        statuses = {**statuses, name: "failed" if "failed" in (status, statuses.get(name)) else status}
+    for name, status in tests:  # filled in place: a copy for every test made a large report take minutes
+        statuses[name] = "failed" if "failed" in (status, statuses.get(name)) else status
     return statuses
 
 

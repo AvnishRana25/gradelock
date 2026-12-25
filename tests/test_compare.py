@@ -24,10 +24,18 @@ def expected_change(base: str, head: str) -> str:
     return "still_inconclusive" if head in UNKNOWN else "previously_inconclusive"
 
 
-def row(outcome: str, case_id: str = CASE, content: str = "c" * 64, reason: str = "", state: str = "current") -> dict:
+def row(
+    outcome: str,
+    case_id: str = CASE,
+    content: str = "c" * 64,
+    reason: str = "",
+    state: str = "current",
+    status: str | None = None,
+) -> dict:
     return {
         "case_id": case_id,
         "outcome": outcome,
+        "status": status or ("FAIL" if outcome in WRONG else "pass"),
         "reason": reason,
         "review": {"state": state, "content_sha256": content},
     }
@@ -141,3 +149,37 @@ def test_a_reference_solution_that_differs_between_the_runs_is_incompatible() ->
 def test_a_record_of_another_schema_is_refused_not_guessed_at(bad: object) -> None:
     with pytest.raises(compare.CompareError, match="only schema 2 can be compared"):
         compare.compare(record(row("correct_reject")), bad)
+
+
+@pytest.mark.parametrize("status", ["suspect", "known"])
+def test_a_regression_the_head_run_did_not_fail_on_is_listed_and_is_not_exit_1(status: str) -> None:
+    """Exit code 1 is for a confirmed wrong verdict on an enforced case. A draft's claim may itself be wrong."""
+    base = record(row("correct_reject", state="unreviewed"))
+    head = record(row("false_accept", state="unreviewed", status=status, reason="reward 1"))
+
+    (change,) = changes = compare.compare(base, head)
+
+    assert (change.change, change.enforced) == ("regression", False)
+    assert "not enforced" in change.note and "reward 1" in change.note
+    assert compare.exit_code(changes) == replay.EXIT_UNDETERMINED
+
+
+def test_a_regression_the_head_run_failed_on_is_exit_1() -> None:
+    changes = compare.compare(record(row("correct_reject")), record(row("false_accept", status="FAIL")))
+
+    assert changes[0].enforced is True and compare.exit_code(changes) == replay.EXIT_REGRESSION
+
+
+@pytest.mark.parametrize(
+    "setting",
+    [{"docker_image": "example/image:2"}, {"settings_sha256": "f" * 64}],
+    ids=["another image", "another memory limit or timeout"],
+)
+def test_a_task_run_in_a_different_environment_is_incompatible(setting: dict) -> None:
+    """Without --build Harbor runs the image task.toml names. A new image can change a verdict by itself."""
+    base = record(row("correct_reject"), task={"docker_image": "example/image:1", "settings_sha256": "0" * 64})
+    head = record(row("false_accept"), task={"docker_image": "example/image:1", "settings_sha256": "0" * 64, **setting})
+
+    (change,) = compare.compare(base, head)
+
+    assert change.change == "incompatible" and "task.toml" in change.note

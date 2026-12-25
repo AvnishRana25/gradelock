@@ -17,6 +17,7 @@ from gradelock.cases import INVALID, SOLVE_SCRIPT, CaseError
 
 FILED_REPORTS = "FILED.txt"  # lines of `<task> <issue url>`
 IMPORTED = "imported"
+LINK = "skipped: its solve.sh is a link, and links are not followed"
 REQUIREMENT_TO_WRITE = "TO BE WRITTEN BY A PERSON: the part of the task's instruction this solution does not meet."
 SOURCE_NOTE = (
     "Imported from KernelMind ({origin}), which keeps it as a solution the grader wrongly accepts. "
@@ -35,8 +36,9 @@ def filed_reports(source: Path) -> dict[str, str]:
 
 
 def _folders(parent: Path) -> list[Path]:
-    # KernelMind keeps scratch work in folders such as `_local`.
-    return sorted(path for path in parent.iterdir() if path.is_dir() and path.name[0] not in "._")
+    # KernelMind keeps scratch work in folders such as `_local`. A linked folder could be anywhere, and is passed over.
+    folders = (path for path in parent.iterdir() if path.is_dir() and not path.is_symlink())
+    return sorted(path for path in folders if path.name[0] not in "._")
 
 
 def _import_one(solve: Path, case_dir: Path, task_dir: Path | None, report: str, comment: str) -> str:
@@ -73,6 +75,8 @@ def import_kernelmind(source: Path, cases_dir: Path, taskset: Path, comment: str
             if not solve.is_file():
                 continue  # a folder of notes or patches, not a case
             case_dir = cases_dir / task.name / case.name
-            outcome = _import_one(solve, case_dir, task_dir, reports.get(task.name, ""), comment)
+            # A link could name any file on this machine, and its content would be copied into a case.
+            outcome = LINK if solve.is_symlink() else None
+            outcome = outcome or _import_one(solve, case_dir, task_dir, reports.get(task.name, ""), comment)
             done = (*done, (f"{task.name}/{case.name}", outcome))
     return done

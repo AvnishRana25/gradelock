@@ -141,6 +141,7 @@ def tree_digest(folder: Path, exclude: Collection[str] = ()) -> str:
 
 def claim_digest(
     task: str,
+    case: str,
     validity: str,
     requirement: str,
     justification: str,
@@ -148,10 +149,14 @@ def claim_digest(
     environment_sha256: str,
     files_sha256: str,
 ) -> str:
-    """The digest a review signs: the claim and everything it rests on, and nothing about the review itself."""
+    """The digest a review signs: the claim and everything it rests on, and nothing about the review itself.
+
+    The case's own name is part of it, so a copy of a reviewed case under another name is not a reviewed case.
+    """
     claim = {
         "format": DIGEST_FORMAT,
         "task": task,
+        "case": case,
         "validity": validity,
         "requirement": requirement,
         "justification": justification,
@@ -283,6 +288,7 @@ def load_case(case_dir: Path) -> Case:
         reviewed_sha256=reviewed_sha256,
         content_sha256=claim_digest(
             task,
+            case_dir.name,
             validity,
             requirement,
             justification,

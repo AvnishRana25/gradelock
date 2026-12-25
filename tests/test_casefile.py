@@ -201,3 +201,66 @@ def test_a_malformed_known_defect_record_is_refused(new_case: Callable, record: 
 
     with pytest.raises(cases.CaseError, match=message):
         cases.load_case(case_dir)
+
+
+def test_a_review_keeps_the_comments_and_the_keys_it_does_not_manage(new_case: Callable) -> None:
+    """The whole [review] table used to be written afresh, and these four lines went with it."""
+    case_dir = new_case()
+    case_file = case_dir / "case.toml"
+    case_file.write_text(
+        case_file.read_text()
+        + "# drafted from the upstream report\n"
+        + "draft_round = 3\n"
+        + 'checked = ["instruction", "solution"]\n'
+        + 'proposed_by = "a drafting tool"  # not a person\n'
+        + "\n# what follows is not about the review\n[notes]\nkept = true\n"
+    )
+
+    after = casefile.review_case(case_dir, TODAY, reviewer="A. Reviewer")
+
+    text = case_file.read_text()
+    for line in (
+        "# drafted from the upstream report",
+        "draft_round = 3",
+        'checked = ["instruction", "solution"]',
+        'proposed_by = "a drafting tool"  # not a person',
+        "# what follows is not about the review",
+        "[notes]\nkept = true",
+    ):
+        assert line in text
+    assert (after.review_state, after.reviewed_by) == (cases.CURRENT, "A. Reviewer")
+    assert text.count("status = ") == 1
+
+
+def test_a_comment_beside_a_value_the_review_replaces_is_kept_on_its_own_line(new_case: Callable) -> None:
+    case_dir = new_case()
+    case_file = case_dir / "case.toml"
+    case_file.write_text(case_file.read_text().replace('status = "proposed"', 'status = "proposed"  # waiting for Sam'))
+
+    casefile.review_case(case_dir, TODAY, reviewer="A. Reviewer")
+
+    assert "# waiting for Sam" in case_file.read_text() and 'status = "reviewed"' in case_file.read_text()
+
+
+def test_a_review_table_the_review_cannot_edit_safely_is_refused_and_left_alone(new_case: Callable) -> None:
+    case_dir = new_case()
+    case_file = case_dir / "case.toml"
+    case_file.write_text(case_file.read_text() + 'notes = """\nseveral\nlines\n"""\n')
+    before = case_file.read_text()
+
+    with pytest.raises(cases.CaseError, match="edit"):
+        casefile.review_case(case_dir, TODAY, reviewer="A. Reviewer")
+
+    assert case_file.read_text() == before
+
+
+def test_an_old_case_file_with_a_comment_on_its_version_line_is_upgraded_by_a_review(new_case: Callable) -> None:
+    """The line was not recognised, the review was announced, and the case stayed untrusted."""
+    case_dir = new_case()
+    case_file = case_dir / "case.toml"
+    case_file.write_text(case_file.read_text().replace("schema_version = 2", "schema_version = 1  # the old layout"))
+
+    after = casefile.review_case(case_dir, TODAY, reviewer="A. Reviewer")
+
+    assert (after.schema_version, after.review_state) == (2, cases.CURRENT)
+    assert "schema_version = 2  # the old layout" in case_file.read_text()

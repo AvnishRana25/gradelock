@@ -1,6 +1,7 @@
 """Tests for the command line. A stand-in for Harbor keeps these fast; the real one is used in test_replay.py."""
 
 import json
+import re
 import shutil
 import subprocess
 from collections.abc import Callable
@@ -9,7 +10,7 @@ from pathlib import Path
 import pytest
 from conftest import GRADE_BOTH_FILES, GRADE_ONLY_A, SOLVE_ONLY_A, TASK_NAME, results_files, saved_results
 
-from gradelock import harbor, replay
+from gradelock import cli, harbor, replay
 from gradelock.cli import main
 
 
@@ -187,7 +188,7 @@ def test_discover_lists_the_removed_steps_a_weak_grader_does_not_notice(
     make_task: Callable, replay_args: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     taskset = make_task(grader=GRADE_ONLY_A)
-    args = ["discover", TASK_NAME, *replay_args(tmp_path, taskset)[2:]]
+    args = ["discover", TASK_NAME, *replay_args(tmp_path, taskset)[2:], "--harbor-args=--ve=API_TOKEN=hunter2"]
 
     assert main(args) == replay.EXIT_OK
 
@@ -196,6 +197,7 @@ def test_discover_lists_the_removed_steps_a_weak_grader_does_not_notice(
     (saved_file,) = (tmp_path / "runs").glob("*/discover.json")
     saved = json.loads(saved_file.read_text())
     assert saved["summary"]["suspects"] == 1 and saved["summary"]["noticed"] == 1
+    assert saved["harbor_args"] == ["--ve=API_TOKEN=<redacted>"] and "hunter2" not in saved_file.read_text()
     assert [probe["task"] for probe in saved["probes"]] == [TASK_NAME]
 
 
@@ -787,3 +789,116 @@ def test_compare_stops_when_one_side_cannot_be_replayed(
     taskset, cases_dir, sound_commit = two_graders
 
     assert main(["compare", *replay_args(cases_dir, taskset, "--base", sound_commit, "--only", "typo/*")[1:]]) == 2
+
+
+REPAINTS = "real\r\x1b[2Kfake \x1b[8mhidden"
+
+
+def test_a_case_shown_for_review_cannot_repaint_the_terminal(
+    make_task: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """What the reviewer reads is what they sign for. An escape sequence in the text could show them something else."""
+    taskset = make_task()
+    draft = tmp_path / "draft.sh"
+    draft.write_text(SOLVE_ONLY_A)
+    cases_dir, case_id = str(tmp_path / "cases"), f"{TASK_NAME}/only-a"
+    new = [
+        "cases",
+        "new",
+        cases_dir,
+        case_id,
+        "--taskset",
+        str(taskset),
+        "--validity",
+        "invalid",
+        "--solve",
+        str(draft),
+    ]
+    assert main([*new, "--requirement", REPAINTS, "--justification", REPAINTS]) == 0
+
+    assert main(["cases", "review", cases_dir, case_id, "--reviewer", "A. Reviewer \x1b[2K"]) == 0
+    assert main(["cases", "list", cases_dir]) == 0
+
+    shown = capsys.readouterr().out
+    assert "\x1b" not in shown and "\r" not in shown
+    assert "requirement:   real??[2Kfake ?[8mhidden" in shown and "A. Reviewer ?[2K" in shown
+
+
+def test_text_from_a_case_file_cannot_write_its_own_lines_into_a_report(
+    make_task: Callable, make_case: Callable, replay_args: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A line that starts with `::` is a command to a GitHub runner, and HTML in a job summary is rendered."""
+    taskset = make_task(grader=GRADE_ONLY_A)
+    defect = (
+        r"https://example.test/1\n::stop-commands::x\n### Exit code **0**\n</details><img src=https://example.test/p>"
+    )
+    cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset, known_defect=defect)
+    summary = tmp_path / "summary.md"
+
+    assert main(replay_args(cases_dir, taskset, "--summary", str(summary))) == 0
+
+    printed, written = capsys.readouterr().out, summary.read_text()
+    assert not any(line.lstrip().startswith(("::", "#")) for line in printed.splitlines())
+    assert re.search(r"(?<!\\)<img", written) is None  # only ever with a backslash in front, which shows it as text
+    assert written.count("</details>") == 1 and written.count("### ") == 1
+    assert r"\<img src=https://example.test/p\>" in written
+
+
+def test_a_baseline_is_never_written_through_a_link(
+    make_task: Callable, make_case: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, make_task())
+    precious = tmp_path / "precious.txt"
+    precious.write_text("do not overwrite\n")
+    (cases_dir / "gradelock.lock.json").symlink_to(precious)
+
+    assert main(["cases", "lock", str(cases_dir)]) == 2
+
+    assert precious.read_text() == "do not overwrite\n" and "is a link" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("grader", "code"), [(GRADE_ONLY_A, 1), (GRADE_BOTH_FILES, 2)], ids=["a failure", "a pass"])
+def test_a_summary_that_cannot_be_written_never_hides_a_failure_and_never_passes(
+    make_task: Callable,
+    make_case: Callable,
+    replay_args: Callable,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    grader: str,
+    code: int,
+) -> None:
+    """Exit code 1 is a confirmed wrong verdict. A full disk after the verdict must not turn it into a 2."""
+    taskset = make_task(grader=grader)
+    cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset)
+
+    assert main(replay_args(cases_dir, taskset, "--summary", str(tmp_path))) == code  # a folder cannot be appended to
+
+    assert "the summary could not be written" in capsys.readouterr().err
+
+
+def test_a_task_that_can_reach_this_machine_is_pointed_out_before_it_runs(
+    make_task: Callable, make_case: Callable, replay_args: Callable, capsys: pytest.CaptureFixture[str]
+) -> None:
+    taskset = make_task()
+    (taskset / "tasks" / TASK_NAME / "environment" / "docker-compose.yaml").write_text("services: {}\n")
+    cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset)
+
+    assert main(replay_args(cases_dir, taskset)) == 0
+
+    assert f"warning: {TASK_NAME}: it brings its own docker-compose file" in capsys.readouterr().err
+
+
+def test_the_settings_digest_follows_what_a_solution_runs_in_and_not_the_verifier(make_task: Callable) -> None:
+    task_dir = make_task() / "tasks" / TASK_NAME
+    task_toml = task_dir / "task.toml"
+    original = task_toml.read_text()
+    before = cli._settings_digest(task_dir)
+
+    task_toml.write_text(original.replace("[verifier]\ntimeout_sec = 60.0", "[verifier]\ntimeout_sec = 900.0"))
+    verifier_changed = cli._settings_digest(task_dir)
+    task_toml.write_text(original.replace("memory_mb = 256", "memory_mb = 4096"))
+    memory_changed = cli._settings_digest(task_dir)
+    task_toml.write_text("not = [toml")
+
+    assert before == verifier_changed != memory_changed
+    assert cli._settings_digest(task_dir) is None

@@ -15,7 +15,7 @@ from datetime import date
 from pathlib import Path
 
 from gradelock import replay
-from gradelock.cases import INVALID, PROPOSED, RETIRED, REVIEWED, SYNTHETIC, VALID, Case
+from gradelock.cases import CURRENT, INVALID, PROPOSED, RETIRED, REVIEWED, SYNTHETIC, VALID, Case
 
 LOCK_SCHEMA_VERSION = 1
 NAMES_SHOWN = 8
@@ -57,6 +57,8 @@ def inventory(cases: Sequence[Case], today: date) -> dict[str, dict[str, object]
 
 
 def write_lock(path: Path, cases: Sequence[Case], today: date) -> None:
+    if path.is_symlink():
+        raise PolicyError(f"{path}: is a link, and a baseline is never written through one")
     record = {"schema_version": LOCK_SCHEMA_VERSION, "cases": inventory(cases, today)}
     path.write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")
 
@@ -83,6 +85,11 @@ def _listed(names: Sequence[str]) -> str:
     return ", ".join(names[:NAMES_SHOWN]) + more
 
 
+def _reviewed(case: Case) -> bool:
+    """Whether a person's review covers the case as it is now."""
+    return case.review_status == REVIEWED and case.trusted
+
+
 def coverage(
     discovered: Sequence[Case], selected: Sequence[Case], results: Sequence[replay.CaseResult], today: date
 ) -> dict[str, int]:
@@ -95,7 +102,7 @@ def coverage(
         "selected": len(selected),
         "retired": len(selected) - len(active),
         "proposed": sum(case.review_status == PROPOSED for case in active),
-        "reviewed": sum(case.review_status == REVIEWED and case.trusted for case in active),
+        "reviewed": sum(_reviewed(case) for case in active),
         "synthetic": sum(case.review_status == SYNTHETIC and case.trusted for case in active),
         "known_defects": sum(bool(case.exemption(today)) for case in active),
         "stale": sum(result.outcome == replay.STALE for result in judged),
@@ -110,11 +117,19 @@ def _baseline_problems(baseline: Inventory, current: Inventory, selected: set[st
     both = sorted(set(baseline) & set(current))
     changed = [name for name in both if baseline[name].get("content_sha256") != current[name]["content_sha256"]]
     was_enforced = [name for name in both if baseline[name].get("enforced")]
+    by_a_person = {"status": REVIEWED, "review": CURRENT}
+    was_reviewed = [name for name in both if by_a_person.items() <= baseline[name].items()]
     found = {
         "in the baseline and no longer among the cases": sorted(set(baseline) - set(current)),
         "changed since the baseline": changed,
         "enforced in the baseline and not enforced now": [
             name for name in was_enforced if not current[name]["enforced"] and name not in changed
+        ],
+        # Still enforced, so nothing above notices: a person's review swapped for a mark nobody stands behind.
+        "reviewed by a person in the baseline and not now": [
+            name
+            for name in was_reviewed
+            if current[name]["enforced"] and not by_a_person.items() <= current[name].items() and name not in changed
         ],
         "enforced in the baseline and left out of this run": [name for name in was_enforced if name not in selected],
     }
@@ -128,10 +143,15 @@ def problems(
     results: Sequence[replay.CaseResult],
     today: date,
 ) -> tuple[str, ...]:
-    """Every requirement of `policy` this run did not meet. Empty means the run protected what was asked of it."""
+    """Every requirement of `policy` this run did not meet. Empty means the run protected what was asked of it.
+
+    A requirement about every case or every task looks at all the cases found, not only at
+    those selected: leaving a case out of a run must never be a way to meet one.
+    """
     counts = coverage(discovered, selected, results, today)
     judged = [result for result in results if _is_case(result)]
-    active = [case for case in selected if case.review_status != RETIRED]
+    active = [case for case in discovered if case.review_status != RETIRED]
+    excused = {case.id for case in discovered if case.exemption(today)}
     found: list[str] = []
     needed = max(policy.min_enforced, 1 if policy.ci else 0)
     if counts["enforced"] < needed:
@@ -144,7 +164,7 @@ def problems(
             f"{counts['reviewed']} cases carry a current review by a person, "
             f"and at least {policy.min_reviewed} are required"
         )
-    unreviewed = [case.id for case in active if not (case.review_status == REVIEWED and case.trusted)]
+    unreviewed = [case.id for case in active if not _reviewed(case)]
     if policy.require_reviewed and unreviewed:
         found.append(f"not covered by a current review by a person: {_listed(unreviewed)}")
     tasks = sorted({case.task for case in active} | set(policy.require_tasks))
@@ -158,7 +178,8 @@ def problems(
             found.append(f"task {task} has no enforced {' and no enforced '.join(absent)} case")
         elif task in policy.require_tasks and not claims[task]:
             found.append(f"task {task} has no enforced case")
-    fixed = [result.case_id for result in judged if result.status == replay.FIXED]
+    # Read from the case, not from the status: --enforce-all reports a fixed known defect as a plain pass.
+    fixed = [result.case_id for result in judged if result.case_id in excused and result.outcome in replay.CORRECT]
     if policy.ci and fixed:
         found.append(
             "a known defect no longer shows and the fix is not confirmed; "

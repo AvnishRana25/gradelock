@@ -610,3 +610,73 @@ def test_read_trial_marks_a_missing_trial_and_a_bad_report_differently(tmp_path:
 
     assert never_ran.error_kind == harbor.HARNESS_ERROR
     assert harbor.read_trial(tmp_path, seconds=1.0, harbor_output="").error_kind == harbor.REPORT_ERROR
+
+
+@pytest.mark.parametrize("part", ["solution", "tests", "environment", "instruction.md", "task.toml"])
+def test_a_task_with_a_linked_part_is_never_copied(make_task: Callable, tmp_path: Path, part: str) -> None:
+    """Copying follows a link at the top of what it copies. `solution -> ~/.ssh` put host files in the container."""
+    task_dir = make_task() / "tasks" / TASK_NAME
+    moved = tmp_path / f"elsewhere-{part}"
+    (task_dir / part).rename(moved)
+    (task_dir / part).symlink_to(moved)
+
+    with pytest.raises(OSError, match="is a link"):
+        harbor.assemble_task(task_dir, tmp_path / "case", tmp_path / "work")
+    seen = harbor.run_solution(task_dir, task_dir / "solution", tmp_path / "run", "x-1", "true", ())
+
+    assert not (tmp_path / "work").exists()
+    assert seen.reward is None and "is a link" in seen.error
+
+
+def test_a_linked_task_folder_or_solution_folder_is_never_copied(make_task: Callable, tmp_path: Path) -> None:
+    task_dir = make_task() / "tasks" / TASK_NAME
+    (tmp_path / "task-link").symlink_to(task_dir)
+    (tmp_path / "solution-link").symlink_to(task_dir / "solution")
+
+    with pytest.raises(OSError, match="is a link"):
+        harbor.assemble_task(tmp_path / "task-link", task_dir / "solution", tmp_path / "work")
+    with pytest.raises(OSError, match="is a link"):
+        harbor.assemble_task(task_dir, tmp_path / "solution-link", tmp_path / "work")
+
+
+def test_a_trial_is_never_read_from_a_job_folder_that_was_already_there(
+    make_task: Callable, tmp_path: Path, fake_harbor: str
+) -> None:
+    """Harbor refuses a job name it has seen and writes nothing. The old result must not be read as this run's."""
+    task_dir = make_task() / "tasks" / TASK_NAME
+    first = harbor.run_solution(task_dir, task_dir / "solution", tmp_path / "run", "a--b--c-1", fake_harbor, ())
+
+    again = harbor.run_solution(task_dir, task_dir / "solution", tmp_path / "run", "a--b--c-1", fake_harbor, ())
+
+    assert first.reward == 1.0
+    assert again.reward is None and "already" in again.error
+
+
+def test_an_exit_code_file_of_any_size_is_read_without_loading_it(tmp_path: Path) -> None:
+    huge = tmp_path / "exit-code.txt"
+    with huge.open("wb") as file:
+        file.truncate(50_000_000)
+
+    assert harbor._read_exit_code(huge, solution_failed=False) == 0
+    assert harbor._read_exit_code(huge, solution_failed=True) == harbor.UNKNOWN_EXIT_CODE
+
+
+def test_many_tests_are_counted_in_one_pass() -> None:
+    tests = [(f"t::{number}", "passed") for number in range(200_000)] + [("t::7", "failed")]
+
+    statuses = harbor._statuses(tests)
+
+    assert len(statuses) == 200_000 and statuses["t::7"] == "failed"
+
+
+def test_a_task_that_can_reach_the_host_is_pointed_out(make_task: Callable) -> None:
+    task_dir = make_task() / "tasks" / TASK_NAME
+    assert harbor.host_reach(task_dir) == ()
+
+    (task_dir / "environment" / "docker-compose.yaml").write_text("services: {}\n")
+    (task_dir / "task.toml").write_text((task_dir / "task.toml").read_text() + '\n[environment.env]\nKEY = "${HOME}"\n')
+
+    assert harbor.host_reach(task_dir) == (
+        "it brings its own docker-compose file, which can mount folders of this machine",
+        "its task.toml reads this machine's environment variables (${...})",
+    )

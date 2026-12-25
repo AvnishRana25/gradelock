@@ -16,7 +16,7 @@ TODAY = date(2026, 12, 25)
 # every review ever signed stops being recognised, so a change here must be deliberate.
 GOLDEN_FILES = {"solve.sh": "#!/bin/bash\necho alpha > /app/a.txt\n", "data/input.txt": "x\n"}
 GOLDEN_TREE_DIGEST = "c3196ad700f7b87dbd952cca555ef14f182daa2058bb9dbd6e07c29da39129a2"
-GOLDEN_CLAIM_DIGEST = "84216d92197aa365d0a3f45cf1e3e6657de43e14cd720fca2676433391be848f"
+GOLDEN_CLAIM_DIGEST = "bb37bcc0a47e24566bc44cb34b7beacbc534107d3bf5d543d5946761d074bafa"
 GOLDEN_PARTS_ORDER_DIGEST = "0aa35c28d615b5987c9755cb46b4206fdf88855fb460bfb51a6bc67cd8b7fcf6"
 
 
@@ -54,6 +54,7 @@ def test_the_tree_digest_is_the_documented_one(tmp_path: Path) -> None:
 def test_the_claim_digest_is_the_documented_one() -> None:
     digest = cases.claim_digest(
         task="two-files",
+        case="the-case",
         validity="invalid",
         requirement="Both files must exist.",
         justification="Only one file is written.",

@@ -1,6 +1,7 @@
 """Tests for what a run must have protected before it may pass: coverage counts, requirements, the baseline."""
 
 import json
+import shutil
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
@@ -8,7 +9,7 @@ from pathlib import Path
 import pytest
 from conftest import ACCEPTED, BROKEN, REJECTED, SOLVE_BOTH_FILES, SOLVE_ONLY_A, TASK_NAME, scripted
 
-from gradelock import cases, harbor, policy, replay
+from gradelock import casefile, cases, harbor, policy, replay
 
 CONFIRM = 2
 TODAY = date(2026, 12, 25)
@@ -282,3 +283,53 @@ def test_a_baseline_that_cannot_be_trusted_is_refused(tmp_path: Path, text: str 
 
 def test_a_long_list_of_names_is_cut_short() -> None:
     assert policy._listed([f"t/c{number}" for number in range(11)]).endswith("t/c7 and 3 more")
+
+
+def test_leaving_cases_out_with_only_does_not_meet_a_requirement_about_every_case(judged: Callable) -> None:
+    """`--only '*/wrong'` used to make --require-reviewed and --require-both-claims look at one case."""
+    loaded, results = judged({"wrong": ("invalid", REJECTED, {}), "draft": ("valid", ACCEPTED, {"status": "proposed"})})
+    selected = tuple(case for case in loaded if case.id.endswith("/wrong"))
+    of_selected = tuple(result for result in results if not result.case_id.endswith("/draft"))
+
+    reviewed = unmet(policy.Policy(require_reviewed=True), loaded, of_selected, selected)
+    both = unmet(policy.Policy(require_both_claims=True), loaded, of_selected, selected)
+
+    assert reviewed == (f"not covered by a current review by a person: {TASK_NAME}/draft",)
+    assert both == (f"task {TASK_NAME} has no enforced valid case",)
+
+
+def test_a_fix_still_has_to_be_resolved_when_every_case_is_enforced(judged: Callable) -> None:
+    """--enforce-all reports a fixed known defect as a plain pass. The record excusing a relapse is still open."""
+    specs = {"wrong": ("invalid", REJECTED, {}), "excused": ("invalid", REJECTED, {"known_defect": DEFECT})}
+    loaded, results = judged(specs, enforce_all=True)
+
+    (found,) = unmet(policy.Policy(ci=True), loaded, results)
+
+    assert results[-2].status == replay.PASS
+    assert "gradelock cases resolve" in found and f"{TASK_NAME}/excused" in found
+
+
+def test_a_review_by_a_person_replaced_by_a_synthetic_mark_is_noticed(locked: tuple) -> None:
+    """The case is still enforced, so nothing else notices that nobody stands behind it any more."""
+    loaded, results, lock = locked
+    casefile.review_case(loaded[0].path, TODAY, synthetic=True)
+
+    (found,) = unmet(policy.Policy(baseline=policy.read_lock(lock)), reload(loaded), results)
+
+    assert found.startswith(f"reviewed by a person in the baseline and not now: {TASK_NAME}/good")
+
+
+def test_a_copy_of_a_reviewed_case_is_not_a_reviewed_case(judged: Callable) -> None:
+    """A review signs the case's name with its content. Copying a folder used to make a second current review."""
+    loaded, _ = judged({"wrong": ("invalid", REJECTED, {})})
+    for name in ("wrong-2", "wrong-3"):
+        shutil.copytree(loaded[0].path, loaded[0].path.parent / name)
+    copies = reload(loaded)
+    run, _ = scripted({"solution": [ACCEPTED], "wrong": [REJECTED]})
+    results = replay.replay_task(loaded[0].path.parents[2] / "taskset" / "tasks" / TASK_NAME, copies, run, CONFIRM)
+
+    counts = policy.coverage(copies, copies, results, TODAY)
+
+    assert [case.review_state for case in copies] == [cases.CURRENT, cases.CHANGED, cases.CHANGED]
+    assert (counts["reviewed"], counts["enforced"], counts["stale"]) == (1, 1, 2)
+    assert unmet(policy.Policy(min_reviewed=2, min_enforced=2), copies, results) != ()

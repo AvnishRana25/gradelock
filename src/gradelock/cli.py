@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import fnmatch
+import hashlib
 import itertools
 import json
 import shlex
@@ -33,6 +34,8 @@ NO_POLICY = {
     "require_both_claims": False,
     "baseline": None,
 }
+SHOWN_CHARS = 4000  # of a requirement or a justification, when a case is shown for review
+NOT_THE_SOLUTIONS_SETTINGS = ("verifier", "metadata")  # tables of task.toml that say nothing about how a solution runs
 CASE_LIST_HEADERS = ("case", "claim", "status", "review", "enforced", "reviewed by", "known defect")
 
 
@@ -67,6 +70,16 @@ def _declared_memory_mb(task_dir: Path) -> float:
     return float(memory_mb) if isinstance(memory_mb, (int, float)) else 0.0
 
 
+def _settings_digest(task_dir: Path) -> str | None:
+    """A digest of task.toml without its verifier and metadata tables: what a solution runs in, and for how long."""
+    try:
+        settings = tomllib.loads((task_dir / "task.toml").read_text())
+    except (OSError, ValueError):
+        return None
+    kept = {key: value for key, value in settings.items() if key not in NOT_THE_SOLUTIONS_SETTINGS}
+    return hashlib.sha256(json.dumps(kept, sort_keys=True, default=str).encode()).hexdigest()
+
+
 def _task_digests(task_dir: Path) -> dict[str, object]:
     """Digests of what was graded. The grader is the thing under test, so its digest goes with every result."""
     task_toml = task_dir / "task.toml"
@@ -76,6 +89,7 @@ def _task_digests(task_dir: Path) -> dict[str, object]:
         "tests_sha256": tree_digest(task_dir / "tests"),
         "solution_sha256": tree_digest(task_dir / "solution"),
         "task_toml_sha256": file_digest(task_toml) if task_toml.is_file() else None,
+        "settings_sha256": _settings_digest(task_dir),
         # Without --build Harbor pulls this image. Its tag can be moved, so it is recorded, not trusted.
         "docker_image": str(_task_environment(task_dir).get("docker_image", "")),
         # Harbor removes the image when a trial ends, so the digest it ran cannot be looked up afterwards.
@@ -93,6 +107,8 @@ def _replay_task(
         missing = f"task {task} was not found in {where}"
         return {}, tuple(replay.not_run(case, replay.STALE, missing) for case in cases)
     digests = _task_digests(task_dir)
+    for reach in harbor.host_reach(task_dir):
+        print(f"warning: {task}: {reach}. Replay it only if you trust whoever wrote it.", file=sys.stderr)
     memory_mb = _declared_memory_mb(task_dir)
     if args.max_memory_mb and memory_mb > args.max_memory_mb:
         reason = f"the task asks for {memory_mb:g} MB of memory; the limit given here is {args.max_memory_mb:g} MB"
@@ -162,7 +178,7 @@ def _run_replay(args: argparse.Namespace, ref: str | None) -> tuple[int, dict[st
         "duration_sec": round(finished - started, 1),
         "gradelock": meta.tool(),
         "harbor": {
-            "command": " ".join(meta.redact(shlex.split(args.harbor))),
+            "command": shlex.join(meta.redact(shlex.split(args.harbor))),
             "version": meta.harbor_version(args.harbor),
             "args": meta.redact(_harbor_args(args)),
         },
@@ -195,19 +211,26 @@ def _run_replay(args: argparse.Namespace, ref: str | None) -> tuple[int, dict[st
     return code, record, report.markdown(title, results, coverage, unmet, code)
 
 
-def _append(path: Path | None, text: str) -> None:
-    """Add a Markdown report to a file, such as the one GitHub names in GITHUB_STEP_SUMMARY."""
+def _append(path: Path | None, text: str, code: int) -> int:
+    """Add a Markdown report to a file, such as the one GitHub names in GITHUB_STEP_SUMMARY. Returns the exit code.
+
+    A summary that cannot be written turns a 0 into a 2. It never hides a 1 behind a 2.
+    """
     if path is None:
-        return
-    with path.open("a") as summary:
-        summary.write(text + "\n")
+        return code
+    try:
+        with path.open("a") as summary:
+            summary.write(text + "\n")
+    except OSError as error:
+        print(f"gradelock: the summary could not be written to {path}: {error}", file=sys.stderr)
+        return code or replay.EXIT_UNDETERMINED
     print(f"summary: {path}")
+    return code
 
 
 def _replay(args: argparse.Namespace) -> int:
     code, _, summary = _run_replay(args, args.ref)
-    _append(args.summary if summary else None, summary)
-    return code
+    return _append(args.summary if summary else None, summary, code)
 
 
 def _records_to_compare(args: argparse.Namespace) -> tuple[object, object] | int:
@@ -249,8 +272,7 @@ def _compare(args: argparse.Namespace) -> int:
     output.write_text(json.dumps(comparison, indent=1))
     print("\n" + report.render_comparison(changes))
     print(f"comparison: {output}")
-    _append(args.summary, report.markdown_comparison("Gradelock: base against head", changes, code))
-    return code
+    return _append(args.summary, report.markdown_comparison("Gradelock: base against head", changes, code), code)
 
 
 def _cases_list(args: argparse.Namespace) -> int:
@@ -263,7 +285,7 @@ def _cases_list(args: argparse.Namespace) -> int:
             case.review_status,
             case.review_state,
             "yes" if case.enforced(today) else "no",
-            case.reviewed_by or "-",
+            harbor.printable(case.reviewed_by) or "-",
             ("resolved" if case.resolved_by else "active" if case.exemption(today) else "expired")
             if case.known_defect
             else "-",
@@ -298,7 +320,7 @@ def _cases_new(args: argparse.Namespace) -> int:
 def _cases_import(args: argparse.Namespace) -> int:
     done = importers.import_kernelmind(args.source, args.cases_dir, args.taskset, args.comment)
     for case_id, outcome in done:
-        print(f"{case_id}: {outcome}")
+        print(harbor.printable(f"{case_id}: {outcome}", SHOWN_CHARS))
     imported = sum(outcome == importers.IMPORTED for _, outcome in done)
     print(f"\n{imported} of {len(done)} imported as proposed cases. Each needs its requirement written and a review.")
     return replay.EXIT_OK if done else _fail(f"no <task>/<case>/solve.sh was found under {args.source}")
@@ -308,11 +330,12 @@ def _cases_review(args: argparse.Namespace) -> int:
     case = load_case(args.cases_dir / args.case_id)
     files = sorted(path.relative_to(case.path).as_posix() for path in case.path.rglob("*") if path.is_file())
     print(f"{case.id}: this solution is claimed to be {case.validity} for the task's instruction")
-    print(f"  requirement:   {case.requirement}")
-    print(f"  justification: {case.justification.strip()}")
-    print(f"  files:         {', '.join(name for name in files if name != 'case.toml')}")
+    # What is shown is what the reviewer signs for. Text that could repaint the terminal is shown as "?".
+    print(f"  requirement:   {harbor.printable(case.requirement, SHOWN_CHARS)}")
+    print(f"  justification: {harbor.printable(case.justification.strip(), SHOWN_CHARS)}")
+    print(f"  files:         {harbor.printable(', '.join(name for name in files if name != 'case.toml'), SHOWN_CHARS)}")
     signed = casefile.review_case(case.path, date.today(), args.reviewer or "", args.notes, args.synthetic)
-    who = "as a synthetic case" if args.synthetic else f"as reviewed by {signed.reviewed_by}"
+    who = "as a synthetic case" if args.synthetic else f"as reviewed by {harbor.printable(signed.reviewed_by)}"
     print(f"  recorded {who} on {signed.reviewed_at}, signing content digest {signed.content_sha256}")
     return replay.EXIT_OK
 
@@ -330,7 +353,8 @@ def _cases_resolve(args: argparse.Namespace) -> int:
             seen = statuses.get(args.case_id, "not in that run")
             return _fail(f"{args.case_id}: that run does not show the defect as fixed (status: {seen})")
     case = casefile.resolve_case(args.cases_dir / args.case_id, date.today(), args.by, revision)
-    print(f"{case.id}: its known defect is recorded as fixed by {case.resolved_by}. It is enforced from now on.")
+    by = harbor.printable(case.resolved_by)
+    print(f"{case.id}: its known defect is recorded as fixed by {by}. It is enforced from now on.")
     return replay.EXIT_OK
 
 
@@ -388,8 +412,8 @@ def _discover(args: argparse.Namespace) -> int:
         "schema_version": 1,
         "started_at": started_at,
         "host": f"{meta.host()['system']} {meta.host()['machine']}",
-        "harbor": args.harbor,
-        "harbor_args": _harbor_args(args),
+        "harbor": shlex.join(meta.redact(shlex.split(args.harbor))),
+        "harbor_args": meta.redact(_harbor_args(args)),
         "taskset_commit": meta.taskset(args.taskset, None)["commit"],
         "selection": {"named": named, "seed": args.seed, "eligible": eligible, "order": order, "wanted": wanted},
     }

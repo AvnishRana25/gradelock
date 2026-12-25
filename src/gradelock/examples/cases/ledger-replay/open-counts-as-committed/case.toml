@@ -10,5 +10,5 @@ environment_sha256 = "c19a62e45cf549589dd895c3aadad6918de9ceee3e417b8c0091c04075
 [review]
 status = "synthetic"
 reviewed_at = "2026-12-25"
-content_sha256 = "66dd5ab0079cade46a08a30829be9eac5d7b212a4fb72bb13675808f89d612a8"
+content_sha256 = "6fd013ee5c2491d1a139e041e604cacc0b8b6c5748b6d97b428b52afeb14af9e"
 notes = "Written together with the task, for the demo. Nobody had to judge this claim."
