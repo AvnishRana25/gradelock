@@ -1,0 +1,377 @@
+# Reference
+
+How Gradelock decides things, and the formats it reads and writes. The [README](../README.md)
+is the place to start; this is for looking things up.
+
+- [Case files](#case-files)
+- [What a review covers](#what-a-review-covers)
+- [Verdicts, evidence, outcomes and statuses](#verdicts-evidence-outcomes-and-statuses)
+- [Exit codes](#exit-codes)
+- [Repeat runs and flaky graders](#repeat-runs-and-flaky-graders)
+- [Known defects](#known-defects)
+- [Requirements for CI](#requirements-for-ci)
+- [Comparing two graders](#comparing-two-graders)
+- [The results file](#the-results-file)
+- [Sharing results](#sharing-results)
+- [What replaying a task runs](#what-replaying-a-task-runs)
+
+## Case files
+
+A case is a folder outside the task, `<cases>/<task>/<case>/`:
+
+    case.toml   the claim, the reason for it, and who reviewed it
+    solve.sh    the solution; any other files here are uploaded beside it
+
+```toml
+schema_version = 2
+validity = "invalid"            # or "valid": does the solution meet the instruction?
+requirement = "For an address that appears more than once, the row in which it appears first."
+justification = "It keeps the last row for each address."
+known_defect = "https://github.com/example/benchmark/issues/1"   # optional; see Known defects
+
+[task]
+instruction_sha256 = "…"        # the instruction the claim was judged against
+environment_sha256 = "…"        # the environment the solution was written for
+
+[review]
+status = "reviewed"             # proposed, reviewed, synthetic or retired
+reviewed_by = "A. Reviewer"     # required when status is reviewed
+reviewed_at = "2026-12-25"
+content_sha256 = "…"            # what the review signed; written by `gradelock cases review`
+notes = "…"                     # optional
+```
+
+Write these with the commands, not by hand:
+
+```bash
+gradelock cases new CASES TASK/CASE --taskset TASKSET --validity invalid \
+  --requirement "…" --justification "…" --solve draft.sh
+gradelock cases review CASES TASK/CASE --reviewer "Your Name"
+gradelock cases list CASES
+```
+
+| `review.status` | Meaning | Run? | Enforced? |
+|---|---|---|---|
+| `proposed` | A draft. Nobody has confirmed the claim. | yes | no: a wrong verdict is reported as `suspect` |
+| `reviewed` | A named person judged the claim against the instruction. | yes | yes, while the review is current |
+| `synthetic` | The task and the solution were written together, so the claim holds by construction. Used for the bundled example tasks. | yes | yes; never counted as reviewed by a person |
+| `retired` | Kept on file, no longer used. | no | no |
+
+A folder under `<cases>/<task>/` with no `case.toml` is an error. It is never skipped.
+
+Folder names may hold letters, digits, dots, dashes and underscores. A case may not be
+called `reference` and may not contain links.
+
+## What a review covers
+
+`gradelock cases review` signs one digest, `review.content_sha256`. It is the SHA-256 of
+this JSON, with keys sorted and no spaces:
+
+```json
+{"format": 1, "task": "…", "case": "…", "validity": "…", "requirement": "…", "justification": "…",
+ "instruction_sha256": "…", "environment_sha256": "…", "files_sha256": "…"}
+```
+
+`files_sha256` covers every file in the case folder except `case.toml`: for each file, in
+order of its path parts, the line `<path with forward slashes>\0<sha256 of content>\n`.
+File names are compared in Unicode NFC form.
+
+| Change after the review | Effect |
+|---|---|
+| `solve.sh` edited, or any other file edited, added, removed or renamed | review void: `stale`, not run |
+| `validity`, `requirement` or `justification` changed | review void: `stale`, not run |
+| The case folder renamed, or copied under another name | review void: `stale`, not run. A copy of a reviewed case is not a reviewed case |
+| The task's instruction or environment changed | `stale`, not run |
+| The task's grader (`tests/`) changed | nothing: the grader is the thing under test |
+| `[review]` fields, `known_defect`, `[resolution]` changed | nothing: they are not part of the digest |
+
+The last row means the review record does not hash itself, and that recording a known
+defect or resolving one does not undo a review. It also means those fields are not
+protected by the digest. They are protected by the [baseline](#requirements-for-ci).
+
+Not covered: file modes, and line endings. Keep case files as LF (`* text=auto eol=lf` in
+`.gitattributes`). Also not covered: the task's `task.toml`, which names the image Harbor
+pulls when `--build` is not given, and the memory and time a solution gets. A review stays
+current when those change. The results file records them, and `compare` refuses to set two
+runs side by side when they differ.
+
+`cases review` and `cases resolve` change only the lines they manage. Comments, and keys
+Gradelock does not know, stay where they are. If the `[review]` table cannot be edited
+safely (a value over several lines, say) the command refuses and leaves the file as it was. The digest shows that a case changed since its review. It does not
+prove who wrote `reviewed_by`: anyone who can edit the file can write a name. That is
+what code review of the cases folder is for.
+
+**Schema 1.** Case files from before this scheme still load. A schema 1 case marked
+`reviewed` signed nothing, so its review is not trusted: it is reported as `stale` and not
+run. Review it again with `gradelock cases review`, which rewrites it as schema 2.
+
+## Verdicts, evidence, outcomes and statuses
+
+Four separate things, in the order they are worked out.
+
+**1. A verdict for each Harbor trial**: `accept`, `reject` or `undetermined`, with an
+evidence class saying how good the grounds are.
+
+| The trial shows | Verdict | Evidence |
+|---|---|---|
+| Reward 1, and every test the reference solution reported ended the same way | accept | `verified` |
+| Reward 1, and neither this run nor the reference's wrote a test report | accept | `reward_only` |
+| The same, with `--require-test-evidence` | undetermined | `reward_only` |
+| Reward 1, but a test failed, none passed, or tests the reference reported are missing or differ | undetermined | `inconsistent` |
+| Reward 0, and a test the reference passed ran and failed | reject | `verified` |
+| Reward 0, and no test report | undetermined | `reward_only` |
+| Reward 0, and no failure in any test the reference passed | undetermined | `inconsistent` |
+| A reward strictly between 0 and 1 | undetermined | `unsupported_reward` |
+| The solution script itself exited with an error | undetermined | `solution_failed` |
+| The trial finished and left no usable reward | undetermined | `missing` |
+| The test report is there and cannot be read or trusted | undetermined | `inconsistent` |
+| Harbor did not start, did not finish, or marked the trial as failed | undetermined | `infrastructure_failure` |
+
+Two consequences. A grader that writes no test report can show an acceptance and can
+never show a rejection, because a bare 0 is also what a grader that failed to start
+leaves behind. And only graders that give 0 or 1 are judged: partial credit is never read
+as a rejection.
+
+**2. A settled verdict for each case**, from all its trials: see
+[Repeat runs](#repeat-runs-and-flaky-graders).
+
+**3. An outcome**, by setting the settled verdict against the claim.
+
+| Outcome | Meaning |
+|---|---|
+| `correct_accept`, `correct_reject` | the grader agrees with the claim |
+| `false_accept` | an invalid solution got full marks |
+| `false_reject` | a valid solution was failed |
+| `flaky` | repeat runs disagreed |
+| `inconclusive` | runs finished without the evidence a verdict needs |
+| `infra_failure` | no run produced a reward at all |
+| `stale` | the case or its task changed since the review; not run |
+| `unsupported` | the task needs more memory than `--max-memory-mb`; not run |
+| `skipped` | `--max-runs` was used up first; not run |
+
+**4. A status**, which is what the exit code is made from.
+
+| Status | When |
+|---|---|
+| `pass` | graded correctly |
+| `FAIL` | graded wrongly, on a case whose review is current and which has no open known defect |
+| `suspect` | graded wrongly, on a case nobody has reviewed |
+| `known` | graded wrongly, as its open known-defect record says |
+| `fixed` | graded correctly although a known defect is on record; confirm with `cases resolve` |
+| `flaky`, `undetermined` | no verdict |
+
+The task's own reference solution is graded first, as the control. If this grader does
+not accept it in this session, no case is judged.
+
+## Exit codes
+
+| Code | `replay` | `compare` | `demo` |
+|---|---|---|---|
+| 0 | nothing wrong, every requirement met | no regression, nothing unsettled | every scenario as expected |
+| 1 | a confirmed wrong verdict on an enforced case, or on a reference solution | a case graded correctly at base is graded wrongly at head | a scenario came out differently |
+| 2 | something could not be determined, a requirement was not met, or the command could not run | the comparison cannot vouch for head | it could not run |
+
+Exit code 1 is reserved for a confirmed wrong verdict. A crash, a bad argument, a missing
+file and an unreadable case all exit 2.
+
+A results file is announced only after it is written. When nothing could be replayed (no
+case matched, or every matching case is retired) the command exits 2 and writes no file.
+
+## Repeat runs and flaky graders
+
+- `--confirm K` (default 2): when a trial's verdict is not the one anticipated, run K
+  more. A surprise is never believed on one run.
+- `--repeat N` (default 1): run every solution N times whatever happens.
+- `--max-runs M`: stop starting trials after M. What was not run is `skipped`, and the
+  exit code is 2.
+
+A case gets a verdict when at least `max(N, 2 for a surprise, else 1)` trials gave the
+same verdict and none gave the opposite one. Trials that gave no verdict are not votes.
+If two trials gave opposite verdicts the case is `flaky`, however many agreed.
+
+Each result carries a distribution: runs, accepted, rejected, undetermined, and how many
+of the undetermined were infrastructure failures. These are counts. Gradelock does not
+turn them into a probability or a confidence level; five runs cannot support one.
+
+## Known defects
+
+A case whose grader is known to get it wrong can say so, so that the check stays green
+while the report is open:
+
+```toml
+known_defect = "https://github.com/example/benchmark/issues/1"
+```
+
+or, with a day after which it stops excusing anything:
+
+```toml
+[known_defect]
+url = "https://github.com/example/benchmark/issues/1"
+expires = "2027-03-31"
+reason = "fix is in review upstream"
+```
+
+| Step | Grader | Status | Enforced |
+|---|---|---|---|
+| Defect recorded | still wrong | `known` | no |
+| Same run with `--enforce-all` | still wrong | `FAIL` | (judged as if it had no record) |
+| Grader fixed | right | `fixed` | no: the record would still excuse a relapse |
+| `gradelock cases resolve CASES TASK/CASE --by "Name" --results results.json` | right | `pass` | yes |
+| Defect returns | wrong | `FAIL`, "recorded as fixed … and it is back" | yes |
+| Record past its `expires` day | wrong | `FAIL`, "its known-defect record expired" | yes |
+
+`cases resolve --results FILE` refuses unless that run shows the case as `fixed`. It
+appends a `[resolution]` table (`resolved_by`, `resolved_at`, `revision`) and leaves the
+review as it was. Under `--ci`, a `fixed` case that has not been resolved is an unmet
+requirement, so a fix cannot sit unconfirmed.
+
+## Requirements for CI
+
+Without these, a run in which nothing was enforced exits 0.
+
+| Flag | Exits 2 unless |
+|---|---|
+| `--ci` | at least one enforced case ran, and no known defect is `fixed` without being resolved |
+| `--min-enforced N` | at least N enforced cases ran |
+| `--min-reviewed N` | at least N of the selected cases carry a current review by a person |
+| `--require-reviewed` | every case that is not retired carries one |
+| `--require-task TASK` | TASK has an enforced case (repeatable) |
+| `--require-both-claims` | every task has an enforced valid case and an enforced invalid one |
+| `--baseline FILE` | every case in FILE is still there, unchanged, no weaker, and not left out of this run |
+
+"Enforced" means: the review is current, there is no open known defect, and the case
+actually ran. `--enforce-all` changes how verdicts are judged and never makes a case
+count as enforced or reviewed. Under `--ci` it does not excuse an unresolved fix either.
+
+`--only` selects what is run. It does not narrow a requirement: "every case" and "every
+task" mean every one found in the cases folder, so leaving a case out of a run is never a
+way to pass.
+
+**The baseline.** `gradelock cases lock CASES` writes `gradelock.lock.json`: each case's
+claim, status, content digest and whether it is enforced. With `--baseline`, a run exits
+2 if a listed case is missing, has changed, is no longer enforced (demoted to `proposed`,
+retired, or newly excused as a known defect), was reviewed by a person and is now only
+marked `synthetic`, or was left out with `--only`. `cases lock` refuses to write through
+a link.
+
+The baseline protects only if it comes from somewhere the change under test cannot edit.
+In a pull request, read it from the base branch:
+
+```bash
+git show "origin/$GITHUB_BASE_REF:cases/gradelock.lock.json" > "$RUNNER_TEMP/trusted.lock.json"
+gradelock replay cases --taskset . --ci --baseline "$RUNNER_TEMP/trusted.lock.json"
+```
+
+Each run prints one line of what it protected:
+
+    coverage: 3 enforced, 3 of them graded correctly; 3 selected of 3 found: 0 reviewed,
+    3 synthetic, 0 proposed, 0 retired, 0 known defects, 0 stale, 0 skipped, 0 inconclusive
+
+## Comparing two graders
+
+```bash
+gradelock compare CASES --taskset TASKSET --base REV [--head REV]     # replays at both
+gradelock compare --base-results a/results.json --head-results b/results.json
+```
+
+| Base | Head | Change |
+|---|---|---|
+| correct | correct | `stable_correct` |
+| correct | wrong | `regression` |
+| wrong | correct | `fixed` |
+| wrong | wrong | `stable_defect` |
+| correct or wrong | no verdict | `newly_inconclusive` |
+| no verdict | correct or wrong | `previously_inconclusive` |
+| no verdict | no verdict | `still_inconclusive` |
+| flaky on either side | | `flaky` |
+| only in head / only in base | | `added` / `removed` |
+
+A pair is `incompatible`, and says why, when something other than the grader differs:
+the Harbor command or its arguments, `--require-test-evidence`, the task's instruction or
+environment, the image `task.toml` names, the rest of `task.toml` outside its `[verifier]`
+and `[metadata]` tables, the reference solution (for the reference's own row), or the
+case's content digest. A difference is blamed on the grader only when nothing else differs.
+
+Exit 1 on a `regression` that the head run itself failed on (status `FAIL`): a case with a
+current review, a reference solution, or any case under `--enforce-all`. A regression on a
+draft nobody has reviewed, or on a case an open known defect excuses, is listed as a
+regression and exits 2: its claim was never confirmed, so it is not a confirmed wrong
+verdict. Otherwise 2 on `newly_inconclusive`, `still_inconclusive`, `flaky`, `incompatible`
+or `removed`; otherwise 0. A `stable_defect` exits 0 here: nothing got worse. It is
+`replay`'s job to fail on it.
+
+`comparison.json` holds `schema_version`, `exit_code` and one `{case_id, base, head,
+change, note, enforced}` per case.
+
+## The results file
+
+`results.json`, `schema_version` 2. What cannot be found out is `null`, never guessed.
+
+| Field | Holds |
+|---|---|
+| `started_at`, `finished_at`, `duration_sec` | UTC times |
+| `gradelock` | `version`, `git_revision`, `git_dirty` (the last two only when run from its own checkout) |
+| `harbor` | `command`, `version` (read from the `harbor==X` pin, else null), `args` |
+| `host` | `python`, `system`, `release`, `machine` |
+| `taskset` | `path`, `ref`, `commit`, `dirty` |
+| `tasks.<task>` | SHA-256 of `instruction.md`, `environment/`, `tests/`, `solution/` and `task.toml`; `settings_sha256` (`task.toml` without its `[verifier]` and `[metadata]` tables); `docker_image`; `docker_image_digest` (always null: Harbor removes the image when a trial ends) |
+| `execution` | `only`, `confirm`, `repeat`, `max_runs`, `runs_made`, `require_test_evidence`, `enforce_all`, `max_memory_mb` |
+| `policy`, `policy_problems` | the requirements asked for, and those not met |
+| `coverage` | the counts in the coverage line |
+| `exit_code` | |
+| `results[]` | `case_id`, `claim`, `expected`, `outcome`, `status`, `reason`, `known_defect`, `review_status`, `enforced`, `review`, `distribution`, `runs[]` |
+| `results[].review` | `state` (`current`, `changed`, `legacy`, `unreviewed`, `retired`, or `control` for a reference solution), `status`, `reviewed_by`, `reviewed_at`, `notes`, `reviewed_sha256`, `content_sha256`, `schema_version` |
+| `results[].runs[]` | `verdict`, `reason`, `evidence`, and `observation`: `reward`, `error`, `error_kind`, `tests`, `solution_exit_code`, `seconds`, `trial_dir`, `start_attempts`, `started_at` |
+
+Harbor's own folder for each trial is kept beside the file, under `harbor/`.
+
+Not recorded, because it cannot be read reliably after the fact: the digest of the image
+a trial ran in, and the versions of anything a grader installed from the network while it
+ran. Two runs of the same record can differ for those reasons.
+
+Arguments that look like secrets are replaced with `<redacted>` before anything is
+written: the value in `NAME=value`, `--flag=value` or `--flag=NAME=value` when the name
+contains `token`, `secret`, `password`, `credential`, `auth`, `api_key` or `private_key`;
+the argument after a flag with such a name; and the login part of a URL. A secret under an innocent name is not caught. Do not
+put one on the command line.
+
+## Sharing results
+
+`results.json` names folders on your machine and reviewers, and quotes the benchmark's
+test names and Harbor's output. `gradelock export results.json` prints a copy without
+them:
+
+- kept: versions, digests, settings, coverage, and for every case its claim, outcome,
+  status, review state and dates, distribution, and each run's verdict, evidence, reward
+  and timing;
+- dropped: every folder path, reviewers' names and notes, reasons, error texts and trial
+  folders;
+- test names become counts per status, and a status that is not one of `passed`,
+  `failed`, `skipped`, `pending` is counted as `other`.
+
+The export is a whitelist: a field added to the record later is not exported until
+someone adds it to the list. It still contains case ids, task names and known-defect
+links, so read it before publishing if those are private.
+
+## What replaying a task runs
+
+A task is code. Its Dockerfile, its solution and its grader all run when it is replayed,
+and Gradelock adds no sandbox of its own to Harbor's.
+
+- **Replay a stranger's pull request on a throwaway CI runner, not on your own machine.**
+  Use `pull_request`, never `pull_request_target`; a read-only token; no secrets.
+- A task can ask for more than a container. Harbor adds a task's own
+  `environment/docker-compose.yaml` to the one it runs, which can mount folders of the
+  host, and fills `${NAME}` in `task.toml` from the host's environment (read in Harbor
+  0.31.0's source; not measured here). Gradelock prints a warning for such a task and
+  still runs it.
+- Links are not followed. A case folder may hold none. A task whose folder, solution,
+  tests, environment, instruction or `task.toml` is itself a link is not copied, and gets
+  no verdict. Links deeper inside a task are copied as links.
+- A pull request can edit the workflow that checks it, and the baseline file. Protect
+  `.github/` and the cases folder with required reviews (a CODEOWNERS entry and branch
+  protection), and read the baseline from the base branch.
+- Text from a case file or from inside a container is printed on one line with
+  unprintable characters shown as `?`, and is escaped in the Markdown summary.
+- A Harbor job folder that already exists is never read as this run's result.
+- `uvx --from harbor==0.31.0` pins Harbor and not the packages Harbor depends on.

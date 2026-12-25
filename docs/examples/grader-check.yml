@@ -1,0 +1,78 @@
+# An example for a benchmark repository that keeps Harbor tasks under tasks/ and Gradelock
+# cases under cases/. Copy it to .github/workflows/ in that repository and adjust the paths.
+#
+# This file has not been run on GitHub. Treat it as a starting point and check a first
+# run by hand. Gradelock is not on PyPI; it is installed from a pinned commit.
+#
+# A pull request can edit this file and the cases. Require a review for changes under
+# .github/ and cases/ (a CODEOWNERS entry plus branch protection), or the check can be
+# switched off by the change it is meant to check.
+name: Grader check
+
+on:
+  pull_request:
+    paths:
+      - "tasks/**"
+      - "cases/**"
+
+# pull_request, never pull_request_target: a fork's code runs with a read-only token and
+# no secrets. Nothing here needs one.
+permissions:
+  contents: read
+
+concurrency:
+  group: grader-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Pin a commit you have read. Replace this before use.
+  GRADELOCK: "gradelock @ git+https://github.com/AvnishRana25/gradelock@<commit>"
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the base branch is needed for the baseline and for compare
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Take the list of enforced cases from the base branch
+        # The pull request can edit cases/gradelock.lock.json. The base branch's copy is the one
+        # to trust: it shows if this change removed, edited or weakened a case to get a pass.
+        run: git show "origin/${GITHUB_BASE_REF}:cases/gradelock.lock.json" > "$RUNNER_TEMP/trusted.lock.json"
+
+      - name: Replay every case against the graders in this pull request
+        # Exit code 1: a grader gets a reviewed case wrong. 2: no verdict, or a requirement not
+        # met (nothing enforced, a case gone, a case weakened). Both fail the job.
+        run: |
+          uvx --from "$GRADELOCK" gradelock replay cases \
+            --taskset . --build \
+            --ci --require-both-claims \
+            --baseline "$RUNNER_TEMP/trusted.lock.json" \
+            --runs-dir "$RUNNER_TEMP/gradelock" \
+            --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: What changed against the base branch's graders
+        if: always()
+        # Replays the same cases at the base revision and at this one. This doubles the
+        # Harbor runs; drop the step if the job is too slow.
+        run: |
+          uvx --from "$GRADELOCK" gradelock compare cases \
+            --taskset . --build \
+            --base "origin/${GITHUB_BASE_REF}" \
+            --runs-dir "$RUNNER_TEMP/gradelock" \
+            --summary "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: gradelock-results
+          # results.json names reviewers and quotes test names. Use `gradelock export` first
+          # if the artifact of a public repository should not carry them.
+          path: |
+            ${{ runner.temp }}/gradelock/*/results.json
+            ${{ runner.temp }}/gradelock/*/comparison.json
+          if-no-files-found: warn

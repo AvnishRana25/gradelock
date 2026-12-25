@@ -5,20 +5,31 @@ solutions a person has judged right or wrong through Harbor, the official Termin
 harness, and fails when a grader gets a reviewed case wrong. A grader is the test script
 that decides whether an AI agent solved a benchmark task.
 
+- Formats and rules: [docs/REFERENCE.md](docs/REFERENCE.md)
 - Plan, design, evidence and milestones: [docs/PLAN.md](docs/PLAN.md)
 - Similar tools, sources, what is unproven: [docs/RESEARCH.md](docs/RESEARCH.md)
 - Private business notes (git-ignored, never publish): `docs/BUSINESS.md`
 
-## Status (25 Dec 2026)
+## Status (25 Dec 2026, version 0.1.0)
 
-- **Working:** `gradelock replay` on two tasks: `configure-git-webserver` (five drafted
-  cases) and `db-wal-recovery` (one). Four wrong solutions from three open upstream reports
-  reproduce as false accepts. The fix proposed upstream for the first task rejects all three
-  of its wrong solutions and leaves one false reject in place. See "What has been shown" in the plan.
+- **Working:** `replay`, `compare`, `cases {new,review,list,lock,resolve,import-kernelmind}`,
+  `export` and `demo`. Reviews are bound to a digest of what was reviewed; `--ci` and
+  `--baseline` stop a run that enforces nothing from passing. The rules are in
+  [docs/REFERENCE.md](docs/REFERENCE.md).
+- **Synthetic evidence:** three original example tasks in `src/gradelock/examples/`, with
+  sound, weak, strict and broken graders. `gradelock demo --docker` ran them through real
+  Harbor; `gradelock demo` plays those 39 recorded trials back without Docker.
+- **Real evidence:** two Terminal-Bench 2.1 tasks, `configure-git-webserver` (five cases)
+  and `db-wal-recovery` (one). All six are `proposed`: no person has reviewed one, so none
+  is enforced. Four wrong solutions from three open upstream reports reproduce as false
+  accepts. See "What has been shown" in the plan.
+- **Not yet run:** the GitHub Actions workflow, and anything on Linux. The branch
+  `production-readiness` holds version 0.1.0 and is not pushed.
 - **Experimental and frozen:** `gradelock discover` (step removal). Measured on 6 tasks:
   69 shortened solutions, none judged a grader defect (an AI reading no person has checked).
   Spend no more time on it.
-- **Next:** the owner reviews the six cases; then a CI run on Linux; then more cases from published reports.
+- **Next:** the owner reviews the six cases (`.gradelock/REVIEW-QUEUE.md`); the owner
+  decides whether to push the branch, which first runs CI on Linux.
 - Public on GitHub since 25 Dec 2026 under the MIT licence. Nothing has been posted to any
   upstream project. Cases, run logs and benchmark files are not in the repository.
 - Open decisions are listed under "Decisions waiting on the owner" in the plan.
@@ -27,9 +38,12 @@ that decides whether an AI agent solved a benchmark task.
 
 ```bash
 uv sync                                    # install
-uv run pytest                              # all tests (the Harbor test skips when Docker is down)
-uv run pytest -m "not docker"              # fast tests only
-uv run pytest --cov=gradelock --cov-report=term-missing
+uv run gradelock demo                      # seven scenarios from recorded trials, no Docker, a few seconds
+uv run gradelock demo --docker             # the same graders through real Harbor, one example task
+uv run pytest -m "not docker"              # fast tests
+uv run pytest -m docker                    # two tests that drive real Harbor (skipped when Docker is down)
+GRADELOCK_REQUIRE_DOCKER=1 uv run pytest -m docker   # the same, and an error if Docker is down
+uv run pytest -m "not docker" --cov=gradelock --cov-branch --cov-report=term-missing
 uv run ruff check . && uv run ruff format --check .
 
 # Fetch the task set once, at the pinned commit, and the proposed fix for issue 133
@@ -42,24 +56,38 @@ uv run gradelock replay .gradelock/cases --taskset .gradelock/tasksets/terminal-
 uv run gradelock replay .gradelock/cases --taskset .gradelock/tasksets/terminal-bench-2-1 --build \
   --ref refs/gradelock/pr-37 --enforce-all --only 'configure-git-webserver/[nsh]*'   # the three invalid cases
 
-# Experimental probe: remove one step at a time from a reference solution
-uv run gradelock discover <task> --taskset .gradelock/tasksets/terminal-bench-2-1 --build
+# What changed between the pinned grader and the proposed fix
+uv run gradelock compare .gradelock/cases --taskset .gradelock/tasksets/terminal-bench-2-1 --build \
+  --base 12b7565679ce5006230b820666353673a133db93 --head refs/gradelock/pr-37 --only 'configure-git-webserver/*'
+
+# Record new Harbor trials for the offline demo, after changing an example task
+uv run gradelock demo --docker --task csv-dedupe --task ini-merge --task ledger-replay --record
 ```
 
-Exit codes: 0 nothing wrong, 1 a confirmed wrong verdict on a reviewed case (or on the
-task's own reference solution), 2 something
-could not be determined. On a slow network add `--harbor-args='--ve UV_HTTP_TIMEOUT=300'`.
+Exit codes: 0 nothing wrong and every requirement met, 1 a confirmed wrong verdict on an
+enforced case (or on the task's own reference solution), 2 something could not be
+determined or a requirement was not met. On a slow network add
+`--harbor-args='--ve UV_HTTP_TIMEOUT=300'`.
 
 ## Layout
 
-- `src/gradelock/cases.py`: the case file format and its checks
+- `src/gradelock/cases.py`: the case file format, its checks and the review digest
+- `src/gradelock/casefile.py`: writes case files: new, review, resolve
 - `src/gradelock/harbor.py`: runs one solution under Harbor and decides whether the result can be believed
 - `src/gradelock/replay.py`: the control run, reruns, outcomes, statuses and exit codes
+- `src/gradelock/policy.py`: what a run must have protected before it may pass; the baseline
+- `src/gradelock/compare.py`: what changed between two replay records
+- `src/gradelock/meta.py`: provenance for the results file, redaction, the export
+- `src/gradelock/report.py`: the terminal table and the Markdown summary
+- `src/gradelock/importers.py`: drafts cases from KernelMind's folder layout
+- `src/gradelock/demo.py`, `playback.py`: the demo, and the stand-in that plays recorded trials back
+- `src/gradelock/examples/`: three original example tasks, their graders, cases and recordings
 - `src/gradelock/discover.py`: the experimental step-removal probe
 - `src/gradelock/cli.py`: the `gradelock` command
 - `tests/`: unit tests on a tiny hand-written task, plus two tests that drive real Harbor
+- `.github/workflows/ci.yml`: this repository's checks; `docs/examples/grader-check.yml`: a workflow for a benchmark repository
 - `.gradelock/`: git-ignored working data: task-set checkout, cases, run results, logs,
-  and the retired first runner (`retired/`)
+  the owner's review queue, and the retired first runner (`retired/`)
 
 ## Rules
 

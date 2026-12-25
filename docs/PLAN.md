@@ -81,29 +81,33 @@ This repository's plan never said that. The idea is still compared below.
 A folder outside the task, `<cases>/<task>/<case>/`, holding `solve.sh` and `case.toml`:
 
 ```toml
-schema_version = 1
+schema_version = 2
 validity = "invalid"                 # judged against the instruction, never against the grader
 requirement = "What is pushed must be what the web server serves."
 justification = "..."                # why the claim holds, in a person's words
 known_defect = "https://..."         # optional: the grader is known to get this case wrong
 
 [task]
-repo = "https://github.com/harbor-framework/terminal-bench-2-1"
-commit = "12b7565679ce5006230b820666353673a133db93"
 instruction_sha256 = "..."           # the instruction the claim was judged against
 environment_sha256 = "..."           # the environment the script was written for
 
 [review]
-status = "proposed"                  # proposed, reviewed or retired
-reviewed_by = ""                     # required once status is "reviewed"
+status = "reviewed"                  # proposed, reviewed, synthetic or retired
+reviewed_by = "A. Reviewer"          # required once status is "reviewed"
+content_sha256 = "..."               # what the review signed
 ```
 
 - The grader is not pinned, because it is the thing under test. Its digest is saved with every result.
-- A changed instruction or environment makes a case **stale**: it is reported and not run,
-  because its claim may no longer hold.
-- Everything about a run (verdicts, rewards, test reports, timings, Harbor's arguments, the
-  task-set commit, the grader's digest) goes to `results.json`, which is also the
-  reproduction record.
+- A review signs a digest of the solution files, the claim, its reason, and the instruction
+  and environment digests. Change any of them and the case is **stale**: reported, not run.
+  Until 25 Dec 2026 a review signed nothing, and a solution could be swapped under a
+  `reviewed` case without anything noticing.
+- Schema 1 files still load. A schema 1 `reviewed` case is not trusted.
+- A changed instruction or environment also makes a case stale, because its claim may no
+  longer hold.
+- Everything about a run goes to `results.json`, which is also the reproduction record.
+
+The full format, the digest's definition and every rule are in [REFERENCE.md](REFERENCE.md).
 
 ### A replay
 
@@ -136,17 +140,25 @@ and any `test_*` function that never appears in the report is listed.
 
 | Outcome | Status | Exit code |
 |---|---|---|
-| correct accept, correct reject | pass, or **fixed** if the case carries a `known_defect` | 0 |
-| false accept, false reject | **FAIL** if reviewed; **suspect** if only proposed; **known** if it carries a `known_defect` | 1 for FAIL only |
-| flaky, inconclusive, infrastructure failure, stale, unsupported | undetermined or flaky | 2 |
+| correct accept, correct reject | pass, or **fixed** if the case carries an open `known_defect` | 0 |
+| false accept, false reject | **FAIL** if its review is current; **suspect** if only proposed; **known** if it carries an open `known_defect` | 1 for FAIL only |
+| flaky, inconclusive, infrastructure failure, stale, unsupported, skipped | undetermined or flaky | 2 |
 
 `--enforce-all` asks the stricter question used on a proposed fix: does this grader get
-every case right? It treats each case as reviewed and ignores `known_defect`.
+every case right? It treats each case as reviewed and ignores `known_defect`. It never
+makes a case count as reviewed or enforced.
+
+A run in which nothing was enforced used to exit 0: every case proposed, retired, stale or
+excused. `--ci`, `--min-enforced`, `--require-both-claims` and `--baseline` now turn that
+into exit code 2, and every run prints what it actually protected. See
+[REFERENCE.md](REFERENCE.md#requirements-for-ci).
 
 Deliberate choices:
 
-- One anticipated verdict is final. A grader that is wrong one time in three can slip
-  through; rerunning everything three times would triple the cost.
+- By default one anticipated verdict is final. A grader that is wrong one time in three
+  can slip through. `--repeat N` runs everything N times at N times the cost, and reports
+  how the runs came out as counts, never as a probability.
+- A reward strictly between 0 and 1 is no verdict. It used to be read as a rejection.
 - The control being rejected twice, with real test failures, is a FAIL and exit code 1, even
   when no case is reviewed. The task's authors stand behind that solution.
 - A grader that writes no test report can show an acceptance but never a rejection: reward 0
@@ -363,15 +375,21 @@ The budget is 50 owner-hours in total. This plan uses 42, including a 5-hour res
 | 1 | Replay engine and verdict rules | 8 estimated | 5 min | Done |
 | 2 | Before and after a real fix | 3 estimated | 45 min | Done |
 | 3 | Measure step removal | 2 estimated | 2.3 h measured | Done: nothing found, frozen |
-| 4 | Owner reviews the six cases, timed | 2 | none | **Next** |
+| 4 | Owner reviews the six cases, timed | 2 | none | **Next.** The queue is in `.gradelock/REVIEW-QUEUE.md` on the development machine |
 | 5 | A second task | 1 left of 5 | 10 min | Partly done: one report reproduced on `db-wal-recovery`, before and after a suggested fix |
-| 6 | A CI run on Linux | 6 | 1 h | Not started |
-| 7 | Cases from published reports | 8 | 2 h | Not started |
-| 8 | Publish, and propose upstream | 4 | none | Repository public on 25 Dec 2026; nothing proposed upstream |
+| 6 | A CI run on Linux | 6 | 1 h | Workflow written (`.github/workflows/ci.yml`), with a Linux job that runs real Harbor. **Not yet run**: it runs when the branch is pushed, which is the owner's call |
+| 7 | Cases from published reports | 8 | 2 h | Importer written and tested on a hand-written folder (`gradelock cases import-kernelmind`). No case imported yet |
+| 8 | Publish, and propose upstream | 4 | none | Repository public on 25 Dec 2026. A proposal is drafted under "Upstream route"; nothing is posted |
 | | Reserve | 5 | | |
 | | **Total** | **42** | | |
 
 Milestones 0 to 3 were done in one AI-assisted working session; see the effort log.
+
+**Version 0.1.0** (25 Dec 2026, a second AI-assisted session) was not a milestone in this
+table. It was a correctness pass on what milestones 1 and 2 built: reviews bound to file
+contents, a strict CI policy, evidence classes, repeat runs, the known-defect lifecycle,
+`gradelock compare`, a results file with provenance, three synthetic example tasks and
+`gradelock demo`. See "Version 0.1.0" under "What has been shown".
 
 **4. Owner reviews the six cases.**
 Objective: turn drafts into reviewed claims. Resolves: how long a review takes, and whether
@@ -442,31 +460,62 @@ one AI-assisted session on 25 Dec 2026, so the two columns measure different thi
 
 ## Decisions waiting on the owner
 
-1. **Where cases are published.** They contain working exploits for unfixed graders, and
+1. **Push the `production-readiness` branch.** Version 0.1.0 is committed locally on that
+   branch and nothing is pushed. Pushing it is what first runs the CI workflow, including
+   the Linux job. Expect the first run to need fixes.
+2. **Review the six drafted cases.** Each is an AI-assisted draft. The queue, with the one
+   question to answer per case and the command to run, is `.gradelock/REVIEW-QUEUE.md`. The
+   weakest claims are `alt-home-not-under-home` and `wal-left-encrypted`; either may be
+   better retired. Until a person reviews a case, nothing real is enforced.
+3. **Where cases are published.** They contain working exploits for unfixed graders, and
    derived benchmark text. Two of the six are already public in the upstream issues and in
-   KernelMind; the other four are not. Today they sit in the git-ignored `.gradelock/cases/` with the
-   keep-out-of-training-data marker. Options: a separate repository with the marker; hold
-   until the upstream fix merges; or offer them to the maintainers.
-2. **Whether to raise this upstream.** A short note on issue #2135 or #2198 describing the
-   case format and the `configure-git-webserver` result, or a comment on PR #37 about the
-   valid setup it still rejects. Nothing is posted without the owner's say.
-3. **Review the six drafted cases.** Each is an AI-assisted draft. The weakest claims are
-   `alt-home-not-under-home` and `wal-left-encrypted`; either may be better labelled "unclear".
-4. Done on 25 Dec 2026: the code is under the MIT licence. The cases are not covered; they stay unpublished.
-5. Done on 25 Dec 2026: the code, tests and these documents are in a public repository.
+   KernelMind; the other four are not. Today they sit in the git-ignored `.gradelock/cases/`
+   with the keep-out-of-training-data marker. Options: a separate repository with the
+   marker; hold until the upstream fix merges; or offer them to the maintainers.
+4. **Whether to raise this upstream.** The draft is below. Nothing is posted without the
+   owner's say.
+5. Done on 25 Dec 2026: the code is under the MIT licence. The cases are not covered; they stay unpublished.
+6. Done on 25 Dec 2026: the code, tests and these documents are in a public repository.
 
 ## Upstream route
 
-The strongest outcome may not be a separate tool. Three contributions would make most of
-Gradelock unnecessary, and each is worth proposing before building further:
+The strongest outcome may not be a separate tool. Sources for every statement here were
+re-read on 25 Dec 2026 and are listed in [RESEARCH.md](RESEARCH.md).
 
-- Offer KernelMind's replay script the two things it lacks: a verdict that needs a failed
-  test, not only a reward of 0, and an exit code that says whether every solution got the
-  verdict it should. Its author already has the cases and the maintainers' attention.
+**The proposal, drafted and not posted.** A comment on
+[terminal-bench #2135](https://github.com/harbor-framework/terminal-bench/issues/2135)
+("Regression protection on verifier hardening", open), offering one thing: *solution-script
+cases*.
 
-- Give `harbor regrade` expected rewards and a failing exit code, and let it re-run a
-  stored solution script for graders that share the agent's container.
-- Agree a home for verifier test cases outside the task folder (issue #2198).
+- A case is a stored `solve.sh` and the reward it should get, 1 or 0. Harbor's own `oracle`
+  agent runs it, so nothing new is needed in the harness. This works for graders that run
+  inside the agent's container, which `harbor job regrade` refuses and which is every
+  Terminal-Bench 2.1 task.
+- Cases live outside the published task, or inside it and left out with `.harborignore`,
+  so that they do not reach agents. That respects the `no-cheat-dir` lint rule and the
+  reason in-task verifier tests were removed (PR #2531).
+- The check fails in both directions: a wrong solution that passes, and a valid
+  alternative that fails.
+- A reward of 0 counts as a rejection only when a test that passed for the reference ran
+  and failed. Of 159 runs recorded here, 4 wrote reward 0 without running a test.
+
+**The evidence offered.** `configure-git-webserver`: three wrong solutions from
+[#133](https://github.com/harbor-framework/terminal-bench-2-1/issues/133) and
+[terminal-bench-2 #95](https://github.com/harbor-framework/terminal-bench-2/issues/95) get
+full marks at the pinned commit; [PR #37](https://github.com/harbor-framework/terminal-bench-2-1/pull/37)
+rejects all three, still accepts a different working design, and still rejects one valid
+setup. That is the before-and-after table a maintainer reviewing PR #37 would want, and
+it was made by one command.
+
+**What would have to be true first.** The owner has reviewed the cases; the CI workflow
+has run on Linux at least once; and the owner has decided whether the case files, which
+are working exploits, go to the maintainers privately or in public.
+
+Two smaller contributions that would make part of Gradelock unnecessary:
+
+- Offer KernelMind's replay script a verdict that needs a failed test, not only a reward of
+  0, and an exit code that says whether every solution got the verdict it should.
+- Give `harbor job regrade` expected rewards and a failing exit code.
 
 ## Rules
 

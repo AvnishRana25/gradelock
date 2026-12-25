@@ -12,8 +12,9 @@ How each fact was checked:
 
 Finding grader bugs is well served: several tools already do it, some far more broadly than
 Gradelock. The step after a bug is found is partly served too.
-[KernelMind](https://github.com/ishan-nerlekar/KernelMind) keeps 24 wrong solutions for 12
-Terminal-Bench 2.0 tasks, one folder per case, and a script that replays them through
+[KernelMind](https://github.com/ishan-nerlekar/KernelMind) keeps 22 wrong solutions for 12
+Terminal-Bench 2.0 tasks (counted at commit `410a382`; its README says 24) and 8 more for
+Terminal-Bench 4.0, one folder per case, and a script that replays them through
 Harbor before and after a suggested test fix. The first research pass here missed it; it
 was found on 25 Dec 2026 by following the author of issue #96. What is left for Gradelock
 is narrower than first claimed:
@@ -26,6 +27,14 @@ is narrower than first claimed:
   which instruction; the command exits 1 when the grader contradicts a reviewed claim.
   KernelMind's script prints a table for a person to read.
 - **Valid solutions in the same set**, so a fix that starts rejecting correct work is caught.
+- **A review bound to what was reviewed.** A reviewed case carries a digest of its solution
+  files, its claim and the task's instruction and environment. Edit any of them and the
+  review is void. [Aethens](https://github.com/beastrog/aethens) records where each label
+  came from (`human`, `oracle` or `llm-unreviewed`); neither it nor KernelMind binds a
+  label to the file contents (read: both READMEs).
+
+No one of these ideas is new. What no other tool read here combines is all of them on
+unmodified Harbor, for tasks whose grader runs inside the agent's container.
 
 Terminal-Bench maintainers have asked for regression protection
 ([#2135](https://github.com/harbor-framework/terminal-bench/issues/2135), open) and have
@@ -40,33 +49,41 @@ contribution to KernelMind or to Harbor than as a separate tool.
 |---|---|---|---|
 | Discovery of grading mistakes | `/cheat` runs an AI agent told to cheat; results vary from run to run (read) | KernelMind: near-miss solutions and a model that reads the tests; 12 of 26 Terminal-Bench 2.0 tasks, filed as issues #92 to #103 (read: README). rlgate: 76 rules in six steps (read). EnvCheck: 82 published findings (read). nudi, BenchJack: AI attackers (reported) | Not its job. One experimental probe, measured in the plan |
 | Mutation generation | None | rlgate removes each part of the fix, stubs and mutates it (read). graderproof mutates reference solutions (read). KernelMind uses mutants of the reference among its probes (read: README) | Step removal only, experimental |
-| Known-invalid solution replay | Removed: `cheat/` folders were deleted and banned from task folders (PRs #2058, #2072, #2531, reported) | **KernelMind's `audit/disclosures/repro.sh` runs the reference and each stored wrong solution under Harbor, and again with the suggested fix applied (read: the script).** EnvCheck ships a reproduction script per finding, pinned to two commits (read). Aethens replays labelled candidates, in its own task format (reported) | Yes, through Harbor itself |
-| Known-valid alternative replay | None | KernelMind, for its own tasks: admitted only if a second correct fix passes (read: README). Aethens, own format (reported) | Yes |
+| Known-invalid solution replay | Removed: `cheat/` folders were deleted and banned from task folders (PRs #2058, #2072, #2531; lint rule `no-cheat-dir`; read) | **KernelMind's `audit/disclosures/repro.sh` runs the reference and each stored wrong solution under Harbor, and again with the suggested fix applied (read: the script).** EnvCheck ships a reproduction script per finding, pinned to two commits (read). Aethens check C003 runs every solution in `candidates/valid` and `candidates/invalid` and exits 1, with its own runner; for Harbor tasks it only scans the files (read: README) | Yes, through Harbor itself |
+| Known-valid alternative replay | None | KernelMind, for its own tasks: admitted only if a second correct fix passes (read: README). Aethens, own runner (read: README) | Yes |
 | False-accept detection | `/validate` checks only "full solution scores 1, doing nothing scores 0" (read) | rlgate, EnvCheck, graderproof, nudi | Yes, for stored cases |
 | False-reject detection | None | A hardening study found fixed graders rejecting 11 points more correct solutions (reported, arXiv 2606.08960) | Yes, for stored cases |
-| Flakiness detection | `/flaky`, run by a maintainer on request (reported) | rlgate runs the baseline five times (read) | Reruns only when a verdict surprises |
-| Expected verdict management | None. `harbor regrade` has no expected rewards (read in source) | KernelMind: implied by the mode it is run in, printed and not compared (read: the script). rlgate stores waivers for its own findings (read). EnvCheck stores expected rewards, with no compare step (read) | Yes: the case file |
-| Automatic regression enforcement | None. `/regrade` is "advice, not a merge check" (reported). `harbor regrade` has no failing exit code (read) | KernelMind has a workflow file, `validate.yml`, for its own tasks (seen, not read); its replay script for Terminal-Bench has no failing exit code (read: the script). rlgate fails CI on its own rules (read). Aethens has an Action for its own format (reported) | Exit code 1 on a confirmed wrong verdict |
-| Integration with existing CI | Maintainer slash-commands on pull requests | rlgate: GitHub Action and pre-commit hook (read) | A command with exit codes. No Action yet |
+| Flakiness detection | `/flaky`, run by a maintainer on request (reported) | rlgate runs the baseline five times (read) | Reruns when a verdict surprises; `--repeat N` runs everything N times and reports counts; opposite verdicts are `flaky` |
+| Expected verdict management | None. `harbor regrade` has no expected rewards (read in source) | KernelMind: implied by the mode it is run in, printed and not compared (read: the script). rlgate stores waivers for its own findings (read). EnvCheck stores expected rewards, with no compare step (read). Aethens stores a label and its source per candidate (read: README) | Yes: the case file, with a review digest |
+| Automatic regression enforcement | None. `/regrade` is "advice, not a merge check" (reported). `harbor regrade` has no failing exit code (read) | KernelMind has a workflow file, `validate.yml`, for its own tasks (seen, not read); its replay script for Terminal-Bench has no failing exit code (read: the script). rlgate fails CI on its own rules (read). `kernelmind validate` gates its own tasks in both directions with its own Docker runner (read: README). Aethens has an Action for its own runner (read: README) | Exit code 1 on a confirmed wrong verdict; exit code 2 when nothing was enforced (`--ci`) or a case in the baseline was removed or weakened |
+| Integration with existing CI | Maintainer slash-commands on pull requests, in `terminal-bench` only (read) | rlgate: GitHub Action and pre-commit hook (read). Aethens: GitHub Action (read: README) | A command with exit codes, a Markdown job summary, and two workflow files that have not yet run on GitHub. No Action |
 | Maintenance overhead | None for maintainers | rlgate re-derives its checks each run, so little upkeep | High per case: a person must write and review each one, and re-review when the instruction changes |
 
 Points that decide the design:
 
-- **`harbor regrade` cannot do this job today.** It re-grades recorded output only, and it
-  refuses any task whose grader runs inside the agent's container: "Regrade needs
+- **`harbor regrade` cannot do this job today.** `harbor job regrade` and `harbor trial
+  regrade` re-grade recorded output only, take no expected reward, exit 0 when a reward
+  changes, and refuse any task whose grader runs inside the agent's container: "Regrade needs
   separate-mode verifiers because the live agent environment no longer exists" (read in
-  Harbor v0.31.0, `trial/regrade.py`). All 89 Terminal-Bench 2.1 tasks are that kind (ran: counted).
+  Harbor v0.31.0, `trial/regrade.py`). All 89 Terminal-Bench 2.1 tasks are that kind: none has a `tests/Dockerfile` (ran: counted).
 - **KernelMind is the closest prior work.** Same case layout (`<task>/<case>/solve.sh`),
   same harness, four times the cases, and tested fixes. Two of Gradelock's six cases are
   that author's published scripts. Its README says all 12 gaps are still present in
   Terminal-Bench 2.1, so the two reproductions here confirm that and add nothing new.
-  Apache-2.0. Gradelock should be able to replay that folder as it stands.
+  Apache-2.0. Its `repro.sh` runs `harbor trial start -a oracle` and prints a table; it
+  never exits non-zero on a verdict (read: the script). `gradelock cases import-kernelmind`
+  now reads that folder layout and drafts one `proposed` case per solution. It has been
+  tested on a hand-written folder of the same shape, not yet on KernelMind's own checkout.
 - **rlgate overlaps most of the original plan.** It reads Harbor tasks, removes parts of the
   reference solution, gates CI and stores waivers. It grades with its own runner, and its
   README describes no set of human-reviewed solutions. Building a second general audit tool
   would be pointless. Its findings could feed Gradelock cases.
+- **Aethens is the closest in idea.** Labelled valid and invalid candidates, a recorded
+  label source, exit code 1 and a GitHub Action (read: README, v0.4.1, Apache-2.0). It
+  runs candidates with its own runner and does not replay through Harbor.
 - **Draft Harbor PR #3598, "add cases to test verifiers"**, is the nearest upstream work
-  (reported: works only inside the RewardKit library, untouched since 9 Oct 2026). If it
+  (read: open, still a draft, last updated 9 Oct 2026; it works only inside the RewardKit
+  library and grades a stored directory). If it
   lands and grows, Gradelock should become a contribution to it.
 - **Published numbers argue against step removal.** In the Veritas paper's appendix B
   (arXiv 2611.13336, reported), graders accepted 44 of 133 shortened or corrupted solutions,
@@ -119,15 +136,18 @@ solution.** Each needs a different wrong solution. Measured on 6 tasks; see the 
 | [KernelMind](https://github.com/ishan-nerlekar/KernelMind) | Agent tasks whose graders are checked with correct and wrong solutions, plus an audit of Terminal-Bench 2.0 and 4.0 graders with stored wrong solutions, suggested fixes and a Harbor replay script. Apache-2.0 (read: README and `repro.sh`; its code beyond that was not read) |
 | [rlgate](https://github.com/deepak-foundryai/rlgate) | A six-step audit of a task with 76 rules, mutation, waivers, exit codes and a GitHub Action. MIT (read) |
 | [envcheck-findings](https://github.com/tokenless-ai/envcheck-findings) | Tokenless's published findings, each with a reproduction script and expected rewards. Its inputs could be imported as cases (read) |
-| Aethens (`beastrog/aethens`) | Replays human-labelled valid and invalid candidates and has an Action, on its own task format. Closest in idea (reported) |
+| [Aethens](https://github.com/beastrog/aethens) | Checks verifiers for being broken, flaky or gameable. Check C003 replays labelled valid and invalid candidates, records each label's source, and has an Action. Own runner. Apache-2.0. Closest in idea (read: README) |
 | [graderproof](https://github.com/raj200501/graderproof) | Mutation testing of graders, judged by a model. Reports 15 of 40 sampled HumanEval graders accepting a broken solution (read) |
 | nudi (`standardnormal-ai/nudi`), [BenchJack](https://github.com/benchjack/benchjack) | AI agents that attack tasks (reported) |
 
 ## What is unproven
 
-- That Gradelock adds enough to KernelMind's replay script to deserve to be a separate tool.
+- That Gradelock adds enough to KernelMind's replay script, or to Aethens, to deserve to be a separate tool.
 - That anyone would pay for this, or adopt it. There is no evidence either way.
 - That maintainers want cases kept outside the task folder.
-- That the replay engine works widely. Two tasks have cases, six cases in all, from one benchmark.
+- That the replay engine works widely. Two real tasks have cases, six cases in all, from one
+  benchmark, plus three synthetic example tasks written for this repository.
+- That the workflow files work. Neither has run on GitHub, and nothing has run on Linux.
+- That the KernelMind importer works on KernelMind's own checkout.
 - That a person can review a case quickly. No review has been timed; every case here is an AI-assisted draft.
 - That results on a locally built ARM image match the published AMD64 image for these cases.
