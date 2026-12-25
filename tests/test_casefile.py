@@ -264,3 +264,41 @@ def test_an_old_case_file_with_a_comment_on_its_version_line_is_upgraded_by_a_re
 
     assert (after.schema_version, after.review_state) == (2, cases.CURRENT)
     assert "schema_version = 2  # the old layout" in case_file.read_text()
+
+
+def test_a_review_against_the_task_as_it_is_now_brings_back_a_case_the_task_left_behind(
+    new_case: Callable, tmp_path: Path
+) -> None:
+    """The instruction changed, so the case is stale. Reviewing it against the task as it is now is the way back."""
+    case_dir = new_case()
+    task_dir = tmp_path / "taskset" / "tasks" / TASK_NAME
+    before = casefile.review_case(case_dir, TODAY, reviewer="A. Reviewer")
+    (task_dir / "instruction.md").write_text("Write both files, and a third.\n")
+    (task_dir / "environment" / "Dockerfile").write_text("FROM scratch\n")
+
+    unchanged = casefile.review_case(case_dir, TODAY, reviewer="A. Reviewer")
+    again = casefile.review_case(case_dir, TODAY, reviewer="A. Reviewer", task_dir=task_dir)
+
+    assert unchanged.instruction_sha256 == before.instruction_sha256  # without the task, the review signs the old one
+    assert again.review_state == cases.CURRENT
+    assert (again.instruction_sha256, again.environment_sha256) == (
+        cases.file_digest(task_dir / "instruction.md"),
+        cases.tree_digest(task_dir / "environment"),
+    )
+    assert again.content_sha256 != before.content_sha256
+
+
+def test_a_review_against_the_task_that_cannot_be_recorded_changes_nothing(new_case: Callable, tmp_path: Path) -> None:
+    case_dir = new_case()
+    task_dir = tmp_path / "taskset" / "tasks" / TASK_NAME
+    case_file = case_dir / "case.toml"
+    case_file.write_text(
+        case_file.read_text().replace('[review]\nstatus = "proposed"\n', 'review.status = "proposed"\n')
+    )
+    as_found = case_file.read_text()
+    (task_dir / "instruction.md").write_text("Write both files, and a third.\n")
+
+    with pytest.raises(cases.CaseError):
+        casefile.review_case(case_dir, TODAY, reviewer="A. Reviewer", task_dir=task_dir)
+
+    assert case_file.read_text() == as_found

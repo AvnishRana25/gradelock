@@ -15,6 +15,7 @@ import shlex
 import shutil
 import subprocess
 import time
+import warnings
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
@@ -403,7 +404,9 @@ def unexecuted_tests(tests_dir: Path, reported: Sequence[str]) -> tuple[str, ...
         if not source.resolve().is_relative_to(tests_dir.resolve()):
             continue
         try:
-            tree = ast.parse(source.read_text())
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", SyntaxWarning)  # the grader's own style is not ours to report
+                tree = ast.parse(source.read_text())
         except (OSError, SyntaxError, ValueError):
             continue
         functions = [node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]

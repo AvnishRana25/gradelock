@@ -60,6 +60,7 @@ REFERENCE = "(reference)"
 CONTROL = "control"  # the review state shown for a task's own reference solution
 RUNS_NEEDED_FOR_A_SURPRISE = 2
 OUT_OF_RUNS = "the limit on runs (--max-runs) was used up before this could be run"
+AGAINST_THE_TASK = "judge it against the task as it is now, then run `gradelock cases review` with --taskset"
 
 # Grades the solution in the given folder in a fresh trial with the given name.
 RunFunction = Callable[[Path, str], Observation]
@@ -236,9 +237,11 @@ def _stale_reason(case: Case, instruction_sha256: str, environment_sha256: str) 
     if case.review_problem:
         return f"{case.review_problem}; review it again with `gradelock cases review`"
     if instruction_sha256 != case.instruction_sha256:
-        return "the task's instruction has changed since this case was reviewed, so its claim may no longer hold"
+        changed = "the task's instruction has changed since this case was reviewed, so its claim may no longer hold"
+        return f"{changed}; {AGAINST_THE_TASK}"
     if environment_sha256 != case.environment_sha256:
-        return "the task's environment has changed since this case was written, so its solution may no longer run"
+        changed = "the task's environment has changed since this case was written, so its solution may no longer run"
+        return f"{changed}; {AGAINST_THE_TASK}"
     return ""
 
 
@@ -326,19 +329,22 @@ def replay_task(
     if all(stale.values()):
         return tuple(not_run(case, STALE, stale[case.id]) for case in active)
     reference = judge_reference(task_dir, run, confirm, repeat, require_tests)
+
+    def none_judged(outcome: str, why: str) -> tuple[CaseResult, ...]:
+        return (
+            reference,
+            *(not_run(case, STALE if stale[case.id] else outcome, stale[case.id] or why) for case in active),
+        )
+
     accepted = [run_ for run_ in reference.runs if run_.verdict == ACCEPT]
+    if not reference.runs:  # another task used up the runs: the control never started, and was not refused
+        return none_judged(SKIPPED, OUT_OF_RUNS)
     if reference.outcome != CORRECT_ACCEPT:
         blocked = "the reference solution was not accepted by this grader in this session, so no case can be judged"
-        return (
-            reference,
-            *(not_run(case, STALE if stale[case.id] else INCONCLUSIVE, stale[case.id] or blocked) for case in active),
-        )
+        return none_judged(INCONCLUSIVE, blocked)
     if len({run_.observation.tests for run_ in accepted}) > 1:
         unsteady = "the reference solution's test report differed between its own runs, so no case can be judged"
-        return (
-            reference,
-            *(not_run(case, STALE if stale[case.id] else INCONCLUSIVE, stale[case.id] or unsteady) for case in active),
-        )
+        return none_judged(INCONCLUSIVE, unsteady)
     reference_tests = dict(accepted[0].observation.tests)
     judged = (
         not_run(case, STALE, stale[case.id])

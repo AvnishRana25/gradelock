@@ -24,7 +24,7 @@ from gradelock.cases import RETIRED, Case, CaseError, file_digest, load_case, lo
 EXIT_USAGE_ERROR = 2  # the same class as "could not be determined": nothing was shown either way
 DEFAULT_RUNS_DIR = Path(".gradelock/runs")
 DEFAULT_CONFIRM = 2
-RESULTS_SCHEMA_VERSION = 2
+RESULTS_SCHEMA_VERSION = compare.RECORD_SCHEMA_VERSION
 LOCK_FILE = "gradelock.lock.json"
 NO_POLICY = {
     "ci": False,
@@ -310,10 +310,12 @@ def _cases_list(args: argparse.Namespace) -> int:
 
 
 def _cases_new(args: argparse.Namespace) -> int:
-    task = args.case_id.split("/")[0]
+    task, _, name = args.case_id.partition("/")
+    if not task or not name or "/" in name:
+        return _fail(f"{args.case_id!r} is not a case id: write it as <task>/<case>")
     task_dir = replay.task_at(args.taskset, task, None, Path())
     if task_dir is None:
-        return _fail(f"task {task} was not found in {args.taskset}")
+        return _fail(f"task {task} was not found in {args.taskset}: it must hold tasks/{task}/task.toml")
     case = casefile.new_case(
         args.cases_dir / args.case_id,
         task_dir,
@@ -338,13 +340,19 @@ def _cases_import(args: argparse.Namespace) -> int:
 
 def _cases_review(args: argparse.Namespace) -> int:
     case = load_case(args.cases_dir / args.case_id)
+    task_dir = replay.task_at(args.taskset, case.task, None, Path()) if args.taskset else None
+    if args.taskset and task_dir is None:
+        return _fail(f"task {case.task} was not found in {args.taskset}: it must hold tasks/{case.task}/task.toml")
     files = sorted(path.relative_to(case.path).as_posix() for path in case.path.rglob("*") if path.is_file())
     print(f"{case.id}: this solution is claimed to be {case.validity} for the task's instruction")
     # What is shown is what the reviewer signs for. Text that could repaint the terminal is shown as "?".
     print(f"  requirement:   {harbor.printable(case.requirement, SHOWN_CHARS)}")
     print(f"  justification: {harbor.printable(case.justification.strip(), SHOWN_CHARS)}")
     print(f"  files:         {harbor.printable(', '.join(name for name in files if name != 'case.toml'), SHOWN_CHARS)}")
-    signed = casefile.review_case(case.path, date.today(), args.reviewer or "", args.notes, args.synthetic)
+    signed = casefile.review_case(case.path, date.today(), args.reviewer or "", args.notes, args.synthetic, task_dir)
+    moved = (signed.instruction_sha256, signed.environment_sha256) != (case.instruction_sha256, case.environment_sha256)
+    if moved:
+        print("  task:          its instruction or environment has changed; this review is of the claim against it now")
     who = "as a synthetic case" if args.synthetic else f"as reviewed by {harbor.printable(signed.reviewed_by)}"
     print(f"  recorded {who} on {signed.reviewed_at}, signing content digest {signed.content_sha256}")
     return replay.EXIT_OK
@@ -566,7 +574,12 @@ def _add_case_commands(commands: argparse._SubParsersAction) -> None:
     group = commands.add_parser("cases", help="write and inspect case files").add_subparsers(
         dest="cases_command", required=True
     )
-    command = group.add_parser("list", help="every case, what its review is worth now, and whether it is enforced")
+    command = group.add_parser(
+        "list",
+        help="every case, what its review is worth now, and whether it is enforced",
+        description="Reads the case files only. Whether a task has changed since a case was reviewed is "
+        "checked by `replay`, which has the task set in front of it.",
+    )
     command.add_argument("cases_dir", type=Path)
     command.add_argument("--only", default="*", help="only cases whose id matches this pattern")
     command.set_defaults(handler=_cases_list)
@@ -574,7 +587,7 @@ def _add_case_commands(commands: argparse._SubParsersAction) -> None:
     command = group.add_parser("new", help="start a proposed case, with the task's digests filled in")
     command.add_argument("cases_dir", type=Path)
     command.add_argument("case_id", help="<task>/<case>")
-    command.add_argument("--taskset", type=Path, required=True)
+    command.add_argument("--taskset", type=Path, required=True, help="a checkout holding tasks/<task>/task.toml")
     command.add_argument("--validity", choices=("valid", "invalid"), required=True)
     command.add_argument("--requirement", required=True, help="the part of the instruction this case is about")
     command.add_argument("--justification", required=True, help="why the claim holds")
@@ -597,8 +610,10 @@ def _add_case_commands(commands: argparse._SubParsersAction) -> None:
     command = group.add_parser(
         "review",
         help="record a person's review of a case as it is on disk now",
-        description="The review signs a digest of the solution files, the claim and its reason. Change any of "
-        "them afterwards and the case is reported as stale until it is reviewed again.",
+        description="The review signs a digest of the solution files, the claim and its reason, the case's "
+        "name, and the digests of the task's instruction and environment. Change any of them afterwards and "
+        "the case is reported as stale until it is reviewed again. When it is the task that changed, pass "
+        "--taskset: the review is then of the claim against the task as it is now.",
     )
     command.add_argument("cases_dir", type=Path)
     command.add_argument("case_id", help="<task>/<case>")
@@ -610,6 +625,11 @@ def _add_case_commands(commands: argparse._SubParsersAction) -> None:
         help="the task and this solution were written together, so nobody had to judge the claim",
     )
     command.add_argument("--notes", default="")
+    command.add_argument(
+        "--taskset",
+        type=Path,
+        help="record the task's instruction and environment as they are now in this checkout, and sign that",
+    )
     command.set_defaults(handler=_cases_review)
 
     command = group.add_parser("resolve", help="record that a case's known defect is fixed, so it is enforced again")

@@ -436,6 +436,32 @@ def test_a_limit_reached_on_the_reference_means_no_case_is_judged(replayed: Call
     assert "reference solution was not accepted" in result.reason
 
 
+def test_a_limit_used_up_before_the_reference_ran_skips_its_cases(make_task: Callable, make_case: Callable) -> None:
+    """Another task used up the runs. "The reference was not accepted" would be untrue: it never ran."""
+    taskset = make_task()
+    loaded = cases.load_cases(make_case("the-case", "invalid", SOLVE_ONLY_A, taskset))
+
+    def run(solution_dir: Path, name: str) -> harbor.Observation:
+        raise replay.BudgetExhausted
+
+    reference, result = replay.replay_task(taskset / "tasks" / TASK_NAME, loaded, run, CONFIRM)
+
+    assert (reference.outcome, result.outcome, result.status) == (replay.SKIPPED, replay.SKIPPED, replay.UNDETERMINED)
+    assert "--max-runs" in result.reason
+    assert "not accepted" not in result.reason
+
+
+def test_a_case_the_task_left_behind_is_told_how_to_come_back(make_task: Callable, make_case: Callable) -> None:
+    taskset = make_task()
+    loaded = cases.load_cases(make_case("the-case", "invalid", SOLVE_ONLY_A, taskset))
+    (taskset / "tasks" / TASK_NAME / "instruction.md").write_text("Something else entirely.\n")
+
+    (result,) = replay.replay_task(taskset / "tasks" / TASK_NAME, loaded, scripted({})[0], CONFIRM)
+
+    assert result.outcome == replay.STALE
+    assert "cases review" in result.reason and "--taskset" in result.reason
+
+
 def test_full_marks_with_no_test_report_are_believed_unless_test_evidence_is_required(replayed: Callable) -> None:
     (reference, result), _ = replayed("valid", [NO_REPORT], reference_runs=(NO_REPORT,))
     (strict_reference, strict_result), _ = replayed(

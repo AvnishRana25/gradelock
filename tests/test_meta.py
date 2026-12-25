@@ -74,6 +74,18 @@ def test_the_task_set_commit_is_recorded_when_it_is_a_git_checkout(tmp_path: Pat
     assert meta.taskset(tmp_path, "no-such-ref")["commit"] is None
 
 
+def test_a_task_set_that_sits_untracked_inside_some_other_checkout_has_no_commit(tmp_path: Path) -> None:
+    """The commit of the repository around it says nothing about files that repository does not track."""
+    identity = ["-c", "user.name=t", "-c", "user.email=t@example.test"]
+    for arguments in (["init", "-q"], [*identity, "commit", "-q", "--allow-empty", "-m", "one"]):
+        subprocess.run(["git", "-C", str(tmp_path), *arguments], check=True, capture_output=True)
+    inside = tmp_path / "demo" / "tasksets" / "sound"
+    (inside / "tasks" / "a-task").mkdir(parents=True)
+    (inside / "tasks" / "a-task" / "task.toml").write_text("")
+
+    assert meta.taskset(inside, None) == {"path": str(inside), "ref": None, "commit": None, "dirty": None}
+
+
 def test_a_task_set_that_is_not_a_git_checkout_has_no_commit(tmp_path: Path) -> None:
     assert meta.taskset(tmp_path, None) == {"path": str(tmp_path), "ref": None, "commit": None, "dirty": None}
 

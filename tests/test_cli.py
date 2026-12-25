@@ -902,3 +902,52 @@ def test_the_settings_digest_follows_what_a_solution_runs_in_and_not_the_verifie
 
     assert before == verifier_changed != memory_changed
     assert cli._settings_digest(task_dir) is None
+
+
+def test_a_case_made_stale_by_a_changed_instruction_is_brought_back_by_a_review_against_the_task(
+    make_task: Callable, make_case: Callable, replay_args: Callable, capsys: pytest.CaptureFixture[str]
+) -> None:
+    taskset = make_task(grader=GRADE_BOTH_FILES)
+    cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset)
+    case_id = f"{TASK_NAME}/only-a"
+    instruction = taskset / "tasks" / TASK_NAME / "instruction.md"
+    instruction.write_text(instruction.read_text() + "Both files are needed.\n")
+    assert main(replay_args(cases_dir, taskset, "--ci")) == replay.EXIT_UNDETERMINED
+    assert "--taskset" in capsys.readouterr().out
+
+    reviewed = main(
+        ["cases", "review", str(cases_dir), case_id, "--reviewer", "A. Reviewer", "--taskset", str(taskset)]
+    )
+
+    assert reviewed == 0
+    assert "instruction" in capsys.readouterr().out
+    assert main(replay_args(cases_dir, taskset, "--ci")) == replay.EXIT_OK
+    assert main(["cases", "review", str(cases_dir), case_id, "--reviewer", "A", "--taskset", str(cases_dir)]) == 2
+
+
+@pytest.mark.parametrize("case_id", [f"{TASK_NAME}/a/b", TASK_NAME, f"{TASK_NAME}/", f"/{TASK_NAME}/a"])
+def test_cases_new_refuses_an_id_that_is_not_a_task_and_a_case(
+    make_task: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str], case_id: str
+) -> None:
+    """`task/a/b` used to be written, under the wrong task name, and left the whole folder unreadable."""
+    taskset = make_task()
+    solve = tmp_path / "draft.sh"
+    solve.write_text(SOLVE_ONLY_A)
+    new = ["cases", "new", str(tmp_path / "cases"), case_id, "--taskset", str(taskset), "--validity", "invalid"]
+
+    assert main([*new, "--requirement", "r", "--justification", "j", "--solve", str(solve)]) == 2
+
+    assert "<task>/<case>" in capsys.readouterr().err
+    assert not (tmp_path / "cases").exists()
+
+
+def test_cases_new_says_which_of_its_two_files_is_missing(
+    make_task: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    taskset = make_task()
+    new = ["cases", "new", str(tmp_path / "cases"), f"{TASK_NAME}/x", "--taskset", str(taskset), "--validity", "valid"]
+
+    assert main([*new, "--requirement", "r", "--justification", "j", "--solve", str(tmp_path / "no-such.sh")]) == 2
+
+    message = capsys.readouterr().err
+    assert "no-such.sh" in message and "instruction.md" not in message

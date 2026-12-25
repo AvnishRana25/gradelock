@@ -4,6 +4,7 @@ import dataclasses
 import json
 import os
 import sys
+import warnings
 from collections.abc import Callable
 from pathlib import Path
 
@@ -411,6 +412,17 @@ def test_unexecuted_tests_lists_test_functions_the_report_never_mentions(tmp_pat
 
 def test_unexecuted_tests_ignores_reports_that_are_not_from_python_files(tmp_path: Path) -> None:
     assert harbor.unexecuted_tests(tmp_path, ("test.sh::a", "no-separator")) == ()
+
+
+def test_a_graders_own_careless_string_is_neither_reported_nor_a_reason_to_stop_reading(tmp_path: Path) -> None:
+    """Seen on a real task: Python warns about "\\." in the grader's file. That is the grader's business."""
+    (tmp_path / "test_outputs.py").write_text('PATTERN = "\\."\n\ndef test_ran(): pass\n\ndef test_never_ran(): pass\n')
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        missing = harbor.unexecuted_tests(tmp_path, ["test_outputs.py::test_ran"])
+
+    assert missing == ("test_outputs.py::test_never_ran",)
 
 
 def test_unexecuted_tests_never_reads_a_file_outside_the_grader_folder(tmp_path: Path) -> None:

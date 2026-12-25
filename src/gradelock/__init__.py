@@ -1,1 +1,1 @@
-"""Gradelock: find graders that accept wrong answers, and keep fixed grader bugs fixed."""
+"""Gradelock: regression testing for AI benchmark graders, by replaying reviewed solutions through Harbor."""

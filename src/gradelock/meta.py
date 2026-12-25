@@ -109,7 +109,10 @@ def host() -> dict[str, str]:
 def taskset(path: Path, ref: str | None) -> dict[str, object]:
     """Where the tasks came from. `dirty` is about the working tree, so it is null when a revision was graded."""
     commit = _git(path, "rev-parse", "--verify", f"{ref or 'HEAD'}^{{commit}}")
-    status = _git(path, "status", "--porcelain") if ref is None and commit else None
+    # A folder can sit inside a repository that does not track it. That commit says nothing about these files.
+    if ref is None and commit and not _git(path, "ls-files", "--", "."):
+        commit = None
+    status = _git(path, "status", "--porcelain", "--", ".") if ref is None and commit else None
     return {"path": str(path), "ref": ref, "commit": commit, "dirty": None if status is None else bool(status)}
 
 

@@ -34,6 +34,7 @@ from gradelock.cases import (
 )
 
 REVIEW_TABLE = "review"
+TASK_TABLE = "task"
 RESOLUTION_TABLE = "resolution"
 # The version line of an old case file. A comment after the number is left where it is.
 LEGACY_VERSION = re.compile(
@@ -109,6 +110,14 @@ def _rewrite(
         raise
 
 
+def _task_digests(task_dir: Path) -> dict[str, str]:
+    """What a case records about its task: the instruction it was judged against, and the environment it ran in."""
+    instruction = task_dir / "instruction.md"
+    if not instruction.is_file():
+        raise CaseError(f"{task_dir}: a task must hold an instruction.md")
+    return {"instruction_sha256": file_digest(instruction), "environment_sha256": tree_digest(task_dir / "environment")}
+
+
 def new_case(
     case_dir: Path,
     task_dir: Path,
@@ -122,11 +131,13 @@ def new_case(
     """Start a proposed case for the task in `task_dir`: its digests filled in, and `solve` as its solution."""
     names_ok = all(SAFE_NAME.fullmatch(name) for name in (case_dir.parent.name, case_dir.name))
     if not names_ok or case_dir.name == RESERVED_CASE_NAME:
-        raise CaseError(f"{case_dir}: its task and case folder names must be plain letters, digits, dots and dashes")
+        allowed = "plain letters, digits, dots, dashes and underscores"
+        raise CaseError(f"{case_dir}: its task and case folder names must be {allowed}")
     if case_dir.exists():
         raise CaseError(f"{case_dir}: already exists")
-    if not (task_dir / "instruction.md").is_file() or not solve.is_file():
-        raise CaseError(f"{task_dir} must hold an instruction.md, and {solve} must be the solution script")
+    if not solve.is_file():
+        raise CaseError(f"{solve}: the solution script to copy in was not found")
+    digests = _task_digests(task_dir)
     lines = [
         *([f"# {comment}"] if comment else []),
         f"schema_version = {SCHEMA_VERSION}",
@@ -135,9 +146,8 @@ def new_case(
         f"justification = {_quoted(justification)}",
         *([f"known_defect = {_quoted(known_defect)}"] if known_defect else []),
         "",
-        "[task]",
-        f"instruction_sha256 = {_quoted(file_digest(task_dir / 'instruction.md'))}",
-        f"environment_sha256 = {_quoted(tree_digest(task_dir / 'environment'))}",
+        f"[{TASK_TABLE}]",
+        *(f"{key} = {_quoted(digest)}" for key, digest in digests.items()),
         "",
         f"[{REVIEW_TABLE}]",
         f"status = {_quoted(PROPOSED)}",
@@ -152,27 +162,44 @@ def new_case(
         raise
 
 
-def review_case(case_dir: Path, today: date, reviewer: str = "", notes: str = "", synthetic: bool = False) -> Case:
+def review_case(
+    case_dir: Path,
+    today: date,
+    reviewer: str = "",
+    notes: str = "",
+    synthetic: bool = False,
+    task_dir: Path | None = None,
+) -> Case:
     """Record a review of the case as it is on disk now. The review signs the case's content digest.
 
     `synthetic` records instead that the case belongs to a task written together with its
     solutions, so nobody had to judge it. It is enforced like a reviewed case and never
     counted as one.
+
+    With `task_dir`, the review is of the claim against that task as it is now: its
+    instruction and environment digests are written into the case before it is signed.
+    That is how a case the task has moved on from is brought back.
     """
     case = load_case(case_dir)
     if not synthetic and not reviewer.strip():
         raise CaseError(f"{case.id}: a review needs the name of the person who did it")
     case_file = case_dir / CASE_FILE
     original = case_file.read_text()
-    fields = {
-        "status": SYNTHETIC if synthetic else REVIEWED,
-        "reviewed_by": "" if synthetic else reviewer.strip(),
-        "reviewed_at": today.isoformat(),
-        "content_sha256": case.content_sha256,
-        "notes": notes.strip(),
-    }
-    upgraded = LEGACY_VERSION.sub(rf"\g<1>{SCHEMA_VERSION}", original, count=1)
-    reviewed = _rewrite(case_dir, REVIEW_TABLE, fields, ("schema_version",), upgraded)
+    try:
+        if task_dir is not None:
+            case = _rewrite(case_dir, TASK_TABLE, _task_digests(task_dir))
+        fields = {
+            "status": SYNTHETIC if synthetic else REVIEWED,
+            "reviewed_by": "" if synthetic else reviewer.strip(),
+            "reviewed_at": today.isoformat(),
+            "content_sha256": case.content_sha256,
+            "notes": notes.strip(),
+        }
+        upgraded = LEGACY_VERSION.sub(rf"\g<1>{SCHEMA_VERSION}", case_file.read_text(), count=1)
+        reviewed = _rewrite(case_dir, REVIEW_TABLE, fields, ("schema_version",), upgraded)
+    except CaseError:
+        case_file.write_text(original)  # a review is recorded whole or not at all
+        raise
     if reviewed.review_state != CURRENT:
         case_file.write_text(original)  # a review that did not take must not look as if it had
         raise CaseError(
