@@ -1,0 +1,269 @@
+"""Tests for the demo, its example tasks and the recorded Harbor trials it plays back without Docker."""
+
+import json
+import shutil
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from gradelock import cases, demo, harbor, playback, replay
+from gradelock.cli import main
+
+TASKS = ("csv-dedupe", "ini-merge", "ledger-replay")
+VARIANTS = ("sound", "weak", "strict", "broken")
+
+
+@pytest.fixture
+def examples(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A copy of the bundled examples that a test may edit. The demo is pointed at it."""
+    copy = tmp_path / "examples"
+    shutil.copytree(demo.EXAMPLES, copy, ignore=shutil.ignore_patterns("__pycache__"))
+    monkeypatch.setattr(demo, "EXAMPLES", copy)
+    monkeypatch.setattr(demo, "RECORDINGS", copy / "recordings.json")
+    return copy
+
+
+def outcomes(out: Path, variant: str) -> dict[str, str]:
+    (record,) = (out / "runs" / variant).glob("*/results.json")
+    return {row["case_id"]: row["outcome"] for row in json.loads(record.read_text())["results"]}
+
+
+def test_the_recorded_demo_shows_every_kind_of_result(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    out = tmp_path / "demo"
+
+    assert main(["demo", "--out", str(out)]) == demo.EXIT_AS_EXPECTED
+
+    report = capsys.readouterr().out
+    assert report.startswith("RECORDED TRIALS: this plays back Harbor ") and "Nothing is graded afresh" in report
+    assert "demo: 7 of 7 scenarios came out as expected" in report
+    expected = json.loads((demo.EXAMPLES / "expected.json").read_text())
+    assert {variant: outcomes(out, variant) for variant in VARIANTS} == expected
+    for kind in ("correct_accept", "correct_reject", "false_accept", "false_reject", "inconclusive", "stale"):
+        assert kind in report
+    assert "REGRESSION" in report and "requirements not met:" in report
+    changes = json.loads((out / "comparison.json").read_text())
+    assert sum(change["change"] == "regression" for change in changes["changes"]) == 3 and changes["exit_code"] == 1
+
+
+def test_the_recorded_demo_can_run_on_one_task(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    out = tmp_path / "demo"
+
+    assert main(["demo", "--task", "ini-merge", "--out", str(out)]) == demo.EXIT_AS_EXPECTED
+
+    assert set(outcomes(out, "weak")) == {
+        "ini-merge/(reference)",
+        "ini-merge/configparser-compact",
+        "ini-merge/lowercased-keys",
+        "ini-merge/shallow-merge",
+    }
+    assert "7 of 7" in capsys.readouterr().out
+
+
+def test_the_demo_notices_when_a_result_is_not_the_expected_one(
+    examples: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The outcomes come from replaying the trials, not from the table. Change the table and the demo fails."""
+    expected = json.loads((examples / "expected.json").read_text())
+    expected["weak"]["csv-dedupe/keeps-last"] = "correct_reject"
+    (examples / "expected.json").write_text(json.dumps(expected))
+
+    assert main(["demo", "--task", "csv-dedupe", "--out", str(tmp_path / "demo")]) == demo.EXIT_UNEXPECTED
+
+    report = capsys.readouterr().out
+    assert (
+        "NOT AS EXPECTED: exit code 1, expected 0; csv-dedupe/keeps-last: false_accept, expected correct_reject"
+        in report
+    )
+    assert "5 of 7 scenarios came out as expected" in report  # the comparison with the weak grader is off too
+
+
+def test_a_solution_edited_since_the_recording_gets_no_verdict_at_all(
+    examples: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A recording belongs to the exact files it graded. For anything else there is nothing to play back."""
+    reference = examples / "tasks" / "csv-dedupe" / "solution" / "solve.sh"
+    reference.write_text(reference.read_text() + "# one more line\n")
+    out = tmp_path / "demo"
+
+    assert main(["demo", "--task", "csv-dedupe", "--out", str(out)]) == demo.EXIT_UNEXPECTED
+
+    assert outcomes(out, "sound")["csv-dedupe/(reference)"] == replay.INFRA_FAILURE
+    assert "no Harbor run of exactly this task and solution was recorded" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("arguments", "words"),
+    [
+        (["--task", "no-such-task"], "no such bundled task: no-such-task"),
+        (["--record"], "--record needs --docker"),
+    ],
+)
+def test_the_demo_refuses_what_it_cannot_do(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], arguments: list[str], words: str
+) -> None:
+    assert main(["demo", "--out", str(tmp_path / "demo"), *arguments]) == demo.EXIT_COULD_NOT_RUN
+
+    assert words in capsys.readouterr().err and not (tmp_path / "demo").exists()
+
+
+def test_the_demo_never_writes_into_a_folder_that_holds_another_demo(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "demo"
+    assert main(["demo", "--task", "ini-merge", "--out", str(out)]) == demo.EXIT_AS_EXPECTED
+
+    assert main(["demo", "--task", "ini-merge", "--out", str(out)]) == demo.EXIT_COULD_NOT_RUN
+
+    assert "already holds a demo" in capsys.readouterr().err
+
+
+def test_the_real_demo_says_so_when_docker_is_not_running(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(demo, "_docker_is_running", lambda: False)
+
+    assert main(["demo", "--docker", "--out", str(tmp_path / "demo")]) == demo.EXIT_COULD_NOT_RUN
+
+    assert "Docker is not running" in capsys.readouterr().err
+
+
+def test_a_copy_without_recordings_says_how_to_make_real_trials(
+    examples: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (examples / "recordings.json").unlink()
+
+    assert main(["demo", "--out", str(tmp_path / "demo")]) == demo.EXIT_COULD_NOT_RUN
+
+    assert "gradelock demo --docker" in capsys.readouterr().err
+
+
+def test_the_real_demo_runs_the_same_commands_with_real_harbor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fake_harbor: str
+) -> None:
+    """With --docker the scenarios are the same and nothing is played back. Harbor itself is stood in for here."""
+    monkeypatch.setattr(demo, "_docker_is_running", lambda: True)
+    seen: list[list[str]] = []
+
+    def invoke(arguments: list[str]) -> int:
+        seen.append(arguments)
+        return 0
+
+    assert demo.run(invoke, docker=True, out=tmp_path / "demo") == demo.EXIT_UNEXPECTED  # nothing really ran
+
+    assert [arguments[0] for arguments in seen] == ["replay"] * 4 + ["compare"]
+    assert all("--build" in arguments and "--harbor" not in arguments for arguments in seen[:4])
+    assert sorted(path.name for path in (tmp_path / "demo" / "tasksets" / "sound" / "tasks").iterdir()) == [
+        "csv-dedupe"
+    ]
+
+
+def needed_digests(tmp_path: Path) -> set[str]:
+    """The digest of every task-with-solution folder the full demo hands to Harbor."""
+    demo.build(tmp_path / "built", TASKS)
+    loaded = cases.load_cases(tmp_path / "built" / "cases")
+    digests = set()
+    for variant in VARIANTS:
+        for task in TASKS:
+            task_dir = tmp_path / "built" / "tasksets" / variant / "tasks" / task
+            # Under the broken grader the reference is not accepted, so no case is ever run.
+            solutions = [] if variant == "broken" else [case.path for case in loaded if case.task == task]
+            for number, solution in enumerate([task_dir / "solution", *solutions]):
+                work = harbor.assemble_task(task_dir, solution, tmp_path / "work" / variant / task / str(number))
+                digests.add(cases.tree_digest(work))
+    return digests
+
+
+def test_the_recordings_are_exactly_the_trials_the_demo_needs(tmp_path: Path) -> None:
+    """One recording for every trial the demo plays back, and none left over from files that have since changed."""
+    recorded = json.loads(demo.RECORDINGS.read_text())
+
+    assert set(recorded["trials"]) == needed_digests(tmp_path)
+    assert recorded["harbor"] == "0.31.0"
+
+
+def test_the_recordings_hold_verdict_data_only(tmp_path: Path) -> None:
+    text = demo.RECORDINGS.read_text()
+    recorded = json.loads(text)
+
+    for private in ("/Users/", "/home/", "/private/", "/tmp/", "trial_dir", "stdout", "started_at", "traceback"):
+        assert private not in text
+    assert set(recorded) == {"about", "harbor", "recorded_at", "host", "trials"}
+    for trial in recorded["trials"].values():
+        assert set(trial) == {"task", "run", "result", "reports", "exit_code"}
+        assert set(trial["result"]) == {"verifier_result", "exception_info", "reward_valid"}
+
+
+def test_a_recording_keeps_only_what_gradelock_reads_from_a_trial(tmp_path: Path) -> None:
+    verifier = tmp_path / "verifier"
+    verifier.mkdir()
+    report = {"results": {"tests": [{"name": "checks.py::test_a", "status": "passed", "trace": "/Users/someone/x"}]}}
+    (verifier / "ctrf.json").write_text(json.dumps(report))
+    (tmp_path / "exit-code.txt").write_text("3\n")
+    result = {
+        "verifier_result": {"rewards": {"reward": 0.0}, "stdout": "/Users/someone/logs"},
+        "exception_info": {"exception_type": "E", "exception_message": "m", "exception_traceback": "/Users/someone"},
+        "trial_uri": "file:///Users/someone/trial",
+    }
+
+    kept = playback.trial_record(result, verifier, tmp_path / "exit-code.txt")
+
+    assert kept == {
+        "result": {
+            "verifier_result": {"rewards": {"reward": 0.0}},
+            "exception_info": {"exception_type": "E", "exception_message": "m"},
+            "reward_valid": True,
+        },
+        "reports": {"ctrf.json": {"results": {"tests": [{"name": "checks.py::test_a", "status": "passed"}]}}},
+        "exit_code": "3",
+    }
+
+
+def test_a_played_back_trial_reads_exactly_like_the_one_that_was_recorded(tmp_path: Path) -> None:
+    recorded = {
+        "result": {"verifier_result": {"rewards": {"reward": 0.0}}, "exception_info": None, "reward_valid": True},
+        "reports": {"ctrf.json": {"results": {"tests": [{"name": "checks.py::test_a", "status": "failed"}]}}},
+        "exit_code": None,
+    }
+
+    playback.write_trial(tmp_path / "job" / "task__recorded", recorded)
+    seen = harbor.read_trial(tmp_path / "job", seconds=0.0, harbor_output="")
+
+    assert (seen.reward, seen.tests, seen.solution_exit_code) == (0.0, (("checks.py::test_a", "failed"),), 0)
+
+
+def test_harvest_finds_each_trial_by_the_digest_of_what_it_graded(make_task: Callable, tmp_path: Path) -> None:
+    run_dir = tmp_path / "run"
+    task_dir = make_task() / "tasks" / "two-files"
+    work = harbor.assemble_task(task_dir, task_dir / "solution", run_dir / "work" / "two-files--reference-1")
+    playback.write_trial(
+        run_dir / "harbor" / "two-files--reference-1" / "two-files__abc",
+        {"result": {"verifier_result": {"rewards": {"reward": 1.0}}}, "reports": {}, "exit_code": None},
+    )
+
+    harvested = demo.harvest(run_dir)
+
+    assert list(harvested) == [cases.tree_digest(work)]
+    assert harvested[cases.tree_digest(work)]["run"] == "two-files--reference-1"
+
+
+def test_the_example_tasks_are_what_the_readme_says_they_are() -> None:
+    loaded = cases.load_cases(demo.EXAMPLES / "cases")
+    expected = json.loads((demo.EXAMPLES / "expected.json").read_text())
+    ids = {case.id for case in loaded} | {f"{task}/(reference)" for task in TASKS}
+
+    assert demo.task_names() == list(TASKS)
+    assert all(set(expected[variant]) == ids for variant in VARIANTS)
+    for task in TASKS:
+        claims = sorted(case.validity for case in loaded if case.task == task)
+        assert claims == ["invalid", "invalid", "valid"]
+        assert (
+            sum(outcome == "false_accept" for case, outcome in expected["weak"].items() if case.startswith(task)) == 1
+        )
+        assert (
+            sum(outcome == "false_reject" for case, outcome in expected["strict"].items() if case.startswith(task)) == 1
+        )
+    # Enforced, and honest about it: nobody is named as having reviewed a case no person judged.
+    assert all((case.review_status, case.trusted, case.reviewed_by) == ("synthetic", True, "") for case in loaded)
+    runners = {(demo.EXAMPLES / "tasks" / task / "tests" / "runner.py").read_text() for task in TASKS}
+    assert len(runners) == 1
