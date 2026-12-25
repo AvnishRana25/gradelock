@@ -16,7 +16,7 @@ from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
 
-from gradelock import casefile, compare, demo, discover, harbor, meta, policy, replay, report
+from gradelock import casefile, compare, demo, discover, harbor, importers, meta, policy, replay, report
 from gradelock.cases import RETIRED, Case, CaseError, file_digest, load_case, load_cases, tree_digest
 
 EXIT_USAGE_ERROR = 2  # the same class as "could not be determined": nothing was shown either way
@@ -295,6 +295,15 @@ def _cases_new(args: argparse.Namespace) -> int:
     return replay.EXIT_OK
 
 
+def _cases_import(args: argparse.Namespace) -> int:
+    done = importers.import_kernelmind(args.source, args.cases_dir, args.taskset, args.comment)
+    for case_id, outcome in done:
+        print(f"{case_id}: {outcome}")
+    imported = sum(outcome == importers.IMPORTED for _, outcome in done)
+    print(f"\n{imported} of {len(done)} imported as proposed cases. Each needs its requirement written and a review.")
+    return replay.EXIT_OK if done else _fail(f"no <task>/<case>/solve.sh was found under {args.source}")
+
+
 def _cases_review(args: argparse.Namespace) -> int:
     case = load_case(args.cases_dir / args.case_id)
     files = sorted(path.relative_to(case.path).as_posix() for path in case.path.rglob("*") if path.is_file())
@@ -538,6 +547,18 @@ def _add_case_commands(commands: argparse._SubParsersAction) -> None:
     command.add_argument("--solve", type=Path, required=True, help="the solution script to copy in as solve.sh")
     command.add_argument("--comment", default="", help="a first-line comment, such as a keep-out-of-training marker")
     command.set_defaults(handler=_cases_new)
+
+    command = group.add_parser(
+        "import-kernelmind",
+        help="draft proposed cases from a folder in KernelMind's layout: <task>/<case>/solve.sh",
+        description="Every imported case is proposed and claims the solution is invalid, as KernelMind does. "
+        "A person writes its requirement and reviews it before it counts for anything.",
+    )
+    command.add_argument("source", type=Path, help="e.g. a checkout's audit/disclosures folder")
+    command.add_argument("cases_dir", type=Path)
+    command.add_argument("--taskset", type=Path, required=True)
+    command.add_argument("--comment", default="", help="a first-line comment, such as a keep-out-of-training marker")
+    command.set_defaults(handler=_cases_import)
 
     command = group.add_parser(
         "review",

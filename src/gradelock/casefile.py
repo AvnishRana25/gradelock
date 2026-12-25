@@ -71,7 +71,14 @@ def _rewrite(case_dir: Path, text: str, changed: Collection[str]) -> Case:
 
 
 def new_case(
-    case_dir: Path, task_dir: Path, validity: str, requirement: str, justification: str, solve: Path, comment: str = ""
+    case_dir: Path,
+    task_dir: Path,
+    validity: str,
+    requirement: str,
+    justification: str,
+    solve: Path,
+    comment: str = "",
+    known_defect: str = "",
 ) -> Case:
     """Start a proposed case for the task in `task_dir`: its digests filled in, and `solve` as its solution."""
     names_ok = all(SAFE_NAME.fullmatch(name) for name in (case_dir.parent.name, case_dir.name))
@@ -87,6 +94,7 @@ def new_case(
         f"validity = {_quoted(validity)}",
         f"requirement = {_quoted(requirement)}",
         f"justification = {_quoted(justification)}",
+        *([f"known_defect = {_quoted(known_defect)}"] if known_defect else []),
         "",
         "[task]",
         f"instruction_sha256 = {_quoted(file_digest(task_dir / 'instruction.md'))}",
