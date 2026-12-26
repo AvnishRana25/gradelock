@@ -16,7 +16,15 @@ from pathlib import Path
 
 REDACTED = "<redacted>"
 SENSITIVE_NAME = re.compile(r"token|secret|password|passwd|credential|auth|api[_-]?key|private[_-]?key", re.IGNORECASE)
-URL_LOGIN = re.compile(r"://[^/@\s]+@")
+# The login in front of a host. After `name:` everything up to the last @ is the password, which may hold a
+# slash or an @ of its own, as the name may. `host:port/...@...` is a path and not a login, or `harbor@v0.31.0`
+# in a git URL would be hidden and two harnesses would read as one. Without a colon, the login ends at the
+# first slash, ? or #. ponytail: missed are a password that starts with digits followed by a slash, ? or #,
+# and one that holds a slash and is longer than the limit, which keeps a hostile argument from costing
+# seconds. Still hidden though it is no login: text after `host:port` that is not a path, up to a later @.
+URL_LOGIN = re.compile(r"://(?:[^/\s:\[]*:(?!\d+(?:[/\s?#]|$))\S{0,512}@|[^/\s?#]*@)")
+# No image is named with a query or a fragment, and a token could ride in one.
+URL_TAIL = re.compile(r"[?#].*", re.DOTALL)
 PINNED_HARBOR = re.compile(r"harbor==([0-9][\w.]*)")
 # The folders leading up to a file name, as in /Users/someone/tools/harbor. A URL's slashes are left alone.
 FOLDERS = re.compile(r"(?<![\w.~:/])/(?:[^/]+/)+")
@@ -26,6 +34,16 @@ GIT_TIMEOUT_SEC = 30
 SHARED_TOP = ("schema_version", "started_at", "finished_at", "duration_sec", "gradelock", "harbor", "host")
 SHARED_TOP += ("tasks", "execution", "coverage", "policy_problems", "exit_code")
 SHARED_RESULT = ("case_id", "claim", "expected", "outcome", "status", "enforced", "known_defect", "review_status")
+# Added after the first schema: read with .get, so a record written before them can still be shared.
+SHARED_RESULT_LATER = {
+    "target_evidence": ("outcome_verified", "requirement_verified", "unexpected_rejection", "required_test_missing")
+    + ("unrelated_failure", "incomplete_evidence", "inconsistent_evidence", "infrastructure_failure"),
+    "context": ("same", "changed", "unrecorded", "unknown"),
+}
+# Of a task, only these are shared, and only as digests. Its run settings by name and value are not.
+DIGESTS_OF_A_TASK = ("instruction_sha256", "environment_sha256", "tests_sha256", "solution_sha256")
+DIGESTS_OF_A_TASK += ("task_toml_sha256", "settings_sha256", "context_sha256", "docker_image_digest")
+SHA256 = re.compile(r"[0-9a-f]{64}")
 SHARED_REVIEW = ("state", "status", "reviewed_at", "reviewed_sha256", "content_sha256", "schema_version")
 SHARED_OBSERVATION = ("reward", "error_kind", "solution_exit_code", "seconds", "started_at", "start_attempts")
 # A test's status is text from inside the container. Only these are exported under their own name.
@@ -133,8 +151,30 @@ def _shared_run(run: Mapping[str, object]) -> dict[str, object]:
         "verdict": run["verdict"],
         "evidence": run["evidence"],
         **{key: seen[key] for key in SHARED_OBSERVATION},
+        "recorded": seen.get("recorded"),  # a recording played back; a record from before 0.2.0 does not say
         "tests": {status: statuses.count(status) for status in sorted(set(statuses))},
     }
+
+
+def _shared_image(image: str) -> str:
+    # The login first: a password may hold a ? or a #, and cut there it would lose the @ that marks it.
+    return URL_TAIL.sub("", URL_LOGIN.sub(f"://{REDACTED}@", image))
+
+
+def _shared_task(digests: Mapping[str, object]) -> dict[str, object]:
+    """What may be published of a task: digests, and the image it names with any login in the name hidden."""
+    image = digests.get("docker_image")
+    shared = {key: value for key, value in digests.items() if key in DIGESTS_OF_A_TASK and _is_digest_or_unset(value)}
+    pinned = digests.get("docker_image_pinned")
+    return {
+        **shared,
+        **({"docker_image": _shared_image(image)} if isinstance(image, str) else {}),
+        **({"docker_image_pinned": pinned} if isinstance(pinned, bool) or pinned is None else {}),
+    }
+
+
+def _is_digest_or_unset(value: object) -> bool:
+    return value is None or (isinstance(value, str) and bool(SHA256.fullmatch(value)))
 
 
 def export(record: Mapping[str, object]) -> dict[str, object]:
@@ -142,7 +182,8 @@ def export(record: Mapping[str, object]) -> dict[str, object]:
 
     Dropped: every folder path on this machine, reviewers' names and notes, the reasons and
     error texts (they quote the grader's test names and Harbor's output), and the test names
-    themselves, which belong to the benchmark. Test results are kept as counts.
+    themselves, which belong to the benchmark. Test results are kept as counts. Of a task's
+    run settings only the digest is kept, and of a changed context only that it changed.
     """
     source = record["taskset"]
     harbor = record["harbor"]
@@ -156,9 +197,12 @@ def export(record: Mapping[str, object]) -> dict[str, object]:
             "args": [_without_folders(str(argument)) for argument in harbor["args"]],
         },
         "taskset": {**source, "path": Path(str(source["path"])).name},
+        "tasks": {task: _shared_task(digests) for task, digests in record["tasks"].items()},
         "results": [
             {
                 **{key: row[key] for key in SHARED_RESULT},
+                # One of a few words each. In a file someone edited, anything else is not copied.
+                **{key: row.get(key) if row.get(key) in words else None for key, words in SHARED_RESULT_LATER.items()},
                 "review": {key: row["review"].get(key) for key in SHARED_REVIEW},
                 "distribution": row["distribution"],
                 "runs": [_shared_run(run) for run in row["runs"]],

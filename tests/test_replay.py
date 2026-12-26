@@ -360,6 +360,7 @@ def test_repeat_runs_every_solution_that_many_times_even_when_nothing_is_surpris
         "rejected": 3,
         "undetermined": 0,
         "infrastructure_failures": 0,
+        "recorded": 0,
     }
     assert replay.distribution(reference.runs)["accepted"] == 3
 
@@ -376,6 +377,7 @@ def test_one_disagreeing_run_among_the_repeats_is_flaky_and_counted(replayed: Ca
         "rejected": 4,
         "undetermined": 0,
         "infrastructure_failures": 0,
+        "recorded": 0,
     }
     assert "runs disagreed (reject, accept, reject, reject, reject)" in result.reason
     assert replay.exit_code([result]) == replay.EXIT_UNDETERMINED
@@ -511,7 +513,7 @@ def test_the_life_of_a_known_defect(make_task: Callable, make_case: Callable) ->
     assert replay_with(ACCEPTED).status == replay.KNOWN
 
     # 5. A person confirms the fix. The review is untouched, and the case is enforced from now on.
-    resolved = casefile.resolve_case(case_dir, TODAY, "A. Maintainer", revision="abc123")
+    resolved = casefile.resolve_case(case_dir, TODAY, "A. Maintainer", revision="abc123", reason="seen fixed")
     assert (resolved.review_state, resolved.enforced(TODAY)) == (cases.CURRENT, True)
     locked_in = replay_with(REJECTED)
     assert (locked_in.outcome, locked_in.status, locked_in.enforced) == (replay.CORRECT_REJECT, replay.PASS, True)
@@ -538,3 +540,34 @@ def test_a_known_defect_record_stops_excusing_once_it_has_expired(make_task: Cal
     assert (before.status, before.enforced) == (replay.KNOWN, False)
     assert (after.status, after.enforced) == (replay.FAIL, True)
     assert "its known-defect record expired on 2027-01-31" in after.reason
+
+
+ONE_SKIPPED = (("test.sh::a", "passed"), ("test.sh::b", "skipped"))
+
+
+def test_a_report_with_a_test_that_did_not_run_is_believed_unless_complete_reports_are_required(
+    replayed: Callable,
+) -> None:
+    skipping = seen(1.0, ONE_SKIPPED)
+
+    (reference, result), _ = replayed("valid", [skipping], reference_runs=(skipping,))
+    (strict_reference, strict_result), _ = replayed(
+        "valid", [skipping], reference_runs=(skipping,), require_complete=True
+    )
+
+    assert (reference.outcome, result.outcome) == (replay.CORRECT_ACCEPT, replay.CORRECT_ACCEPT)
+    assert {run.evidence for run in (*reference.runs, *result.runs)} == {harbor.PARTIAL}
+    assert "did not run: test.sh::b (skipped)" in reference.reason
+    assert (strict_reference.outcome, strict_result.outcome) == (replay.INCONCLUSIVE, replay.INCONCLUSIVE)
+    assert "complete test report is required" in strict_reference.reason
+
+
+def test_a_reference_that_lists_an_id_twice_is_read_by_its_worst_status(replayed: Callable) -> None:
+    # Read as a plain table, the second entry would win and "a" would count as passed by the reference.
+    reference = seen(1.0, (("test.sh::a", "skipped"), ("test.sh::a", "passed"), ("test.sh::b", "passed")))
+    only_a_failed = seen(0.0, (("test.sh::a", "failed"), ("test.sh::b", "passed")))
+
+    (_, result), _ = replayed("invalid", [only_a_failed], reference_runs=(reference,))
+
+    assert result.outcome == replay.INCONCLUSIVE
+    assert "tests the reference did not pass" in result.reason

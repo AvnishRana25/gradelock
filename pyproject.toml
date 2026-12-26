@@ -1,12 +1,29 @@
 [project]
 name = "gradelock"
-version = "0.1.0"
+version = "0.2.0"
 description = "Regression testing for AI benchmark graders: replay reviewed valid and invalid solutions through Harbor and fail when a grader gets one wrong."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = []
+keywords = ["benchmark", "grader", "regression-testing", "harbor", "terminal-bench", "evaluation"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Testing",
+]
+
+[project.urls]
+Repository = "https://github.com/AvnishRana25/gradelock"
+Changelog = "https://github.com/AvnishRana25/gradelock/blob/main/CHANGELOG.md"
+Issues = "https://github.com/AvnishRana25/gradelock/issues"
 
 [project.scripts]
 gradelock = "gradelock.cli:main"
@@ -21,6 +38,7 @@ discover = [
 dev = [
     "pytest>=8",
     "pytest-cov>=5",
+    "pyyaml>=6",
     "ruff>=0.8",
     "tree-sitter>=0.25",
     "tree-sitter-bash>=0.25",

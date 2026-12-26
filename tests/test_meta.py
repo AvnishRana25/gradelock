@@ -3,13 +3,14 @@
 import json
 import shlex
 import subprocess
+import time
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 from conftest import GRADE_ONLY_A, SOLVE_ONLY_A, TASK_NAME, results_files, saved_results
 
-from gradelock import meta
+from gradelock import meta, replay
 from gradelock.cli import main
 
 SECRET = "hunter2-very-secret"
@@ -120,9 +121,10 @@ def record(make_task: Callable, make_case: Callable, replay_args: Callable, tmp_
 
 
 def test_a_record_holds_what_is_needed_to_repeat_the_run(record: dict) -> None:
-    assert record["schema_version"] == 2
+    assert record["schema_version"] == 3
     assert record["started_at"].endswith("Z") and record["finished_at"].endswith("Z")
-    assert set(record["gradelock"]) == {"version", "git_revision", "git_dirty"}
+    assert set(record["gradelock"]) == {"version", "git_revision", "git_dirty", "verdict_engine"}
+    assert record["gradelock"]["verdict_engine"] == replay.VERDICT_ENGINE
     assert record["harbor"]["version"] is None  # the stand-in pins no version, and none is made up
     assert record["taskset"]["commit"] is None
     assert set(record["tasks"][TASK_NAME]) == {
@@ -133,8 +135,12 @@ def test_a_record_holds_what_is_needed_to_repeat_the_run(record: dict) -> None:
         "task_toml_sha256",
         "settings_sha256",
         "docker_image",
+        "docker_image_pinned",
         "docker_image_digest",
+        "context",
+        "context_sha256",
     }
+    assert record["tasks"][TASK_NAME]["docker_image_pinned"] is None  # the fixture task names no image
     assert record["tasks"][TASK_NAME]["docker_image_digest"] is None  # cannot be known after the trial; not guessed
     assert record["execution"]["runs_made"] == 4  # the reference once, the surprising case three times
     assert record["coverage"]["enforced"] == 1 and record["coverage"]["protected"] == 0
@@ -147,6 +153,7 @@ def test_a_record_holds_what_is_needed_to_repeat_the_run(record: dict) -> None:
         "rejected": 0,
         "undetermined": 0,
         "infrastructure_failures": 0,
+        "recorded": 0,
     }
     assert [run["evidence"] for run in result["runs"]] == ["verified"] * 3
     assert all(run["observation"]["started_at"].endswith("Z") for run in result["runs"])
@@ -278,3 +285,108 @@ def test_two_runs_of_the_same_cases_write_the_same_record_apart_from_times(
         f"{TASK_NAME}/mid",
         f"{TASK_NAME}/zeta",
     ]
+
+
+def test_a_record_written_by_0_1_0_can_still_be_exported(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Evidence gathered with an earlier version stays usable: a field added since is null, never invented."""
+    old = Path(__file__).parent / "data" / "results-0.1.0.json"
+
+    assert main(["export", str(old)]) == 0
+
+    shared = json.loads(capsys.readouterr().out)
+    assert (shared["schema_version"], shared["sanitized"]) == (2, True)
+    assert [row["target_evidence"] for row in shared["results"]] == [None] * 4
+    # 0.1.0 did not mark a recording played back, so whether a run was one is not known. "false" would be a guess.
+    assert {run["recorded"] for row in shared["results"] for run in row["runs"]} == {None}
+    assert "/work" not in json.dumps(shared)
+
+
+def test_a_login_in_an_image_name_is_hidden_however_it_is_written(record: dict) -> None:
+    """Seen in review: a password with a slash or an at sign in it got past the pattern."""
+    task = next(iter(record["tasks"]))
+    for image in (f"https://u:pa/{SECRET}@reg.example/x", f"https://u:{SECRET}@more@reg.example/x:1"):
+        edited = {**record, "tasks": {task: {**record["tasks"][task], "docker_image": image}}}
+
+        shared = json.dumps(meta.export(edited))
+
+        assert SECRET not in shared and "<redacted>@reg.example/x" in shared
+
+
+def test_an_edited_record_cannot_carry_text_of_its_own_into_an_export(record: dict) -> None:
+    """Seen in review: fields an export copies as they are could hold anything in a file someone edited."""
+    task = next(iter(record["tasks"]))
+    edited = {
+        **record,
+        "tasks": {
+            task: {
+                **record["tasks"][task],
+                "notes": "PRIVATE-1",
+                "docker_image": "https://user:PRIVATE-2@example.test/img:1",
+            }
+        },
+        "results": [{**row, "context": "PRIVATE-3", "target_evidence": "PRIVATE-4"} for row in record["results"]],
+    }
+
+    shared = json.dumps(meta.export(edited))
+
+    assert "PRIVATE" not in shared and "https://<redacted>@example.test/img:1" in shared
+
+
+@pytest.mark.parametrize(
+    "argument",
+    [
+        "git+https://github.com/harbor-framework/harbor@v0.31.0",
+        "--ve=INDEX=https://pypi.org/simple,CONTACT=me@example.org",
+        "https://reg.example:5000/team/image@sha256:0123",
+        "https://[::1]:8080/pkg@v1.0",
+        "http://host.example:8080?ref=a@b",
+    ],
+)
+def test_an_at_sign_that_is_not_part_of_a_login_is_left_alone(argument: str) -> None:
+    """Seen in review: hiding everything up to the last @ turned two different Harbor commands into one, so
+    a results file no longer said which harness had made it."""
+    assert meta.redact([argument]) == [argument]
+
+
+def test_hiding_logins_takes_no_longer_on_a_long_argument_built_to_be_slow() -> None:
+    """Seen in review: two seconds for 60 kB. A hand-edited record is read by `export`."""
+    started = time.monotonic()
+
+    meta.redact(["://a:" * 40_000, "://" * 40_000])
+
+    # The pattern this replaced took about eight seconds here, and this one about half of one.
+    assert time.monotonic() - started < 2.0
+
+
+@pytest.mark.parametrize(
+    "argument",
+    [
+        f"https://me@corp.example:pa/{SECRET}@host.example/x",
+        f"https://user:p@ss/{SECRET}@host.example/x",
+        f"https://user:{SECRET}@host.example/x",
+        f"https://{SECRET}@host.example/x",
+    ],
+)
+def test_a_login_is_hidden_whole_whatever_sits_in_the_name_or_the_password(argument: str) -> None:
+    """Seen in review: the narrower pattern stopped at the first at sign, and the rest of a password that
+    held a slash was left in the results file."""
+    (hidden,) = meta.redact([argument])
+
+    assert SECRET not in hidden and hidden == "https://<redacted>@host.example/x"
+
+
+def test_a_query_or_a_fragment_on_an_image_name_is_not_exported(record: dict) -> None:
+    """Seen in review: no image is named with one, and a token could ride in it."""
+    task = next(iter(record["tasks"]))
+    images = (
+        f"https://reg.example/x?token={SECRET}",
+        f"https://reg.example/x#token={SECRET}",
+        f"https://user:pa#{SECRET}@reg.example/x",  # seen in review: cut at the # first, the login was kept
+        f"https://user:{SECRET}?more@reg.example/x",
+    )
+    for image in images:
+        edited = {**record, "tasks": {task: {**record["tasks"][task], "docker_image": image}}}
+
+        shared = json.dumps(meta.export(edited))
+
+        assert SECRET not in shared and 'reg.example/x"' in shared  # the name itself is kept, and ends there

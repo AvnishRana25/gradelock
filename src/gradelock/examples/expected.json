@@ -54,5 +54,23 @@
   "ledger-replay/counts-everything": "inconclusive",
   "ledger-replay/open-counts-as-committed": "inconclusive",
   "ledger-replay/two-pass-scratch-file": "inconclusive"
+ },
+ "reworded": {
+  "csv-dedupe/(reference)": "correct_accept",
+  "csv-dedupe/awk-no-final-newline": "correct_accept",
+  "csv-dedupe/case-sensitive": "correct_reject",
+  "csv-dedupe/keeps-last": "correct_reject"
+ },
+ "merged": {
+  "csv-dedupe/(reference)": "correct_accept",
+  "csv-dedupe/awk-no-final-newline": "correct_accept",
+  "csv-dedupe/case-sensitive": "correct_reject",
+  "csv-dedupe/keeps-last": "inconclusive"
+ },
+ "unrelated": {
+  "csv-dedupe/(reference)": "correct_accept",
+  "csv-dedupe/awk-no-final-newline": "correct_accept",
+  "csv-dedupe/case-sensitive": "correct_reject",
+  "csv-dedupe/keeps-last": "inconclusive"
  }
 }

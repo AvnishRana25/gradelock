@@ -1,4 +1,4 @@
-"""Write case files: start one, record a review, record that a known defect is fixed.
+"""Write case files: start one, record a review, its run settings, or that a known defect is fixed.
 
 The standard library reads TOML and does not write it. These functions edit the text of
 `case.toml` in place, so its comments survive, then read it back and check that nothing
@@ -15,12 +15,16 @@ from collections.abc import Collection, Mapping
 from datetime import date
 from pathlib import Path
 
+from gradelock import context
 from gradelock.cases import (
     CASE_FILE,
+    CONTEXT_TABLE,
     CURRENT,
     LEGACY_SCHEMA_VERSION,
     PROPOSED,
     RESERVED_CASE_NAME,
+    RESOLVED_ON_EVIDENCE,
+    RESOLVED_ON_WORD,
     REVIEWED,
     SAFE_NAME,
     SCHEMA_VERSION,
@@ -118,6 +122,30 @@ def _task_digests(task_dir: Path) -> dict[str, str]:
     return {"instruction_sha256": file_digest(instruction), "environment_sha256": tree_digest(task_dir / "environment")}
 
 
+def _context_lines(task_dir: Path) -> list[str]:
+    """The task's run settings as a [context] table for a new case. Nothing when they cannot be read."""
+    settings = context.settings(task_dir)
+    if not settings:
+        return []
+    return ["", f"[{CONTEXT_TABLE}]", *(f"{name} = {_quoted(value)}" for name, value in settings.items())]
+
+
+def record_context(case_dir: Path, today: date, task_dir: Path, by: str = "") -> Case:
+    """Write the task's run settings, as they are now, into the case as its execution context.
+
+    This is not a review and does not touch one: the context is no part of what a review
+    signs. `by` names the person who acknowledges the settings; without a name only the
+    settings are kept, and any earlier acknowledgement goes, since it was of other settings.
+    """
+    settings = context.settings(task_dir)
+    if settings is None:
+        raise CaseError(f"{task_dir / 'task.toml'}: cannot be read, so its run settings are not known")
+    recorded = load_case(case_dir).context or {}
+    by = by.strip()
+    notes = {"acknowledged_by": by, "acknowledged_at": today.isoformat() if by else ""}
+    return _rewrite(case_dir, CONTEXT_TABLE, {**dict.fromkeys(recorded, ""), **settings, **notes})
+
+
 def new_case(
     case_dir: Path,
     task_dir: Path,
@@ -148,6 +176,7 @@ def new_case(
         "",
         f"[{TASK_TABLE}]",
         *(f"{key} = {_quoted(digest)}" for key, digest in digests.items()),
+        *_context_lines(task_dir),  # before [review], which stays the last table of a new case
         "",
         f"[{REVIEW_TABLE}]",
         f"status = {_quoted(PROPOSED)}",
@@ -188,6 +217,8 @@ def review_case(
     try:
         if task_dir is not None:
             case = _rewrite(case_dir, TASK_TABLE, _task_digests(task_dir))
+            if context.settings(task_dir) is not None:  # the reviewer looked at the task as it runs now
+                record_context(case_dir, today, task_dir, reviewer)
         fields = {
             "status": SYNTHETIC if synthetic else REVIEWED,
             "reviewed_by": "" if synthetic else reviewer.strip(),
@@ -209,8 +240,20 @@ def review_case(
     return reviewed
 
 
-def resolve_case(case_dir: Path, today: date, resolved_by: str, revision: str = "") -> Case:
-    """Record that the case's known defect was seen fixed. From now on a wrong verdict on it is a regression."""
+def resolve_case(
+    case_dir: Path,
+    today: date,
+    resolved_by: str,
+    revision: str = "",
+    reason: str = "",
+    evidence: Mapping[str, str] | None = None,
+) -> Case:
+    """Record that the case's known defect was seen fixed. From now on a wrong verdict on it is a regression.
+
+    The record says what it rests on: `evidence`, the provenance of a replay record that
+    showed the fix (see resolution.py), or else `reason`, a person's own word for it. It
+    names the revision of the case it was made for, and it is never written over.
+    """
     case = load_case(case_dir)
     if not case.known_defect:
         raise CaseError(f"{case.id}: has no known_defect to resolve")
@@ -218,5 +261,15 @@ def resolve_case(case_dir: Path, today: date, resolved_by: str, revision: str = 
         raise CaseError(f"{case.id}: its known defect was already resolved by {case.resolved_by} on {case.resolved_at}")
     if not resolved_by.strip():
         raise CaseError(f"{case.id}: a resolution needs the name of the person confirming the fix")
-    fields = {"resolved_by": resolved_by.strip(), "resolved_at": today.isoformat(), "revision": revision.strip()}
+    if evidence is None and not reason.strip():
+        raise CaseError(f"{case.id}: a resolution with no run behind it needs a reason, in the resolver's own words")
+    fields = {
+        "resolved_by": resolved_by.strip(),
+        "resolved_at": today.isoformat(),
+        "kind": RESOLVED_ON_WORD if evidence is None else RESOLVED_ON_EVIDENCE,
+        "known_defect": case.known_defect,
+        "content_sha256": case.content_sha256,
+        **(evidence or {"reason": reason.strip()}),
+        "revision": revision.strip() or (evidence or {}).get("revision", ""),
+    }
     return _rewrite(case_dir, RESOLUTION_TABLE, fields)

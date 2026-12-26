@@ -43,7 +43,7 @@ jobs:
           name: recorded-demo
           path: |
             ${{ runner.temp }}/demo/runs/**/results.json
-            ${{ runner.temp }}/demo/comparison.json
+            ${{ runner.temp }}/demo/comparison-*.json
           if-no-files-found: warn
 
   harbor:

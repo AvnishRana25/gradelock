@@ -9,15 +9,25 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 
-from gradelock import replay
+from gradelock import context, replay
 from gradelock.cases import CURRENT, UNREVIEWED
-from gradelock.compare import Change
+from gradelock.compare import PROMINENT, Change
 from gradelock.harbor import printable
 
-RESULT_HEADERS = ("status", "case", "claim", "review", "outcome", "runs", "a/r/u", "time")
+RESULT_HEADERS = ("status", "case", "claim", "review", "outcome", "evidence of", "runs", "a/r/u", "time")
 CHANGE_HEADERS = ("case", "base", "head", "change")
 COVERAGE_ORDER = ("reviewed", "synthetic", "proposed", "retired", "known_defects", "stale", "skipped", "inconclusive")
 MAX_NOTE_CHARS = 2000
+NAMES_SHOWN = 8
+PLAYED_BACK = "a recording played again is the same trial, so a repeat of one confirms nothing"
+NO_CONTEXT = ("case records no execution context", "cases record no execution context")
+NO_CONTEXT_MEANS = " (a change to the task's run settings would not show; not recorded is not the same as changed)"
+CONTEXT_UNKNOWN = ("case's run settings are not known", "cases' run settings are not known")
+CONTEXT_UNKNOWN_MEANS = " (the task's task.toml cannot be read, or two of its settings share a name)"
+CONTEXT_HINT = (
+    "the reviews still stand: run settings are no part of what a review signs. Record them as they are now with "
+    "`gradelock cases revalidate`"
+)
 MARKDOWN_PUNCTUATION = re.compile(r"([\\`*_{}\[\]()<>#+!|~])")
 
 
@@ -49,6 +59,7 @@ def _result_rows(results: Sequence[replay.CaseResult]) -> list[tuple[str, ...]]:
                 result.claim,
                 _review_label(result),
                 result.outcome,
+                result.target_evidence.replace("_", " ") or "-",
                 str(spread["runs"]),
                 f"{spread['accepted']}/{spread['rejected']}/{spread['undetermined']}",
                 f"{sum(run.observation.seconds for run in result.runs):.0f}s",
@@ -81,11 +92,38 @@ def _notes(results: Sequence[replay.CaseResult]) -> list[str]:
     ]
 
 
+def _counted(names: Sequence[str], one: str, many: str) -> str:
+    more = f" and {len(names) - NAMES_SHOWN} more" if len(names) > NAMES_SHOWN else ""
+    return f"{len(names)} {one if len(names) == 1 else many}: {', '.join(names[:NAMES_SHOWN])}{more}"
+
+
+def context_notes(results: Sequence[replay.CaseResult]) -> list[str]:
+    """What to say about run settings that are not the ones on record. Nothing when every case's are."""
+    by_state = {
+        state: [result.case_id for result in results if result.context == state]
+        for state in (context.UNRECORDED, context.UNKNOWN)
+    }
+    notes = [
+        f"{result.case_id}: changed since it was recorded: {_plain('; '.join(result.context_changes))}"
+        for result in results
+        if result.context == context.CHANGED
+    ]
+    if by_state[context.UNRECORDED]:
+        notes.append(_counted(by_state[context.UNRECORDED], *NO_CONTEXT) + NO_CONTEXT_MEANS)
+    if by_state[context.UNKNOWN]:
+        notes.append(_counted(by_state[context.UNKNOWN], *CONTEXT_UNKNOWN) + CONTEXT_UNKNOWN_MEANS)
+    return [*notes, CONTEXT_HINT] if notes else []
+
+
 def _summary(results: Sequence[replay.CaseResult]) -> str:
     counts = {status: sum(r.status == status for r in results) for status in dict.fromkeys(r.status for r in results)}
     made = sum(len(result.runs) for result in results)
     seconds = sum(run.observation.seconds for result in results for run in result.runs)
     statuses = ", ".join(f"{count} {status}" for status, count in counts.items()) or "no cases"
+    recorded = sum(run.observation.recorded for result in results for run in result.runs)
+    if recorded:
+        runs = f"{made} runs, {recorded} of them recordings played back and not trials run now; {PLAYED_BACK}"
+        return f"summary: {statuses} ({runs}, {seconds:.0f}s)"
     return f"summary: {statuses} ({made} Harbor runs, {seconds:.0f}s)"
 
 
@@ -93,7 +131,8 @@ def coverage_line(coverage: Mapping[str, int]) -> str:
     """What the run actually protected, and what it left out, in one line."""
     rest = ", ".join(f"{coverage[key]} {key.replace('_', ' ')}" for key in COVERAGE_ORDER)
     return (
-        f"coverage: {coverage['enforced']} enforced, {coverage['protected']} of them graded correctly; "
+        f"coverage: {coverage['enforced']} enforced, {coverage['protected']} of them graded correctly "
+        f"({coverage.get('requirement_verified', 0)} through tests the case names); "
         f"{coverage['selected']} selected of {coverage['discovered']} found: {rest}"
     )
 
@@ -104,6 +143,8 @@ def render(
     """A table of results, the reason for every row that is not a plain pass, and what the run protected."""
     notes = [f"  {note}" for note in _notes(results)]
     lines = [*_aligned(RESULT_HEADERS, _result_rows(results)), *(["", "details:", *notes] if notes else [])]
+    settings = [f"  {note}" for note in context_notes(results)]
+    lines += ["", "execution context:", *settings] if settings else []
     lines += ["", _summary(results)]
     if coverage is not None:
         lines.append(coverage_line(coverage))
@@ -120,6 +161,9 @@ def markdown(
     lines += _markdown_table(RESULT_HEADERS, _result_rows(results))
     if problems:
         lines += ["", "**Requirements not met**", "", *(f"- {problem}" for problem in problems)]
+    settings = context_notes(results)
+    if settings:
+        lines += ["", "**Execution context**", "", *(f"- {_as_markdown_text(note)}" for note in settings)]
     notes = _notes(results)
     if notes:
         escaped = [f"- {_as_markdown_text(note)}" for note in notes]
@@ -131,23 +175,53 @@ def _change_rows(changes: Sequence[Change]) -> list[tuple[str, ...]]:
     return [(change.case_id, change.base, change.head, change.change.replace("_", " ").upper()) for change in changes]
 
 
-def _change_summary(changes: Sequence[Change]) -> str:
-    kinds = sorted({change.change for change in changes})
-    counted = ", ".join(f"{sum(c.change == kind for c in changes)} {kind.replace('_', ' ')}" for kind in kinds)
-    return f"summary: {counted or 'nothing to compare'}"
+def comparison_line(counts: Mapping[str, int]) -> str:
+    """The comparison in one line, from the same numbers comparison.json holds. Counts of zero are left out."""
+    shown = [f"{key.replace('_', ' ')} {count}" for key, count in counts.items() if count or key == "comparable"]
+    return f"summary: {', '.join(shown)}"
 
 
-def render_comparison(changes: Sequence[Change]) -> str:
+def _attention(changes: Sequence[Change]) -> list[str]:
+    """The changes a reader must not miss, by kind and most serious first."""
+    by_kind = {kind: [change.case_id for change in changes if change.change == kind] for kind in PROMINENT}
+    return [f"{kind.replace('_', ' ').upper()}: {', '.join(names)}" for kind, names in by_kind.items() if names]
+
+
+def render_comparison(
+    changes: Sequence[Change], counts: Mapping[str, int], remarks: Sequence[str] = (), unmet: Sequence[str] = ()
+) -> str:
     """What changed between a base run and a head run, case by case."""
-    notes = [f"  {change.case_id}: {_plain(change.note)}" for change in changes if change.note]
-    lines = [*_aligned(CHANGE_HEADERS, _change_rows(changes)), *(["", "details:", *notes] if notes else [])]
-    return "\n".join([*lines, "", _change_summary(changes)])
+    details = [f"  {change.case_id}: {_plain(change.note)}" for change in changes if change.note]
+    attention = [f"  {line}" for line in _attention(changes)]
+    lines = [*_aligned(CHANGE_HEADERS, _change_rows(changes)), *(["", "details:", *details] if details else [])]
+    lines += ["", "needs attention:", *attention] if attention else []
+    lines += ["", "notes:", *(f"  {remark}" for remark in remarks)] if remarks else []
+    lines += ["", comparison_line(counts)]
+    lines += ["", "requirements not met:", *(f"  {problem}" for problem in unmet)] if unmet else []
+    return "\n".join(lines)
 
 
-def markdown_comparison(title: str, changes: Sequence[Change], code: int) -> str:
-    lines = [f"### {title}", "", f"Exit code **{code}**. {_change_summary(changes)}", ""]
+def markdown_comparison(
+    title: str,
+    changes: Sequence[Change],
+    code: int,
+    counts: Mapping[str, int],
+    remarks: Sequence[str] = (),
+    unmet: Sequence[str] = (),
+) -> str:
+    lines = [f"### {title}", "", f"Exit code **{code}**. {comparison_line(counts)}", ""]
+    attention = _attention(changes)
+    lines += (
+        ["**Needs attention**", "", *(f"- {_as_markdown_text(line)}" for line in attention), ""] if attention else []
+    )
     lines += _markdown_table(CHANGE_HEADERS, _change_rows(changes))
-    notes = [f"- {_as_markdown_text(f'{change.case_id}: {_plain(change.note)}')}" for change in changes if change.note]
-    if notes:
-        lines += ["", "<details><summary>Details</summary>", "", *notes, "", "</details>"]
+    if unmet:
+        lines += ["", "**Requirements not met**", "", *(f"- {_as_markdown_text(problem)}" for problem in unmet)]
+    if remarks:
+        lines += ["", "**Notes**", "", *(f"- {_as_markdown_text(remark)}" for remark in remarks)]
+    details = [
+        f"- {_as_markdown_text(f'{change.case_id}: {_plain(change.note)}')}" for change in changes if change.note
+    ]
+    if details:
+        lines += ["", "<details><summary>Details</summary>", "", *details, "", "</details>"]
     return "\n".join(lines) + "\n"

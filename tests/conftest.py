@@ -138,6 +138,13 @@ reviewed_at = "2026-12-25"
 """
 
 
+@pytest.fixture(autouse=True)
+def _away_from_the_repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test runs in its own folder. A command's default folders (`.gradelock/runs`) are relative, and a
+    test that forgets to name one must never write into the repository's own working data."""
+    monkeypatch.chdir(tmp_path)
+
+
 @pytest.fixture
 def make_case(tmp_path: Path) -> Callable[..., Path]:
     """Return a function that writes one case for the fixture task, and returns the cases folder.
@@ -218,6 +225,8 @@ def scripted(script: dict[str, list[harbor.Observation]]) -> tuple[replay.RunFun
 
 
 # Writes the trial folder Harbor would write. Each grader check passes when the solution mentions that file.
+# A grader holding "# skip b" reports that check as skipped; one holding "# stop at the first failure"
+# lists no test after the first that failed, as a test runner told to stop early does.
 FAKE_HARBOR = """\
 import json
 import sys
@@ -230,7 +239,11 @@ solve = (work / "solution" / "solve.sh").read_text()
 grader = (work / "tests" / "test.sh").read_text()
 checked = [name for name in ("a", "b") if name.upper() + "=$(status" in grader]
 tests = [{"name": "test.sh::" + name, "status": "passed" if name + ".txt" in solve else "failed"} for name in checked]
-reward = 1.0 if all(test["status"] == "passed" for test in tests) else 0.0
+tests = [{**test, "status": "skipped"} if "# skip " + test["name"][-1] in grader else test for test in tests]
+failures = [index for index, test in enumerate(tests) if test["status"] == "failed"]
+if failures and "# stop at the first failure" in grader:
+    tests = tests[: failures[0] + 1]
+reward = 0.0 if failures else 1.0
 exception = None
 if "exit 3" in solve:
     exception = {"exception_type": "NonZeroAgentExitCodeError", "exception_message": "exit 3"}

@@ -6,7 +6,8 @@ reject the second. Replaying a case gives one of these outcomes:
     correct_accept, correct_reject   the grader agrees with the claim
     false_accept, false_reject       the grader disagrees with the claim
     flaky                            repeated runs disagreed with each other
-    inconclusive                     runs finished, but without the evidence needed for a verdict
+    inconclusive                     runs finished, but without the evidence needed for a verdict, or the
+                                     verdict was not shown by the tests the case names
     infra_failure                    no run produced a reward at all
     stale                            the task, or the case itself, changed since the case was reviewed; not run
     unsupported                      this machine cannot run the task; not run
@@ -19,15 +20,16 @@ confirmed outcome is wrong and is not already recorded as a known defect.
 from __future__ import annotations
 
 import dataclasses
+import functools
 import io
 import subprocess
 import tarfile
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
-from gradelock import harbor
+from gradelock import context, expectation, harbor
 from gradelock.cases import RETIRED, VALID, Case, file_digest, tree_digest
 from gradelock.harbor import ACCEPT, REJECT, UNDETERMINED, Observation
 
@@ -50,6 +52,11 @@ FIXED = "fixed"  # a known defect no longer shows: confirm it with `gradelock ca
 KNOWN = "known"  # a known defect still shows
 FAIL = "FAIL"  # a trusted case is graded wrongly, confirmed by repeat runs
 SUSPECT = "suspect"  # the same, but nobody has reviewed the case yet
+
+# The version of the rules that turn trials into outcomes. It goes up whenever the same trials could be given a
+# different outcome, so that two records judged by different rules are never compared as if nothing else differed.
+# 1: Gradelock 0.1.0. 2: strict test reports, the `partial` evidence class, and expectations.
+VERDICT_ENGINE = 2
 
 EXIT_OK = 0
 EXIT_REGRESSION = 1
@@ -90,7 +97,12 @@ class CaseResult:
     review_status: str
     runs: tuple[Run, ...]
     enforced: bool = False  # a trusted case with no exemption: a wrong verdict on it fails the run
+    target_evidence: str = ""  # what the runs are evidence of, apart from the verdict; see `expectation`
     review: Mapping[str, object] = field(default_factory=dict)  # who reviewed it, when, and what that is worth now
+    # How the run settings the case has on record stand against the task's now: same, changed, unrecorded or
+    # unknown. Empty for the reference solution, which is no case. See `context`.
+    context: str = ""
+    context_changes: tuple[str, ...] = ()
 
 
 def provenance(case: Case) -> dict[str, object]:
@@ -115,6 +127,8 @@ def distribution(runs: Sequence[Run]) -> dict[str, int]:
         "rejected": sum(run.verdict == REJECT for run in runs),
         "undetermined": sum(run.verdict == UNDETERMINED for run in runs),
         "infrastructure_failures": sum(run.evidence == harbor.INFRASTRUCTURE_FAILURE for run in runs),
+        # Recordings played back, not trials run now. However many, they are one trial seen that many times.
+        "recorded": sum(run.observation.recorded for run in runs),
     }
 
 
@@ -128,6 +142,7 @@ def observe(
     solution_may_fail: bool = False,
     repeat: int = 1,
     require_tests: bool = False,
+    require_complete: bool = False,
 ) -> tuple[Run, ...]:
     """Run `repeat` times. If any of those was not the anticipated verdict, run `confirm` more times.
 
@@ -136,7 +151,9 @@ def observe(
 
     def once(index: int) -> Run:
         observation = run(solution_dir, f"{label}-{index}")
-        verdict, reason, evidence = harbor.judge(observation, reference_tests, solution_may_fail, require_tests)
+        verdict, reason, evidence = harbor.judge(
+            observation, reference_tests, solution_may_fail, require_tests, require_complete
+        )
         return Run(verdict=verdict, reason=reason, observation=observation, evidence=evidence)
 
     runs: tuple[Run, ...] = ()
@@ -246,11 +263,18 @@ def _stale_reason(case: Case, instruction_sha256: str, environment_sha256: str) 
 
 
 def judge_reference(
-    task_dir: Path, run: RunFunction, confirm: int, repeat: int = 1, require_tests: bool = False
+    task_dir: Path,
+    run: RunFunction,
+    confirm: int,
+    repeat: int = 1,
+    require_tests: bool = False,
+    require_complete: bool = False,
 ) -> CaseResult:
     """Grade the task's own solution. It is the control: if it is not accepted, nothing else can be judged."""
     label = f"{task_dir.name}--reference"
-    runs = observe(run, task_dir / "solution", label, ACCEPT, None, confirm, repeat=repeat, require_tests=require_tests)
+    runs = observe(
+        run, task_dir / "solution", label, ACCEPT, None, confirm, False, repeat, require_tests, require_complete
+    )
     result = dataclasses.replace(
         _judged(f"{task_dir.name}/{REFERENCE}", VALID, "", True, runs, ACCEPT, repeat),
         review_status=CONTROL,
@@ -282,22 +306,62 @@ def _judge_case(
     repeat: int,
     require_tests: bool,
     today: date,
+    require_complete: bool = False,
 ) -> CaseResult:
     expected = ACCEPT if case.validity == VALID else REJECT
     exemption = "" if enforce_all else case.exemption(today)
     anticipated = OPPOSITE[expected] if exemption else expected
     label = case.id.replace("/", "--")
-    runs = observe(run, case.path, label, anticipated, reference_tests, confirm, False, repeat, require_tests)
+    runs = observe(
+        run, case.path, label, anticipated, reference_tests, confirm, False, repeat, require_tests, require_complete
+    )
     result = _judged(case.id, case.validity, exemption, enforce_all or case.trusted, runs, anticipated, repeat)
     history = _defect_history(case, exemption) if result.outcome in WRONG and not enforce_all else ""
+    target, told = expectation.assess(case.expectation, expected, runs, reference_tests)
+    # The grader agreed with the claim, but not through the tests the case names. That is no evidence that it
+    # checks what the case is about, and it is not a wrong verdict either.
+    if case.expectation and result.outcome in CORRECT and target != expectation.REQUIREMENT_VERIFIED:
+        result = dataclasses.replace(result, outcome=INCONCLUSIVE, status=UNDETERMINED)
     return dataclasses.replace(
         result,
-        reason=history + result.reason,
+        reason="; ".join(part for part in (told, history + result.reason) if part),
         known_defect=case.known_defect,
         review_status=case.review_status,
         enforced=case.enforced(today) and bool(runs),
         review=provenance(case),
+        target_evidence=target,
     )
+
+
+def _with_context(
+    results: Iterable[CaseResult], cases: Sequence[Case], settings: Mapping[str, str] | None
+) -> tuple[CaseResult, ...]:
+    """Each case's result with how its recorded run settings stand against the task's now."""
+    on_record = {case.id: case.context for case in cases}
+
+    def one(result: CaseResult) -> CaseResult:
+        if result.case_id not in on_record:  # the reference solution, which is no case
+            return result
+        state, changes = context.state(on_record[result.case_id], settings)
+        return dataclasses.replace(result, context=state, context_changes=changes)
+
+    return tuple(one(result) for result in results)
+
+
+def _control_problem(reference: CaseResult) -> tuple[str, str] | None:
+    """Why no case can be judged behind this run of the reference solution: an outcome and a reason, or None."""
+    if not reference.runs:  # another task used up the runs: the control never started, and was not refused
+        return SKIPPED, OUT_OF_RUNS
+    if reference.outcome != CORRECT_ACCEPT:
+        return INCONCLUSIVE, (
+            "the reference solution was not accepted by this grader in this session, so no case can be judged"
+        )
+    accepted = [run_ for run_ in reference.runs if run_.verdict == ACCEPT]
+    if len({run_.observation.tests for run_ in accepted}) > 1:
+        return INCONCLUSIVE, (
+            "the reference solution's test report differed between its own runs, so no case can be judged"
+        )
+    return None
 
 
 def replay_task(
@@ -309,6 +373,7 @@ def replay_task(
     repeat: int = 1,
     require_tests: bool = False,
     today: date | None = None,
+    require_complete: bool = False,
 ) -> tuple[CaseResult, ...]:
     """Judge every case for one task against the grader in `task_dir`.
 
@@ -322,37 +387,31 @@ def replay_task(
     """
     today = today or date.today()
     active = [case for case in cases if case.review_status != RETIRED]
+    placed = functools.partial(_with_context, cases=active, settings=context.settings(task_dir))
     instruction = task_dir / "instruction.md"
     instruction_sha256 = file_digest(instruction) if instruction.is_file() else ""
     environment_sha256 = tree_digest(task_dir / "environment")
     stale = {case.id: _stale_reason(case, instruction_sha256, environment_sha256) for case in active}
     if all(stale.values()):
-        return tuple(not_run(case, STALE, stale[case.id]) for case in active)
-    reference = judge_reference(task_dir, run, confirm, repeat, require_tests)
-
-    def none_judged(outcome: str, why: str) -> tuple[CaseResult, ...]:
-        return (
-            reference,
-            *(not_run(case, STALE if stale[case.id] else outcome, stale[case.id] or why) for case in active),
-        )
-
-    accepted = [run_ for run_ in reference.runs if run_.verdict == ACCEPT]
-    if not reference.runs:  # another task used up the runs: the control never started, and was not refused
-        return none_judged(SKIPPED, OUT_OF_RUNS)
-    if reference.outcome != CORRECT_ACCEPT:
-        blocked = "the reference solution was not accepted by this grader in this session, so no case can be judged"
-        return none_judged(INCONCLUSIVE, blocked)
-    if len({run_.observation.tests for run_ in accepted}) > 1:
-        unsteady = "the reference solution's test report differed between its own runs, so no case can be judged"
-        return none_judged(INCONCLUSIVE, unsteady)
-    reference_tests = dict(accepted[0].observation.tests)
+        return placed(not_run(case, STALE, stale[case.id]) for case in active)
+    reference = judge_reference(task_dir, run, confirm, repeat, require_tests, require_complete)
+    blocked = _control_problem(reference)
+    if blocked:
+        outcome, why = blocked
+        unjudged = (not_run(case, STALE if stale[case.id] else outcome, stale[case.id] or why) for case in active)
+        return placed((reference, *unjudged))
+    accepted = next(run_ for run_ in reference.runs if run_.verdict == ACCEPT)
+    # One status per id, by the same rule every report is read with: an id listed twice keeps its worst.
+    reference_tests = harbor.statuses(accepted.observation.tests)
     judged = (
         not_run(case, STALE, stale[case.id])
         if stale[case.id]
-        else _judge_case(case, run, reference_tests, confirm, enforce_all, repeat, require_tests, today)
+        else _judge_case(
+            case, run, reference_tests, confirm, enforce_all, repeat, require_tests, today, require_complete
+        )
         for case in active
     )
-    return (reference, *judged)
+    return placed((reference, *judged))
 
 
 def exit_code(results: Sequence[CaseResult]) -> int:

@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 from gradelock.cases import tree_digest
+from gradelock.harbor import RECORDED_MARK
 
 NO_RECORDING = {
     "exception_info": {
@@ -49,9 +50,10 @@ def write_trial(trial: Path, recorded: dict[str, object] | None) -> None:
     """Write the files Gradelock reads from a Harbor trial folder."""
     (trial / "verifier").mkdir(parents=True)
     if recorded is None:
-        (trial / "result.json").write_text(json.dumps(NO_RECORDING))
+        (trial / "result.json").write_text(json.dumps({**NO_RECORDING, RECORDED_MARK: True}))
         return
-    (trial / "result.json").write_text(json.dumps(recorded["result"]))
+    # Marked, so that nothing downstream takes a recording played twice for two trials.
+    (trial / "result.json").write_text(json.dumps({**recorded["result"], RECORDED_MARK: True}))
     for name, report in recorded["reports"].items():
         (trial / "verifier" / name).write_text(json.dumps(report))
     if recorded["exit_code"] is not None:

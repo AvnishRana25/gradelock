@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from gradelock import replay
+from gradelock import context, expectation, replay
 from gradelock.cases import CURRENT, INVALID, PROPOSED, RETIRED, REVIEWED, SYNTHETIC, VALID, Case
 
 LOCK_SCHEMA_VERSION = 1
@@ -25,6 +25,8 @@ UPDATE_HINT = (
 )
 
 Inventory = Mapping[str, Mapping[str, object]]
+CONTEXT_KEY = "context_sha256"
+EXCUSE_KEY = "excused_until"
 
 
 class PolicyError(Exception):
@@ -42,6 +44,9 @@ class Policy:
     require_tasks: tuple[str, ...] = ()  # each must have an enforced case
     require_both_claims: bool = False  # each task must have an enforced valid case and an enforced invalid one
     baseline: Inventory | None = None  # the trusted inventory to compare the cases with
+    # every enforced case must be graded correctly through the tests it names
+    require_target_evidence: bool = False
+    require_context: bool = False  # every enforced case ran under the run settings it has on record
 
 
 def inventory(cases: Sequence[Case], today: date) -> dict[str, dict[str, object]]:
@@ -54,9 +59,25 @@ def inventory(cases: Sequence[Case], today: date) -> dict[str, dict[str, object]
             "content_sha256": case.content_sha256,
             "known_defect": bool(case.exemption(today)),
             "enforced": case.enforced(today),
+            # Not signed by the review, so it is watched here: a change can rewrite a case's [context] to match
+            # a task it has just altered, and only a baseline someone else approved will notice.
+            CONTEXT_KEY: context.fingerprint(case.context) if case.context is not None else None,
+            # The last day a known defect excuses this case: a date, "" for no limit, None when nothing is excused.
+            EXCUSE_KEY: case.known_defect_expires if case.exemption(today) else None,
         }
         for case in cases
     }
+
+
+def _excused_for_longer(before: Mapping[str, object], now: Mapping[str, object]) -> bool:
+    """Was the last day of a known defect's excuse moved on, or taken away? Dates are written year first."""
+    was, to = before.get(EXCUSE_KEY), now[EXCUSE_KEY]
+    return bool(was) and to is not None and (to == "" or to > was)
+
+
+def _excuse_the_baseline_cannot_date(before: Mapping[str, object], now: Mapping[str, object]) -> bool:
+    """A lock written before 0.2.0 holds no last day, so it cannot show one being moved on."""
+    return EXCUSE_KEY not in before and bool(before.get("known_defect")) and now[EXCUSE_KEY] is not None
 
 
 def write_lock(path: Path, cases: Sequence[Case], today: date) -> None:
@@ -88,6 +109,8 @@ def lock_drift(path: Path, cases: Sequence[Case], today: date) -> tuple[str, ...
     changing: empty the file in one change, and the next change has nothing to answer to.
     """
     locked, current = read_lock(path), inventory(cases, today)
+    # Whole entries: a lock that leaves out what this version records (a lock written before 0.2.0 holds no run
+    # settings) does not match, or the next change could alter what the lock no longer watches.
     return tuple(sorted(name for name in {*locked, *current} if locked.get(name) != current.get(name)))
 
 
@@ -125,6 +148,9 @@ def coverage(
         "inconclusive": sum(result.outcome in unsettled for result in judged),
         "enforced": sum(result.enforced for result in judged),
         "protected": sum(result.enforced and result.outcome in replay.CORRECT for result in judged),
+        "requirement_verified": sum(
+            result.enforced and result.target_evidence == expectation.REQUIREMENT_VERIFIED for result in judged
+        ),
     }
 
 
@@ -147,8 +173,70 @@ def _baseline_problems(baseline: Inventory, current: Inventory, selected: set[st
             if current[name]["enforced"] and not by_a_person.items() <= current[name].items() and name not in changed
         ],
         "enforced in the baseline and left out of this run": [name for name in was_enforced if name not in selected],
+        # A baseline written before 0.2.0 holds no context: not recorded then, so nothing to set this one against.
+        "run settings on record (its [context]) changed since the baseline": [
+            name
+            for name in both
+            if CONTEXT_KEY in baseline[name] and baseline[name][CONTEXT_KEY] != current[name][CONTEXT_KEY]
+        ],
+        # Moving the last day on keeps a wrong verdict excused. Nothing else in a lock would show it.
+        "excused by a known defect for longer than in the baseline": [
+            name for name in both if _excused_for_longer(baseline[name], current[name])
+        ],
+        "excused by a known defect, in a baseline that does not say until when": [
+            name for name in both if _excuse_the_baseline_cannot_date(baseline[name], current[name])
+        ],
     }
     return [f"{what}: {_listed(names)}; {UPDATE_HINT}" for what, names in found.items() if names]
+
+
+def _context_problems(judged: Sequence[replay.CaseResult]) -> list[str]:
+    """Enforced cases that did not run under the settings they have on record. A review is not what they lack."""
+    states = {context.CHANGED: "changed", context.UNRECORDED: "record none", context.UNKNOWN: "cannot be read now"}
+    by_state = {
+        said: [result.case_id for result in judged if result.enforced and result.context == state]
+        for state, said in states.items()
+    }
+    found = "; ".join(f"{said}: {_listed(names)}" for said, names in by_state.items() if names)
+    if not found:
+        return []
+    return [
+        f"enforced cases ran in an execution context that is not the one on record ({found}). Their reviews still "
+        "stand; record the task's settings as they are now with `gradelock cases revalidate`"
+    ]
+
+
+def _count_problems(policy: Policy, counts: Mapping[str, int]) -> list[str]:
+    found = []
+    needed = max(policy.min_enforced, 1 if policy.ci else 0)
+    if counts["enforced"] < needed:
+        found.append(
+            f"{counts['enforced']} enforced cases ran, and at least {needed} are required: "
+            "a run that enforces nothing protects nothing"
+        )
+    if counts["reviewed"] < policy.min_reviewed:
+        found.append(
+            f"{counts['reviewed']} cases carry a current review by a person, "
+            f"and at least {policy.min_reviewed} are required"
+        )
+    return found
+
+
+def _task_problems(policy: Policy, active: Sequence[Case], judged: Sequence[replay.CaseResult]) -> list[str]:
+    """Tasks left without the enforced cases the policy asks of each."""
+    found = []
+    tasks = sorted({case.task for case in active} | set(policy.require_tasks))
+    claims = {
+        task: {result.claim for result in judged if result.enforced and result.case_id.split("/")[0] == task}
+        for task in tasks
+    }
+    for task in tasks:
+        absent = sorted({VALID, INVALID} - claims[task])
+        if policy.require_both_claims and absent:
+            found.append(f"task {task} has no enforced {' and no enforced '.join(absent)} case")
+        elif task in policy.require_tasks and not claims[task]:
+            found.append(f"task {task} has no enforced case")
+    return found
 
 
 def problems(
@@ -163,36 +251,14 @@ def problems(
     A requirement about every case or every task looks at all the cases found, not only at
     those selected: leaving a case out of a run must never be a way to meet one.
     """
-    counts = coverage(discovered, selected, results, today)
     judged = [result for result in results if _is_case(result)]
     active = [case for case in discovered if case.review_status != RETIRED]
     excused = {case.id for case in discovered if case.exemption(today)}
-    found: list[str] = []
-    needed = max(policy.min_enforced, 1 if policy.ci else 0)
-    if counts["enforced"] < needed:
-        found.append(
-            f"{counts['enforced']} enforced cases ran, and at least {needed} are required: "
-            "a run that enforces nothing protects nothing"
-        )
-    if counts["reviewed"] < policy.min_reviewed:
-        found.append(
-            f"{counts['reviewed']} cases carry a current review by a person, "
-            f"and at least {policy.min_reviewed} are required"
-        )
+    found = _count_problems(policy, coverage(discovered, selected, results, today))
     unreviewed = [case.id for case in active if not _reviewed(case)]
     if policy.require_reviewed and unreviewed:
         found.append(f"not covered by a current review by a person: {_listed(unreviewed)}")
-    tasks = sorted({case.task for case in active} | set(policy.require_tasks))
-    claims = {
-        task: {result.claim for result in judged if result.enforced and result.case_id.split("/")[0] == task}
-        for task in tasks
-    }
-    for task in tasks:
-        absent = sorted({VALID, INVALID} - claims[task])
-        if policy.require_both_claims and absent:
-            found.append(f"task {task} has no enforced {' and no enforced '.join(absent)} case")
-        elif task in policy.require_tasks and not claims[task]:
-            found.append(f"task {task} has no enforced case")
+    found += _task_problems(policy, active, judged)
     # Read from the case, not from the status: --enforce-all reports a fixed known defect as a plain pass.
     fixed = [result.case_id for result in judged if result.case_id in excused and result.outcome in replay.CORRECT]
     if policy.ci and fixed:
@@ -200,6 +266,18 @@ def problems(
             "a known defect no longer shows and the fix is not confirmed; "
             f"lock it in with `gradelock cases resolve`: {_listed(fixed)}"
         )
+    untargeted = [
+        result.case_id
+        for result in judged
+        if result.enforced and result.target_evidence != expectation.REQUIREMENT_VERIFIED
+    ]
+    if policy.require_target_evidence and untargeted:
+        found.append(
+            "not graded correctly through tests the case itself names (an [expectation] in its case.toml): "
+            f"{_listed(untargeted)}"
+        )
+    if policy.require_context:
+        found += _context_problems(judged)
     if policy.baseline is not None:
         found += _baseline_problems(policy.baseline, inventory(discovered, today), {case.id for case in selected})
     return tuple(found)

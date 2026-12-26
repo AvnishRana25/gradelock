@@ -8,9 +8,17 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from conftest import GRADE_BOTH_FILES, GRADE_ONLY_A, SOLVE_ONLY_A, TASK_NAME, results_files, saved_results
+from conftest import (
+    GRADE_BOTH_FILES,
+    GRADE_ONLY_A,
+    SOLVE_NO_NEWLINE,
+    SOLVE_ONLY_A,
+    TASK_NAME,
+    results_files,
+    saved_results,
+)
 
-from gradelock import cli, harbor, meta, replay
+from gradelock import cli, cli_replay, harbor, meta, replay
 from gradelock.cli import main
 
 
@@ -352,7 +360,8 @@ def test_ci_passes_when_an_enforced_case_is_graded_correctly(
     assert main(replay_args(cases_dir, taskset, "--ci", "--min-enforced", "1", "--require-task", TASK_NAME)) == 0
 
     assert (
-        "coverage: 1 enforced, 1 of them graded correctly; 1 selected of 1 found: 1 reviewed" in capsys.readouterr().out
+        "coverage: 1 enforced, 1 of them graded correctly (0 through tests the case names); 1 selected of 1 found: "
+        "1 reviewed" in capsys.readouterr().out
     )
     assert saved_results(tmp_path)["policy_problems"] == []
 
@@ -454,7 +463,7 @@ def test_the_results_file_exists_whenever_it_is_announced(
     for extra in ([], ["--ci", "--min-enforced", "5"], ["--max-memory-mb", "1"], ["--max-runs", "1"]):
         main(replay_args(cases_dir, taskset, *extra))
         (announced,) = (line for line in capsys.readouterr().out.splitlines() if line.startswith("results: "))
-        assert json.loads(Path(announced.removeprefix("results: ")).read_text())["schema_version"] == 2
+        assert json.loads(Path(announced.removeprefix("results: ")).read_text())["schema_version"] == 3
 
 
 def test_discover_with_no_eligible_task_exits_2_and_announces_no_file(
@@ -506,7 +515,11 @@ def test_repeat_and_required_test_evidence_reach_the_run_and_the_record(
         "repeat": 3,
         "max_runs": 0,
         "runs_made": 6,
+        "recorded_runs": 0,
         "require_test_evidence": True,
+        "require_complete_reports": False,
+        "require_target_evidence": False,
+        "require_context": False,
         "enforce_all": False,
         "max_memory_mb": 0.0,
     }
@@ -598,7 +611,7 @@ def test_cases_list_shows_what_each_review_is_worth_now(
     assert main(["cases", "list", str(cases_dir)]) == 0
 
     rows = {line.split()[0]: line.split()[1:] for line in capsys.readouterr().out.splitlines() if "/" in line}
-    assert rows[f"{TASK_NAME}/current"] == ["invalid", "reviewed", "current", "yes", "A.", "Reviewer", "-"]
+    assert rows[f"{TASK_NAME}/current"] == ["invalid", "reviewed", "current", "yes", "-", "A.", "Reviewer", "-"]
     assert rows[f"{TASK_NAME}/draft"][1:4] == ["proposed", "unreviewed", "no"]
     assert rows[f"{TASK_NAME}/edited"][1:4] == ["reviewed", "changed", "no"]
     assert rows[f"{TASK_NAME}/legacy"][1:4] == ["reviewed", "legacy", "no"]
@@ -683,7 +696,9 @@ def test_a_known_defect_is_resolved_only_on_evidence_and_then_guards_against_its
     capsys.readouterr()
     assert main(replay_args(cases_dir, taskset, "--ci")) == replay.EXIT_REGRESSION
     assert "recorded as fixed by A. Maintainer" in capsys.readouterr().out
-    assert main(resolve) == 2  # and it cannot be resolved a second time
+    capsys.readouterr()
+    assert main([*resolve, "--manual", "--reason", "once more"]) == 2  # and it cannot be resolved a second time
+    assert "already resolved by A. Maintainer" in capsys.readouterr().err
 
 
 def test_resolve_refuses_a_results_file_it_cannot_read(
@@ -722,7 +737,10 @@ def test_compare_replays_at_two_revisions_and_names_the_regression(
     output = capsys.readouterr().out
     (comparison_file,) = (tmp_path / "runs").glob("*-compare/comparison.json")
     comparison = json.loads(comparison_file.read_text())
-    assert f"comparison: {comparison_file}" in output and "summary: 1 regression, 2 stable correct" in output
+    line = "summary: comparable 3, enforced comparable 2, regressions 1, stable correct 2"
+    assert f"comparison: {comparison_file}" in output and line in output and line in summary.read_text()
+    assert "needs attention:\n  REGRESSION: two-files/only-a" in output
+    assert comparison["summary"]["regressions"] == 1 and comparison["head_failures"] == [f"{TASK_NAME}/only-a"]
     assert comparison["exit_code"] == replay.EXIT_REGRESSION
     assert {change["case_id"]: change["change"] for change in comparison["changes"]} == {
         f"{TASK_NAME}/(reference)": "stable_correct",
@@ -892,16 +910,16 @@ def test_the_settings_digest_follows_what_a_solution_runs_in_and_not_the_verifie
     task_dir = make_task() / "tasks" / TASK_NAME
     task_toml = task_dir / "task.toml"
     original = task_toml.read_text()
-    before = cli._settings_digest(task_dir)
+    before = cli_replay._settings_digest(task_dir)
 
     task_toml.write_text(original.replace("[verifier]\ntimeout_sec = 60.0", "[verifier]\ntimeout_sec = 900.0"))
-    verifier_changed = cli._settings_digest(task_dir)
+    verifier_changed = cli_replay._settings_digest(task_dir)
     task_toml.write_text(original.replace("memory_mb = 256", "memory_mb = 4096"))
-    memory_changed = cli._settings_digest(task_dir)
+    memory_changed = cli_replay._settings_digest(task_dir)
     task_toml.write_text("not = [toml")
 
     assert before == verifier_changed != memory_changed
-    assert cli._settings_digest(task_dir) is None
+    assert cli_replay._settings_digest(task_dir) is None
 
 
 def test_a_case_made_stale_by_a_changed_instruction_is_brought_back_by_a_review_against_the_task(
@@ -987,3 +1005,186 @@ def test_a_copy_that_was_never_installed_still_builds_its_command_line(monkeypat
         cli.build_parser().parse_args(["--version"])
 
     assert stopped.value.code == 0
+
+
+def test_a_skipped_test_is_reported_and_only_fails_the_run_when_complete_reports_are_required(
+    make_task: Callable, make_case: Callable, replay_args: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    taskset = make_task(grader=GRADE_BOTH_FILES + "# skip b\n")
+    cases_dir = make_case("no-newline", "valid", SOLVE_NO_NEWLINE, taskset)
+
+    assert main(replay_args(cases_dir, taskset, "--ci", "--require-test-evidence")) == replay.EXIT_OK
+    believed = saved_results(tmp_path)
+    assert main(replay_args(cases_dir, taskset, "--require-complete-reports")) == replay.EXIT_UNDETERMINED
+    strict = saved_results(tmp_path)
+
+    assert {run["evidence"] for row in believed["results"] for run in row["runs"]} == {harbor.PARTIAL}
+    assert "did not run: test.sh::b (skipped)" in believed["results"][0]["reason"]
+    assert [row["outcome"] for row in strict["results"]] == [replay.INCONCLUSIVE, replay.INCONCLUSIVE]
+    assert strict["execution"]["require_complete_reports"] is True
+    assert "complete test report is required" in capsys.readouterr().out
+
+
+SEES_NEITHER_FILE = "#!/bin/bash\ntrue\n"
+STOPS_EARLY = GRADE_BOTH_FILES + "# stop at the first failure\n"
+MUST_FAIL_B = '[expectation]\nrequired_fail = ["test.sh::b"]\n'
+
+
+def test_a_rejection_that_never_reached_the_test_for_the_requirement_passed_every_strict_flag_before(
+    make_task: Callable, make_case: Callable, replay_args: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The reference passes a and b. The case's run fails a, and the test for b never appears."""
+    taskset = make_task(grader=STOPS_EARLY)
+    strict = ("--ci", "--require-reviewed", "--require-test-evidence")
+    unnamed = make_case("no-b", "invalid", SEES_NEITHER_FILE, taskset, cases="unnamed")
+    named = make_case("no-b", "invalid", SEES_NEITHER_FILE, taskset, cases="named", extra=MUST_FAIL_B)
+
+    assert main(replay_args(unnamed, taskset, *strict)) == replay.EXIT_OK  # as in 0.1.0: only the outcome is checked
+    outcome_only = saved_results(tmp_path)["results"][-1]
+    assert main(replay_args(unnamed, taskset, *strict, "--require-target-evidence")) == replay.EXIT_UNDETERMINED
+    assert "no-b" in saved_results(tmp_path)["policy_problems"][0]
+    assert main(replay_args(named, taskset, *strict)) == replay.EXIT_UNDETERMINED
+    named_row = saved_results(tmp_path)["results"][-1]
+
+    assert outcome_only["runs"][0]["observation"]["tests"] == [["test.sh::a", "failed"]]
+    assert (outcome_only["outcome"], outcome_only["target_evidence"]) == ("correct_reject", "outcome_verified")
+    assert (named_row["outcome"], named_row["target_evidence"]) == ("inconclusive", "required_test_missing")
+    assert "required test missing" in capsys.readouterr().out
+
+
+def test_a_rejection_through_the_named_test_meets_the_strictest_requirement(
+    make_task: Callable, make_case: Callable, replay_args: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    taskset = make_task()
+    cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset, extra=MUST_FAIL_B)
+    strict = ("--ci", "--require-reviewed", "--require-test-evidence", "--require-target-evidence")
+
+    assert main(replay_args(cases_dir, taskset, *strict)) == replay.EXIT_OK
+
+    saved = saved_results(tmp_path)
+    assert saved["results"][-1]["target_evidence"] == "requirement_verified"
+    assert saved["coverage"]["requirement_verified"] == 1
+    assert "1 through tests the case names" in capsys.readouterr().out
+    assert main(["cases", "list", str(cases_dir)]) == replay.EXIT_OK
+    assert "names tests" in capsys.readouterr().out
+
+
+def test_a_review_shows_the_tests_the_reviewer_is_signing_for(
+    make_task: Callable, make_case: Callable, capsys: pytest.CaptureFixture[str]
+) -> None:
+    taskset = make_task()
+    cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset, status="proposed", extra=MUST_FAIL_B)
+
+    assert main(["cases", "review", str(cases_dir), f"{TASK_NAME}/only-a", "--reviewer", "A Person"]) == replay.EXIT_OK
+
+    assert 'required_fail: ["test.sh::b"]' in capsys.readouterr().out
+
+
+@pytest.fixture
+def weak_and_sound(two_graders: tuple[Path, Path, str], replay_args: Callable, tmp_path: Path) -> tuple[Path, Path]:
+    """Two saved records of the same cases: the weak grader in the working tree, and the sound one it replaced."""
+    taskset, cases_dir, sound_commit = two_graders
+    main(replay_args(cases_dir, taskset))
+    main(replay_args(cases_dir, taskset, "--ref", sound_commit))
+    weak, sound = results_files(tmp_path)
+    return weak, sound
+
+
+def test_strict_compare_passes_a_fix_and_fails_a_regression(
+    weak_and_sound: tuple[Path, Path], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    weak, sound = weak_and_sound
+    saved = ["--output", str(tmp_path / "comparison.json"), "--summary", str(tmp_path / "summary.md")]
+
+    assert main(["compare", "--base-results", str(weak), "--head-results", str(sound), "--ci"]) == replay.EXIT_OK
+    capsys.readouterr()
+    code = main(["compare", "--base-results", str(sound), "--head-results", str(weak), "--ci", *saved])
+
+    assert code == replay.EXIT_REGRESSION
+    comparison = json.loads((tmp_path / "comparison.json").read_text())
+    assert comparison["policy"] == {"require_comparable_cases": True, "require_head_pass": True}
+    assert (comparison["exit_code"], comparison["policy_violations"]) == (replay.EXIT_REGRESSION, [])
+    # The terminal, the Markdown summary and the file say the same thing.
+    line = "summary: " + ", ".join(
+        f"{key.replace('_', ' ')} {count}"
+        for key, count in comparison["summary"].items()
+        if count or key == "comparable"
+    )
+    assert line == "summary: comparable 3, enforced comparable 2, regressions 1, stable correct 2"
+    assert line in capsys.readouterr().out and line in (tmp_path / "summary.md").read_text()
+
+
+def test_a_defect_in_both_records_passes_a_comparison_and_fails_it_when_head_must_pass(
+    weak_and_sound: tuple[Path, Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    weak, _ = weak_and_sound
+    same = ["compare", "--base-results", str(weak), "--head-results", str(weak)]
+
+    assert main(same) == replay.EXIT_OK  # nothing got worse: the defect is replay's to report
+    assert "existing defects 1" in capsys.readouterr().out
+    assert main([*same, "--require-comparable-cases"]) == replay.EXIT_OK
+    assert main([*same, "--require-head-pass"]) == replay.EXIT_REGRESSION
+    assert main([*same, "--ci"]) == replay.EXIT_REGRESSION
+
+
+def test_strict_compare_refuses_records_made_with_a_different_number_of_runs(
+    two_graders: tuple[Path, Path, str], replay_args: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    taskset, cases_dir, sound_commit = two_graders
+    main(replay_args(cases_dir, taskset, "--ref", sound_commit))
+    main(replay_args(cases_dir, taskset, "--ref", sound_commit, "--repeat", "2"))
+    once, twice = results_files(tmp_path)
+    pair = ["compare", "--base-results", str(once), "--head-results", str(twice)]
+    capsys.readouterr()
+
+    assert main(pair) == replay.EXIT_OK
+    assert "notes:\n  the two runs differ in: --repeat (1 at base, 2 at head)" in capsys.readouterr().out
+    assert main([*pair, "--require-comparable-cases"]) == replay.EXIT_UNDETERMINED
+    told = capsys.readouterr().out
+    assert "INCOMPATIBLE" in told and "requirements not met:" in told and "3 cannot be compared" in told
+
+
+def test_a_results_file_someone_emptied_is_refused_by_compare(
+    weak_and_sound: tuple[Path, Path], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    weak, sound = weak_and_sound
+    emptied = tmp_path / "emptied.json"
+    emptied.write_text(json.dumps({**json.loads(sound.read_text()), "results": []}))
+
+    assert main(["compare", "--base-results", str(emptied), "--head-results", str(emptied)]) == 2
+    assert main(["compare", "--base-results", str(sound), "--head-results", str(emptied)]) == 2
+
+    assert "lists no result" in capsys.readouterr().err
+
+
+def test_an_error_message_never_starts_a_line_of_its_own_making(
+    make_task: Callable, make_case: Callable, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Seen in review: a key in a case file was printed raw, and a CI runner obeys a line that starts with ::error::"""
+    cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, make_task())
+    case_file = cases_dir / TASK_NAME / "only-a" / "case.toml"
+    case_file.write_text(case_file.read_text() + '\n[context]\n"x\\n::error::forged\\u001b[2J" = 1\n')
+
+    assert main(["cases", "list", str(cases_dir)]) == 2
+
+    told = capsys.readouterr().err
+    assert told.count("\n") == 1 and "\x1b" not in told and "must be text" in told
+
+
+def test_a_review_shows_every_test_it_signs_for_and_the_run_settings_it_records(
+    make_task: Callable, make_case: Callable, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Seen in review: a long list of test names was cut without a mark, and the run settings were not shown."""
+    taskset = make_task()
+    cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset, status="proposed")
+    case_file = cases_dir / TASK_NAME / "only-a" / "case.toml"
+    names = [f"test.sh::check_number_{number:04d}_{'x' * 40}" for number in range(120)]
+    listed = f"[expectation]\nrequired_fail = {json.dumps(names)}\n\n[task]\n"
+    case_file.write_text(case_file.read_text().replace("[task]\n", listed))
+    review = ["cases", "review", str(cases_dir), f"{TASK_NAME}/only-a", "--reviewer", "A. Maintainer"]
+
+    assert main([*review, "--taskset", str(taskset)]) == 0
+
+    shown = capsys.readouterr().out
+    assert all(name in shown for name in names)
+    assert "run settings:" in shown and "environment_memory_mb=256" in shown

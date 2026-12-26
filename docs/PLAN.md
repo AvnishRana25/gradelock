@@ -414,6 +414,61 @@ replayed on Linux. No grader
 change merged upstream has been shown flipping a case. No new grader defect was found,
 and none was looked for.
 
+### Version 0.2.0
+
+A third AI-assisted session, on 26 Dec 2026, on the same Mac. It started from an
+independent review of 0.1.0 at `d5c9695` and is a correctness pass, not new scope. It was
+a local branch, `v0.2.0`, until the owner had it pushed the same day as pull request 2.
+It is not released. What changed, what was run and what was
+not are in [RELEASE-0.2.0.md](RELEASE-0.2.0.md) and [CHANGELOG.md](../CHANGELOG.md).
+
+**What the review found, and each was reproduced before it was fixed:**
+
+1. Any rejection satisfied an invalid case, whatever test caused it. A case can now name
+   the tests that must show its verdict, and a rejection for another reason is no verdict.
+2. A test report was read leniently, and long test ids were cut. Reports are now read
+   strictly and ids compared whole.
+3. `compare` could exit 0 having compared nothing, or with a new case failing at head.
+4. A known defect could be closed on a record about an earlier version of its case.
+5. A task's run settings could change under a reviewed case without a word.
+
+**What was measured for it:**
+
+| Check | 0.1.0 (`d5c9695`) | 0.2.0 (`c27daab`) |
+|---|---|---|
+| Fast tests | 556 | 840 |
+| Branch coverage | 96.5% | 97.4% |
+| Source, lines of Python outside the examples | 3,495 | 5,110 |
+| Tests, lines of Python | 4,835 | 7,850 |
+| Recorded demo | 7 of 7 scenarios, 3.6 s | 13 of 13 scenarios, 6 to 9 s on a busy machine |
+| Recorded Harbor trials behind the demo | 39 | 51 |
+| The example workflow's scripts | 11 kinds of pull request, tried by hand | run by the 27 tests in `tests/test_workflow.py`, the install step included |
+| Real Harbor in Docker | 2 tests in 165 s; `demo --docker` 5 of 5 | 2 tests in 304 s; `demo --docker` 9 of 9, 28 trials in 443 s, after one run at 6 of 9 on a busier machine |
+
+**The real-task figures, checked against what is on disk.** No real task was replayed
+with 0.2.0. The figures this page and the README give for 0.1.0 were counted again from
+`.gradelock/` on 26 Dec 2026:
+
+| Figure | Checked how | Result |
+|---|---|---|
+| Five Terminal-Bench 2.1 tasks | task names in the six schema-2 results files | five |
+| Sixteen draft cases replayed, none reviewed | case ids in those files; `status` in all 27 case files | sixteen; all 27 `proposed` |
+| Thirteen scripts claimed invalid given full marks at the pinned commit | outcomes in those files | thirteen: three drafted here for one task, one for another, nine imported |
+| 194 Harbor runs on real tasks | trial result files under `.gradelock/runs/` and `.gradelock/harbor-jobs/` | 194 |
+| 19 of them with no verdict | trial result files that carry an error | 19 |
+| "81 accepted, 59 rejected" in the first session | rewards in the trial files | **not reproduced**: 86 with reward 1, 54 with reward 0. The row under "Machine and cost" is corrected |
+| The six results files still usable | read and exported with 0.2.0 | all six. The eight written before 0.1.0 (schema 1) are refused, as 0.1.0 refused them |
+
+One thing the new version shows about the six drafted cases: `configure-git-webserver`'s
+grader has a single test, so a case there can only name that one test, and naming it adds
+nothing. Requirement-specific evidence needs a grader with more than one test. Of the
+five tasks, `openssl-selfsigned-cert` (six tests) and `db-wal-recovery` (seven) have that.
+
+**What this session did not do.** No case was reviewed by a person. Nothing was posted
+upstream or published as a release, and the branch was pushed only when the owner said
+so. No real benchmark task was replayed. The example workflow has still
+not run on GitHub; what runs now is its shell, in a test.
+
 ### Failures that were not verdicts
 
 Of 159 Harbor runs recorded in the first session, 19 gave no verdict. (The second session's 35 runs on real tasks all gave one.) Most would have been
@@ -536,7 +591,7 @@ has about 3.8 GB, so only tasks that ask for 2 GB or less are tried, one at a ti
 | Step-removal calibration, 16 shortened solutions | 28 minutes, 26 runs, counting the later rerun |
 | Step-removal probe, 8 tasks tried, 53 shortened solutions | 107 minutes, 88 runs |
 | The two tests that drive real Harbor on a hand-written task | 11 minutes that afternoon; 4.5 minutes (269 s) that evening with the images' layers cached |
-| All Harbor runs on real tasks in the first session | 159 runs, 3.6 hours: 81 accepted, 59 rejected, 19 no verdict |
+| All Harbor runs on real tasks in the first session | 159 runs, 3.6 hours. Counted again on 26 Dec 2026 from the trial folders still on disk: 140 ended with a reward and no error (86 with reward 1, 54 with reward 0) and 19 with an error. This row first said "81 accepted, 59 rejected"; that split could not be reproduced from what is stored, and the count above replaces it |
 | All Harbor runs on real tasks in the second session | 35 runs, 50 minutes, all with a verdict |
 | Runs that gave no verdict | 19 of 159 in the first session; 14 of them from Docker or the network. See the table above |
 
@@ -585,6 +640,13 @@ table. It was a correctness pass on what milestones 1 and 2 built: reviews bound
 contents, a strict CI policy, evidence classes, repeat runs, the known-defect lifecycle,
 `gradelock compare`, a results file with provenance, three synthetic example tasks and
 `gradelock demo`. See "Version 0.1.0" under "What has been shown".
+
+**Version 0.2.0** (26 Dec 2026, a third AI-assisted session) was not a milestone either.
+It answered an independent review of 0.1.0: requirement-specific evidence, strict test
+reports, a `compare` that refuses what it cannot vouch for, known defects closed only on
+evidence about the case as it is, and run settings watched apart from the review. See
+"Version 0.2.0" under "What has been shown". Milestone 4 is still next, and still the
+owner's.
 
 **4. Owner reviews the six cases.**
 Objective: turn drafts into reviewed claims. Resolves: how long a review takes, and whether
@@ -681,6 +743,23 @@ one AI-assisted session on 25 Dec 2026, so the two columns measure different thi
 7. Done on 25 Dec 2026: the code is under the MIT licence. The cases are not covered; they stay unpublished.
 8. Done on 25 Dec 2026: the code, tests and documents are in a public repository, version
    0.0.1 first and 0.1.0 the same day.
+9. Done on 26 Dec 2026: the `v0.2.0` branch is pushed and is pull request 2, and the
+   owner asked for it to be merged into `main` once CI passed. CI passed on it at
+   `40e6a8c`. It carries the fixes for two holes in 0.1.0: the 0.1.0 example workflow
+   can be made to run a replaced Gradelock by a `uv.toml` in a pull request, and 0.1.0
+   itself starts Harbor in the folder it is run in, where Harbor loads a `.env.local`.
+   Nothing in it has been released.
+10. **Whether to run the example workflow on GitHub**, which needs a public repository to
+    run it in. What that repository would hold and which pull requests to open are written
+    out in [examples/DEMONSTRATION.md](examples/DEMONSTRATION.md). Until then the workflow
+    is tested only as shell scripts.
+11. **Whether to release**: a tag, a GitHub release, PyPI. The checklist is in
+    [RELEASE-0.2.0.md](RELEASE-0.2.0.md). The package metadata names no author yet.
+12. **Leftovers on the development machine** from 25 Dec: two stopped containers and
+    seven images (`docker images` on 26 Dec). They were left alone; removing them is the
+    owner's call. The 0.2.0 runs left none.
+13. **Replays against two more open upstream pull requests** (terminal-bench-2-1 #263 and
+    #3) were not made. Each is about an hour of Docker time.
 
 ## Upstream route
 

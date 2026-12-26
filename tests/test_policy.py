@@ -66,6 +66,7 @@ def test_coverage_counts_what_was_found_run_and_enforced(judged: Callable) -> No
         "inconclusive": 1,
         "enforced": 4,  # good, wrong, made-up, broken: a case that ran, is trusted and has no exemption
         "protected": 3,  # of those, the ones the grader got right
+        "requirement_verified": 0,  # of those, the ones shown by tests the case names: none of these names any
     }
 
 
@@ -202,7 +203,71 @@ def test_cases_that_match_the_baseline_meet_it(locked: tuple) -> None:
         "content_sha256": loaded[0].content_sha256,
         "known_defect": False,
         "enforced": True,
+        "context_sha256": None,  # these cases record no run settings
+        "excused_until": None,  # and no known defect excuses them
     }
+
+
+def record_settings(case: cases.Case, memory_mb: str) -> None:
+    case_file = case.path / "case.toml"
+    text = case_file.read_text().split("\n[context]")[0]
+    case_file.write_text(f'{text}\n[context]\nenvironment_memory_mb = "{memory_mb}"\n')
+
+
+def test_run_settings_rewritten_since_the_baseline_are_noticed(locked: tuple, tmp_path: Path) -> None:
+    """A case's [context] is not signed by its review. A change that alters the task and the context
+    together would otherwise acknowledge itself."""
+    loaded, results, _ = locked
+    record_settings(loaded[0], "256")
+    lock = tmp_path / "with-context.lock.json"
+    policy.write_lock(lock, reload(loaded), TODAY)
+    assert unmet(policy.Policy(baseline=policy.read_lock(lock)), reload(loaded), results) == ()
+
+    record_settings(loaded[0], "64")
+
+    (problem,) = unmet(policy.Policy(baseline=policy.read_lock(lock)), reload(loaded), results)
+    assert problem.startswith("run settings on record (its [context]) changed since the baseline:")
+    assert loaded[0].id in problem and reload(loaded)[0].review_state == cases.CURRENT
+    assert policy.lock_drift(lock, reload(loaded), TODAY) == (loaded[0].id,)
+
+
+def test_a_baseline_written_before_0_2_0_holds_no_run_settings_and_is_not_called_changed(locked: tuple) -> None:
+    """Not recorded then is not the same as different now: the base branch's lock may still be an old one."""
+    loaded, results, lock = locked
+    old = json.loads(lock.read_text())
+    for entry in old["cases"].values():
+        del entry["context_sha256"]
+    lock.write_text(json.dumps(old))
+    record_settings(loaded[0], "256")
+
+    assert unmet(policy.Policy(baseline=policy.read_lock(lock)), reload(loaded), results) == ()
+
+
+@pytest.mark.parametrize(
+    ("now", "noticed"),
+    [('expires = "2027-06-30"\n', True), ("", True), ('expires = "2026-12-31"\n', False)],
+    ids=["a later last day", "no last day at all", "an earlier last day"],
+)
+def test_an_excuse_made_to_last_longer_than_the_baseline_allowed_is_noticed(
+    locked: tuple, tmp_path: Path, now: str, noticed: bool
+) -> None:
+    """Seen in review: a known defect's last day could be moved on, the wrong verdict stayed excused, and the
+    lock file did not change by a byte."""
+    loaded, results, _ = locked
+    case_file = loaded[0].path / "case.toml"
+    excused = f'[known_defect]\nurl = "{DEFECT}"\nexpires = "2027-01-10"\n\n[task]'
+    case_file.write_text(case_file.read_text().replace("[task]", excused))
+    lock = tmp_path / "excused.lock.json"
+    policy.write_lock(lock, reload(loaded), TODAY)
+    assert unmet(policy.Policy(baseline=policy.read_lock(lock)), reload(loaded), results) == ()
+
+    case_file.write_text(case_file.read_text().replace('expires = "2027-01-10"\n', now))
+
+    found = unmet(policy.Policy(baseline=policy.read_lock(lock)), reload(loaded), results)
+    assert [problem.split(":")[0] for problem in found] == (
+        ["excused by a known defect for longer than in the baseline"] if noticed else []
+    )
+    assert policy.lock_drift(lock, reload(loaded), TODAY) == (loaded[0].id,)  # either way the lock is written again
 
 
 def test_a_case_removed_since_the_baseline_is_noticed(locked: tuple) -> None:
@@ -334,3 +399,47 @@ def test_a_copy_of_a_reviewed_case_is_not_a_reviewed_case(judged: Callable) -> N
     assert [case.review_state for case in copies] == [cases.CURRENT, cases.CHANGED, cases.CHANGED]
     assert (counts["reviewed"], counts["enforced"], counts["stale"]) == (1, 1, 2)
     assert unmet(policy.Policy(min_reviewed=2, min_enforced=2), copies, results) != ()
+
+
+def test_a_lock_file_stripped_of_run_settings_no_longer_matches_the_cases(locked: tuple) -> None:
+    """Seen in review: one change could strip them from the lock and the next rewrite a case's [context],
+    with no baseline left to answer to. A lock written before 0.2.0 fails the same way: write it again."""
+    loaded, _, lock = locked
+    stripped = json.loads(lock.read_text())
+    for entry in stripped["cases"].values():
+        del entry["context_sha256"]
+    lock.write_text(json.dumps(stripped))
+
+    assert policy.lock_drift(lock, loaded, TODAY) == tuple(sorted(case.id for case in loaded))
+
+
+def test_a_baseline_that_does_not_say_how_long_an_excuse_lasts_cannot_vouch_for_it(
+    locked: tuple, tmp_path: Path
+) -> None:
+    """Seen in review: a lock written by 0.1.0 holds no last day, so against it a last day could be moved on
+    in the very change that writes the lock again. That one change now needs someone to approve it."""
+    loaded, results, _ = locked
+    case_file = loaded[0].path / "case.toml"
+    excused = f'[known_defect]\nurl = "{DEFECT}"\nexpires = "2027-01-10"\n\n[task]'
+    case_file.write_text(case_file.read_text().replace("[task]", excused))
+    lock = tmp_path / "from-0.1.0.lock.json"
+    policy.write_lock(lock, reload(loaded), TODAY)
+    old = json.loads(lock.read_text())
+    for entry in old["cases"].values():
+        del entry["excused_until"]
+    lock.write_text(json.dumps(old))
+
+    found = unmet(policy.Policy(baseline=policy.read_lock(lock)), reload(loaded), results)
+
+    assert [problem.split(":")[0] for problem in found] == [
+        "excused by a known defect, in a baseline that does not say until when"
+    ]
+    assert loaded[0].id in found[0]
+
+    # Seen in review: a case the old baseline neither enforced nor excused has nothing there to move on.
+    for entry in old["cases"].values():
+        entry.update(enforced=False, known_defect=False)
+    lock.write_text(json.dumps(old))
+
+    found = unmet(policy.Policy(baseline=policy.read_lock(lock)), reload(loaded), results)
+    assert not [problem for problem in found if "does not say until when" in problem]

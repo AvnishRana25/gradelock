@@ -36,15 +36,58 @@ def test_the_recorded_demo_shows_every_kind_of_result(tmp_path: Path, capsys: py
 
     report = capsys.readouterr().out
     assert report.startswith("RECORDED TRIALS: this plays back Harbor ") and "Nothing is graded afresh" in report
-    assert "demo: 7 of 7 scenarios came out as expected" in report
+    assert "demo: 13 of 13 scenarios came out as expected" in report
     assert " -P -m gradelock.playback " in report  # never imports from the folder the demo is run in
     expected = json.loads((demo.EXAMPLES / "expected.json").read_text())
-    assert {variant: outcomes(out, variant) for variant in VARIANTS} == expected
+    assert {variant: outcomes(out, variant) for variant in expected} == expected
     for kind in ("correct_accept", "correct_reject", "false_accept", "false_reject", "inconclusive", "stale"):
         assert kind in report
+    # What the runs are evidence of, apart from the verdict: each kind the bundled graders can show.
+    for evidence in ("requirement verified", "outcome verified", "unrelated failure", "required test missing"):
+        assert evidence in report
     assert "REGRESSION" in report and "requirements not met:" in report
-    changes = json.loads((out / "comparison.json").read_text())
+    changes = json.loads((out / "comparison-sound-to-weak.json").read_text())
     assert sum(change["change"] == "regression" for change in changes["changes"]) == 3 and changes["exit_code"] == 1
+    fixed = json.loads((out / "comparison-weak-to-sound.json").read_text())
+    assert (fixed["summary"]["fixed"], fixed["summary"]["regressions"], fixed["exit_code"]) == (3, 0, 0)
+    apart = json.loads((out / "comparison-sound-to-strict-evidence.json").read_text())
+    assert (apart["summary"]["comparable"], apart["summary"]["incompatible"], apart["exit_code"]) == (0, 12, 2)
+    # The last thing on the screen is one line for each scenario.
+    recap = report[report.index("what each scenario's command did") :]
+    assert "   2  a weak grader" in recap and "exit 1  as expected" in recap and "NOT AS EXPECTED" not in recap
+
+
+def test_the_brief_demo_shows_what_each_scenario_proved_and_none_of_the_reports(
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["demo", "--brief", "--out", str(tmp_path / "demo")]) == demo.EXIT_AS_EXPECTED
+
+    shown = capfd.readouterr()
+    assert "demo: 13 of 13 scenarios came out as expected" in shown.out
+    assert "=== 5 of 13: a rejection for another reason ===" in shown.out and "exit 2  as expected" in shown.out
+    assert "summary:" not in shown.out and "running" not in shown.err  # no command's own report
+    assert len(shown.out.splitlines()) < 100
+
+
+def test_a_recording_played_back_is_never_passed_off_as_a_trial_run_now(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The weak grader's FAIL is confirmed by playing one recording a second time. That must be said."""
+    out = tmp_path / "demo"
+    main(["demo", "--out", str(out), "--task", "csv-dedupe"])
+
+    (results_file,) = (out / "runs" / "weak").glob("*/results.json")
+    record = json.loads(results_file.read_text())
+
+    failed = next(row for row in record["results"] if row["status"] == replay.FAIL)
+    assert (failed["distribution"]["runs"], failed["distribution"]["recorded"]) == (2, 2)
+    assert all(run["observation"]["recorded"] for row in record["results"] for run in row["runs"])
+    assert record["execution"]["recorded_runs"] == record["execution"]["runs_made"] == 5
+    told = capsys.readouterr().out
+    assert "(5 runs, 5 of them recordings played back and not trials run now; a recording played again" in told
+    capsys.readouterr()
+    assert main(["export", str(results_file)]) == 0
+    assert '"recorded": true' in capsys.readouterr().out  # and an export still says so
 
 
 def test_the_recorded_demo_can_run_on_one_task(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -58,7 +101,7 @@ def test_the_recorded_demo_can_run_on_one_task(tmp_path: Path, capsys: pytest.Ca
         "ini-merge/lowercased-keys",
         "ini-merge/shallow-merge",
     }
-    assert "7 of 7" in capsys.readouterr().out
+    assert "10 of 10" in capsys.readouterr().out  # the three graders only csv-dedupe has are left out
 
 
 def test_the_demo_notices_when_a_result_is_not_the_expected_one(
@@ -76,7 +119,7 @@ def test_the_demo_notices_when_a_result_is_not_the_expected_one(
         "NOT AS EXPECTED: exit code 1, expected 0; csv-dedupe/keeps-last: false_accept, expected correct_reject"
         in report
     )
-    assert "5 of 7 scenarios came out as expected" in report  # the comparison with the weak grader is off too
+    assert "10 of 13 scenarios came out as expected" in report  # both comparisons with the weak grader are off too
 
 
 def test_a_solution_edited_since_the_recording_gets_no_verdict_at_all(
@@ -152,8 +195,8 @@ def test_the_real_demo_runs_the_same_commands_with_real_harbor(
 
     assert demo.run(invoke, docker=True, out=tmp_path / "demo") == demo.EXIT_UNEXPECTED  # nothing really ran
 
-    assert [arguments[0] for arguments in seen] == ["replay"] * 4 + ["compare"]
-    assert all("--build" in arguments and "--harbor" not in arguments for arguments in seen[:4])
+    assert [arguments[0] for arguments in seen] == ["replay"] * 7 + ["compare"] * 2
+    assert all("--build" in arguments and "--harbor" not in arguments for arguments in seen[:7])
     assert sorted(path.name for path in (tmp_path / "demo" / "tasksets" / "sound" / "tasks").iterdir()) == [
         "csv-dedupe"
     ]
@@ -164,8 +207,8 @@ def needed_digests(tmp_path: Path) -> set[str]:
     demo.build(tmp_path / "built", TASKS)
     loaded = cases.load_cases(tmp_path / "built" / "cases")
     digests = set()
-    for variant in VARIANTS:
-        for task in TASKS:
+    for variant in (*VARIANTS, *demo.EXTRA_VARIANTS):
+        for task in demo.tasks_with(variant, TASKS):
             task_dir = tmp_path / "built" / "tasksets" / variant / "tasks" / task
             # Under the broken grader the reference is not accepted, so no case is ever run.
             solutions = [] if variant == "broken" else [case.path for case in loaded if case.task == task]
@@ -246,6 +289,28 @@ def test_harvest_finds_each_trial_by_the_digest_of_what_it_graded(make_task: Cal
 
     assert list(harvested) == [cases.tree_digest(work)]
     assert harvested[cases.tree_digest(work)]["run"] == "two-files--reference-1"
+
+
+@pytest.mark.parametrize(
+    ("exception", "kept"),
+    [("AgentTimeoutError", 0), ("VerifierTimeoutError", 0), (harbor.SOLUTION_EXIT_EXCEPTION, 1)],
+)
+def test_a_trial_harbor_marked_as_failed_is_never_kept_as_a_recording(
+    make_task: Callable, tmp_path: Path, exception: str, kept: int
+) -> None:
+    """Seen while recording on a busy machine: a trial hit a time limit with a reward of 1 already written.
+    Played back, it would have stood for the grader's answer. A solution script that exits with an error is
+    another matter: that is what the trial showed, and Harbor still grades it."""
+    run_dir = tmp_path / "run"
+    task_dir = make_task() / "tasks" / "two-files"
+    harbor.assemble_task(task_dir, task_dir / "solution", run_dir / "work" / "two-files--reference-1")
+    failed = {"exception_info": {"exception_type": exception}, "verifier_result": {"rewards": {"reward": 1.0}}}
+    playback.write_trial(
+        run_dir / "harbor" / "two-files--reference-1" / "two-files__abc",
+        {"result": failed, "reports": {}, "exit_code": None},
+    )
+
+    assert len(demo.harvest(run_dir)) == kept
 
 
 def test_the_example_tasks_are_what_the_readme_says_they_are() -> None:
