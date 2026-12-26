@@ -417,8 +417,9 @@ and none was looked for.
 ### Version 0.2.0
 
 A third AI-assisted session, on 26 Dec 2026, on the same Mac. It started from an
-independent review of 0.1.0 at `d5c9695` and is a correctness pass, not new scope. It is a
-local branch, `v0.2.0`: not pushed, not released. What changed, what was run and what was
+independent review of 0.1.0 at `d5c9695` and is a correctness pass, not new scope. It was
+a local branch, `v0.2.0`, until the owner had it pushed the same day as pull request 2.
+It is not released. What changed, what was run and what was
 not are in [RELEASE-0.2.0.md](RELEASE-0.2.0.md) and [CHANGELOG.md](../CHANGELOG.md).
 
 **What the review found, and each was reproduced before it was fixed:**
@@ -463,8 +464,9 @@ grader has a single test, so a case there can only name that one test, and namin
 nothing. Requirement-specific evidence needs a grader with more than one test. Of the
 five tasks, `openssl-selfsigned-cert` (six tests) and `db-wal-recovery` (seven) have that.
 
-**What this session did not do.** No case was reviewed by a person. Nothing was pushed,
-posted or published. No real benchmark task was replayed. The example workflow has still
+**What this session did not do.** No case was reviewed by a person. Nothing was posted
+upstream or published as a release, and the branch was pushed only when the owner said
+so. No real benchmark task was replayed. The example workflow has still
 not run on GitHub; what runs now is its shell, in a test.
 
 ### Failures that were not verdicts
@@ -741,11 +743,12 @@ one AI-assisted session on 25 Dec 2026, so the two columns measure different thi
 7. Done on 25 Dec 2026: the code is under the MIT licence. The cases are not covered; they stay unpublished.
 8. Done on 25 Dec 2026: the code, tests and documents are in a public repository, version
    0.0.1 first and 0.1.0 the same day.
-9. **Whether to push the `v0.2.0` branch and open a pull request.** It is local only. Its
-   CI has not run. Nothing in it has been released. Two reasons not to wait: the example
-   workflow that is public on `main` can be made to run a replaced Gradelock by a
-   `uv.toml` in a pull request, and 0.1.0 itself starts Harbor in the folder it is run
-   in, where Harbor loads a `.env.local`. Both fixes are on this branch only.
+9. Done on 26 Dec 2026: the `v0.2.0` branch is pushed and is pull request 2, and the
+   owner asked for it to be merged into `main` once CI passed. CI passed on it at
+   `40e6a8c`. It carries the fixes for two holes in 0.1.0: the 0.1.0 example workflow
+   can be made to run a replaced Gradelock by a `uv.toml` in a pull request, and 0.1.0
+   itself starts Harbor in the folder it is run in, where Harbor loads a `.env.local`.
+   Nothing in it has been released.
 10. **Whether to run the example workflow on GitHub**, which needs a public repository to
     run it in. What that repository would hold and which pull requests to open are written
     out in [examples/DEMONSTRATION.md](examples/DEMONSTRATION.md). Until then the workflow

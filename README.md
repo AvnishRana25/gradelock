@@ -24,8 +24,8 @@ solutions through Harbor. See [Related work](#documentation-and-related-work).
 **Version 0.2.0, early, and not released**: not on PyPI, no GitHub release.
 
 - The badge is this repository's own checks on `main`. They ran on GitHub for 0.1.0
-  (lint, tests, wheel, and real Harbor trials on a Linux runner). **They have not run for
-  0.2.0**, which exists only as a local branch until its owner pushes it.
+  (lint, tests, wheel, and real Harbor trials on a Linux runner), and for 0.2.0 on its
+  pull request: both jobs passed at commit `40e6a8c` on 26 Dec 2026.
 - The example tasks are synthetic. On a real benchmark Gradelock has been run on five
   tasks with sixteen draft cases, and **no person has reviewed one**, so on a real task
   nothing is enforced yet.
@@ -272,7 +272,7 @@ failures are in [docs/RELEASE-0.2.0.md](docs/RELEASE-0.2.0.md) and
 | Wheel installed in a clean environment, demo run from outside the source tree | 13 of 13 scenarios |
 | Tests that drive real Harbor in Docker | 2 passed, 304 seconds |
 | `gradelock demo --docker`, one example task, nine scenarios | 9 of 9 as expected: 28 Harbor trials, 443 seconds. An earlier run the same night, on a busier machine, came out 6 of 9: one solution's trials hit Harbor's 60-second limits and were reported as undetermined |
-| This repository's CI on GitHub | not run for 0.2.0 |
+| This repository's CI on GitHub (Ubuntu, x86-64), on pull request 2 at `40e6a8c` | both jobs passed: 840 tests at 97.37%, the recorded demo 13 of 13 from the wheel, the two Harbor tests in 234 seconds, and `demo --docker` 9 of 9 with the same 28 trials and verdicts as above, in about 7 minutes |
 | The example workflow on GitHub | never run |
 | Any real benchmark task with 0.2.0 | not run |
 
@@ -320,7 +320,8 @@ yet fixed. So the real-benchmark figures cannot be checked from this repository 
   corpus, and on a real task nothing has been enforced yet.
 - No grader change that was merged upstream has been shown flipping a case. The one
   before-and-after comparison is against a pull request that is still open.
-- The example workflow has not run on GitHub, and 0.2.0 has not run in CI at all.
+- The example workflow has not run on GitHub. This repository's own checks have, which
+  says nothing about that workflow.
 - Five AI review passes over this version each found defects. The fourth found Harbor
   being started in a folder a pull request controls; the fifth found three regressions
   in the fixes for the fourth. The fixes for the fifth are tested and have not been

@@ -1,7 +1,8 @@
 # Gradelock 0.2.0: release notes
 
-**Not released.** 0.2.0 is a local branch (`v0.2.0`, on top of `main` at `d5c9695`). It has not been pushed, tagged, published to PyPI or made a GitHub release.
-Those are the owner's decisions. This page says what the version changes, what was run to
+**Not released.** 0.2.0 was pushed on 26 Dec 2026, at the owner's word, as pull request 2
+(branch `v0.2.0`, on top of `main` at `d5c9695`). It has not been tagged, published to
+PyPI or made a GitHub release. Those are the owner's decisions. This page says what the version changes, what was run to
 check it, and what was not.
 
 ## Why this version exists
@@ -97,11 +98,25 @@ same Harbor runs, and the times fell as the night went on (377, 321, 304 seconds
 produces "undetermined" and exit 2, never a wrong verdict. What it shows about adopting it
 is that a runner with short limits will sometimes need a rerun.
 
+### Run on GitHub
+
+This repository's own checks (`.github/workflows/ci.yml`) ran once the branch was pushed,
+on pull request 2 at `40e6a8c`, on 26 Dec 2026. The runner was Ubuntu 26.04 on x86-64
+with Docker 29.4.2 and Python 3.14.4. Both jobs passed. The commits after `40e6a8c`
+change documents only.
+
+| Job | Result |
+|---|---|
+| Lint, tests, build, wheel, recorded demo | lint and format clean; 840 passed, 97.37%; wheel installed into an empty environment and the recorded demo run from it, 13 of 13; about 1 minute |
+| Real Harbor trials in Docker | the two Harbor tests passed in 234 seconds; `demo --docker` 9 of 9 with 28 trials, each scenario ending as it did on the Mac, in about 7 minutes; no trial hit a time limit |
+
+This is the first run of 0.2.0 on Linux. It says nothing about the example workflow
+below, which is a different file.
+
 ### Not run, and why
 
 | Check | Status |
 |---|---|
-| This repository's CI on GitHub, for 0.2.0 | **Blocked**: the branch is not pushed. Pushing needs the owner's word |
 | The example workflow (`docs/examples/grader-check.yml`) on GitHub | **Never run.** The local harness executes its shell scripts only. The Actions syntax, the `${{ }}` expressions, the `if:` conditions, the permissions block, and how a fork's pull request receives labels are untested |
 | Any real benchmark task with 0.2.0 | **Not run.** The real-task evidence is from 0.1.0. Replaying it would take about an hour of Docker time on this machine and was left for the owner, whose review of the cases comes first |
 | `gradelock demo --docker` on all three example tasks | **Not run** for 0.2.0 (one task was). It was run for 0.1.0: 48 trials, all as expected |
@@ -139,11 +154,11 @@ is that a runner with short limits will sometimes need a rerun.
 - [x] Wheel and source archive hold no benchmark file and nothing private
 - [x] Fast tests, lint and format pass locally; coverage above the 90 per cent floor
 - [x] Files written by 0.1.0 are still read, and a 0.1.0 review is still current
-- [ ] CI green on GitHub for this commit (needs a push)
+- [x] CI green on GitHub at `40e6a8c` (pull request 2); the commits after it change documents only
 - [ ] The example workflow run once on GitHub (needs a repository to run it in)
 - [ ] At least one real case reviewed by a person and replayed with 0.2.0
 - [x] `demo --docker` clean on this machine at `c27daab` (9 of 9)
-- [ ] `demo --docker` clean on a CI runner for this version
+- [x] `demo --docker` clean on a CI runner for this version (9 of 9, in that same run)
 - [ ] An author in the package metadata, and a decision on PyPI (the name is not reserved)
 - [ ] A tag and a GitHub release, by the owner
 

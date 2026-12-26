@@ -48,7 +48,7 @@ this repository.
 | Platform | Fast tests and recorded demo | Real Harbor, example tasks | Real Harbor, benchmark tasks |
 |---|---|---|---|
 | macOS 26 on Apple silicon (M2, 8 GB), Python 3.13, Docker Desktop 28.5 | run for 0.2.0 | run for 0.2.0: see [RELEASE-0.2.0.md](RELEASE-0.2.0.md) | five Terminal-Bench 2.1 tasks, **with 0.1.0 code only** |
-| GitHub `ubuntu-latest` (x86-64, Docker 29.4) | run for 0.1.0, once. **Not run for 0.2.0**: the branch has not been pushed | run for 0.1.0, once | never |
+| GitHub `ubuntu-latest` (x86-64, Docker 29.4; for 0.2.0: Ubuntu 26.04, Python 3.14) | run for 0.1.0, once, and for 0.2.0 on pull request 2 at `40e6a8c` | run for 0.1.0, once, and for 0.2.0 on pull request 2: the two Harbor tests and `demo --docker` on one example task | never |
 | Linux container on ARM, Python 3.13, not root | run for 0.1.0 | never | never |
 | Windows | never | never | never |
 

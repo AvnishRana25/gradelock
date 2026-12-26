@@ -12,8 +12,9 @@ that decides whether an AI agent solved a benchmark task.
 
 ## Status (26 Dec 2026, version 0.2.0, not released)
 
-- **0.2.0 is the local branch `v0.2.0`.** Not pushed, not tagged, not published. `main`
-  on GitHub is 0.1.0 (`d5c9695`). What changed: [CHANGELOG.md](CHANGELOG.md). What was
+- **0.2.0 is pull request 2 on GitHub** (branch `v0.2.0`, pushed on 26 Dec 2026 at the
+  owner's word; the owner asked for it to be merged into `main` once CI passed). Not
+  tagged, not published. 0.1.0 is `d5c9695`. What changed: [CHANGELOG.md](CHANGELOG.md). What was
   and was not verified: [docs/RELEASE-0.2.0.md](docs/RELEASE-0.2.0.md).
 - **Working:** `replay`, `compare`, `cases {new,review,list,lock,resolve,revalidate,import-kernelmind}`,
   `export` and `demo`. New in 0.2.0: a case can name the tests that must show its verdict
@@ -30,13 +31,13 @@ that decides whether an AI agent solved a benchmark task.
   has reviewed one, so none is enforced. Thirteen scripts claimed invalid get full marks
   at the pinned commit, after six open upstream reports; none is a new finding. No real
   task has been replayed with 0.2.0.
-- **Two holes in 0.1.0, public on `main`, are fixed only on this branch.** The example
+- **Two holes in 0.1.0 are fixed in 0.2.0.** The example
   workflow installed Gradelock with `uv` inside the pull request's checkout (a `uv.toml`
   there could replace it), and Gradelock started Harbor in the folder it was run in
   (Harbor loads a `.env.local` from it). Five AI review passes each found defects; the
-  last fixes (`c27daab`) are tested and not reviewed again. Pushing is the owner's call.
-- **CI:** `.github/workflows/ci.yml` ran on GitHub once, for 0.1.0 (pull request #1), and
-  both jobs passed. It has not run for 0.2.0.
+  last fixes (`c27daab`) are tested and not reviewed again.
+- **CI:** `.github/workflows/ci.yml` ran on GitHub for 0.1.0 (pull request 1) and for
+  0.2.0 (pull request 2, at `40e6a8c`, on 26 Dec 2026). Both jobs passed each time.
 - **Not yet run:** the example workflow (`docs/examples/grader-check.yml`) on GitHub.
   `tests/test_workflow.py` runs its shell scripts locally; that is a simulation and is
   always described as one.
