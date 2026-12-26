@@ -743,9 +743,9 @@ one AI-assisted session on 25 Dec 2026, so the two columns measure different thi
 7. Done on 25 Dec 2026: the code is under the MIT licence. The cases are not covered; they stay unpublished.
 8. Done on 25 Dec 2026: the code, tests and documents are in a public repository, version
    0.0.1 first and 0.1.0 the same day.
-9. Done on 26 Dec 2026: the `v0.2.0` branch is pushed and is pull request 2, and the
-   owner asked for it to be merged into `main` once CI passed. CI passed on it at
-   `40e6a8c`. It carries the fixes for two holes in 0.1.0: the 0.1.0 example workflow
+9. Done on 26 Dec 2026: the `v0.2.0` branch was pushed as pull request 2 and, once CI
+   had passed on it (first at `40e6a8c`), merged into `main` as `4bdc5c8`, both at the
+   owner's word. It carries the fixes for two holes in 0.1.0: the 0.1.0 example workflow
    can be made to run a replaced Gradelock by a `uv.toml` in a pull request, and 0.1.0
    itself starts Harbor in the folder it is run in, where Harbor loads a `.env.local`.
    Nothing in it has been released.

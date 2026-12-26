@@ -1,8 +1,8 @@
 # Gradelock 0.2.0: release notes
 
 **Not released.** 0.2.0 was pushed on 26 Dec 2026, at the owner's word, as pull request 2
-(branch `v0.2.0`, on top of `main` at `d5c9695`). It has not been tagged, published to
-PyPI or made a GitHub release. Those are the owner's decisions. This page says what the version changes, what was run to
+(branch `v0.2.0`, on top of 0.1.0 at `d5c9695`) and merged into `main` the same day as
+`4bdc5c8`. It has not been tagged, published to PyPI or made a GitHub release. Those are the owner's decisions. This page says what the version changes, what was run to
 check it, and what was not.
 
 ## Why this version exists
@@ -30,15 +30,15 @@ that matter most:
 - **The example workflow could be made to run a replaced Gradelock.** Its install step
   ran `uv` inside the pull request's checkout, so a `uv.toml` in the pull request could
   name its own package index and build tools. The reviewer got a planted program that
-  passed everything. **The 0.1.0 workflow that is public on `main` has this hole**; the
-  fix is on this branch only until it is pushed. Anyone who copied that file should copy
-  the new one.
+  passed everything. **The 0.1.0 workflow has this hole**; the fix reached
+  `main` with this version on 26 Dec 2026. Anyone who copied that file before then
+  should copy the new one.
 - **Harbor was started in the pull request's checkout**, and Harbor 0.31.0 loads a
   `.env.local` from the folder it is started in. A `DOCKER_CONFIG` set there points
   Docker at a folder of the pull request's own. That the file is loaded and the folder
   resolved was read in Harbor's source; that a planted Docker plugin then runs was not
-  tried. Gradelock now starts Harbor in an empty temporary folder. **0.1.0 on `main` has
-  this too**, in the tool itself and not only in the example workflow.
+  tried. Gradelock now starts Harbor in an empty temporary folder. **0.1.0 has this too**,
+  in the tool itself and not only in the example workflow.
 - `compare` still exited 0 when a case the base run failed stopped being enforced at
   head, which is how a failure goes quiet.
 
@@ -103,7 +103,9 @@ is that a runner with short limits will sometimes need a rerun.
 This repository's own checks (`.github/workflows/ci.yml`) ran once the branch was pushed,
 on pull request 2 at `40e6a8c`, on 26 Dec 2026. The runner was Ubuntu 26.04 on x86-64
 with Docker 29.4.2 and Python 3.14.4. Both jobs passed. The commits after `40e6a8c`
-change documents only.
+change documents only. The checks ran twice more that day, on the pull request's last
+commit (`bfb640b`) and on `main` after the merge (`4bdc5c8`), and passed with the same
+result in every scenario; the figures below are from the first run.
 
 | Job | Result |
 |---|---|

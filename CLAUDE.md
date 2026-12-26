@@ -12,9 +12,9 @@ that decides whether an AI agent solved a benchmark task.
 
 ## Status (26 Dec 2026, version 0.2.0, not released)
 
-- **0.2.0 is pull request 2 on GitHub** (branch `v0.2.0`, pushed on 26 Dec 2026 at the
-  owner's word; the owner asked for it to be merged into `main` once CI passed). Not
-  tagged, not published. 0.1.0 is `d5c9695`. What changed: [CHANGELOG.md](CHANGELOG.md). What was
+- **0.2.0 is on `main`.** It was pushed as pull request 2 (branch `v0.2.0`) and merged
+  as `4bdc5c8` on 26 Dec 2026, both at the owner's word. Not tagged, not published.
+  0.1.0 is `d5c9695`. What changed: [CHANGELOG.md](CHANGELOG.md). What was
   and was not verified: [docs/RELEASE-0.2.0.md](docs/RELEASE-0.2.0.md).
 - **Working:** `replay`, `compare`, `cases {new,review,list,lock,resolve,revalidate,import-kernelmind}`,
   `export` and `demo`. New in 0.2.0: a case can name the tests that must show its verdict
@@ -37,7 +37,8 @@ that decides whether an AI agent solved a benchmark task.
   (Harbor loads a `.env.local` from it). Five AI review passes each found defects; the
   last fixes (`c27daab`) are tested and not reviewed again.
 - **CI:** `.github/workflows/ci.yml` ran on GitHub for 0.1.0 (pull request 1) and for
-  0.2.0 (pull request 2, at `40e6a8c`, on 26 Dec 2026). Both jobs passed each time.
+  0.2.0 (pull request 2 at `40e6a8c`, and `main` at `4bdc5c8`, on 26 Dec 2026). Both
+  jobs passed each time.
 - **Not yet run:** the example workflow (`docs/examples/grader-check.yml`) on GitHub.
   `tests/test_workflow.py` runs its shell scripts locally; that is a simulation and is
   always described as one.
