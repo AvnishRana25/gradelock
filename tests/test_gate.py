@@ -752,7 +752,47 @@ def test_a_task_that_has_cases_and_is_not_under_the_watched_folder_stops_the_gat
     code = run_gate()
 
     assert (code, outcome(tmp_path)["relevant"]) == (2, None)  # before: 0, "no task and no case differs"
-    assert f"{TASK_NAME} has cases and is not a folder under tasks/" in capsys.readouterr().err
+    assert f"{TASK_NAME} has cases and is not a task under tasks/" in capsys.readouterr().err
+
+
+def test_a_task_moved_to_the_top_with_one_file_left_behind_under_tasks_stops_the_gate(
+    repository: Callable, run_gate: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Seen in review, after the test above passed: a replay takes a task from `tasks/` only if its task.toml is
+    there. With a README left in `tasks/<task>/`, the folder was still there for the gate and not for the replay."""
+    repo = repository()
+    git(repo, "mv", f"taskset/tasks/{TASK_NAME}", f"taskset/{TASK_NAME}")
+    (repo / "taskset" / "tasks" / TASK_NAME).mkdir()
+    (repo / "taskset" / "tasks" / TASK_NAME / "README.md").write_text("Moved.\n")
+    git(repo, "add", "taskset")
+    git(repo, "commit", "--quiet", "--message", "The task at the top, and a note where it was")
+    change(repo, lambda repo: (repo / "taskset" / TASK_NAME / "tests" / "test.sh").write_text(GRADE_ONLY_A))
+
+    code = run_gate()
+
+    assert (code, outcome(tmp_path)["relevant"]) == (2, None)  # before: 0, "no task and no case differs"
+    assert f"{TASK_NAME} has cases and is not a task under tasks/" in capsys.readouterr().err
+
+
+def test_with_tasks_at_the_top_a_second_copy_under_tasks_stops_the_gate(
+    repository: Callable, run_gate: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Seen in review: a replay prefers `tasks/<task>`. A pull request added a sound copy there and weakened the
+    task at the top: the copy was replayed and passed, and the task people use was never run."""
+    repo = repository()
+    git(repo, "mv", f"taskset/tasks/{TASK_NAME}", f"taskset/{TASK_NAME}")
+    git(repo, "commit", "--quiet", "--message", "The task at the top of the task set, on the base branch")
+
+    def add_a_sound_copy_and_weaken_the_task(repo: Path) -> None:
+        shutil.copytree(repo / "taskset" / TASK_NAME, repo / "taskset" / "tasks" / TASK_NAME)
+        (repo / "taskset" / TASK_NAME / "tests" / "test.sh").write_text(GRADE_ONLY_A)
+
+    change(repo, add_a_sound_copy_and_weaken_the_task)
+
+    code = run_gate("--tasks-dir", ".")
+
+    assert (code, outcome(tmp_path)["head_results"]) == (2, None)  # before: 0, every case graded correctly
+    assert f"{TASK_NAME} is at the top of the task set and under tasks/ as well" in capsys.readouterr().err
 
 
 def test_the_folder_of_tasks_is_tasks_or_the_top_of_the_task_set_and_nothing_else(
