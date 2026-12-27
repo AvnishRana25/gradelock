@@ -618,3 +618,35 @@ def test_a_reference_that_lists_an_id_twice_is_read_by_its_worst_status(replayed
 
     assert result.outcome == replay.INCONCLUSIVE
     assert "tests the reference did not pass" in result.reason
+
+
+def test_a_test_the_grader_defines_and_the_references_report_leaves_out_is_a_gap_as_a_skipped_one_is(
+    tmp_path: Path,
+) -> None:
+    """Regression: left out of the report, test_b cost the reference solution a note and nothing more; reported
+    as skipped, it made the evidence `partial`. Missing evidence must never count for more than skipped evidence."""
+    tests_dir = tmp_path / "a-task" / "tests"
+    tests_dir.mkdir(parents=True)
+    (tests_dir / "test_outputs.py").write_text("def test_a():\n    pass\n\n\ndef test_b():\n    pass\n")
+    ran = ("test_outputs.py::test_a", "passed")
+    reports = {"left out": (ran,), "skipped": (ran, ("test_outputs.py::test_b", "skipped"))}
+    complete = EvidencePolicy(require_complete=True)
+
+    by_default = {
+        name: replay.judge_reference(tmp_path / "a-task", lambda *_, tests=tests: seen(1.0, tests), 1)
+        for name, tests in reports.items()
+    }
+    with_complete_reports_required = {
+        name: replay.judge_reference(tmp_path / "a-task", lambda *_, tests=tests: seen(1.0, tests), 1, rules=complete)
+        for name, tests in reports.items()
+    }
+
+    assert {name: (result.outcome, result.runs[0].evidence) for name, result in by_default.items()} == {
+        "left out": ("correct_accept", "partial"),  # before: "verified"
+        "skipped": ("correct_accept", "partial"),
+    }
+    assert {name: result.outcome for name, result in with_complete_reports_required.items()} == {
+        "left out": "inconclusive",  # before: "correct_accept"
+        "skipped": "inconclusive",
+    }
+    assert "test_outputs.py::test_b" in by_default["left out"].reason

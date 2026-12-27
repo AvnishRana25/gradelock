@@ -305,18 +305,29 @@ def judge_reference(
 ) -> CaseResult:
     """Grade the task's own solution. It is the control: if it is not accepted, nothing else can be judged."""
     label = f"{task_dir.name}--reference"
-    runs = observe(run, task_dir / "solution", label, ACCEPT, None, confirm, False, repeat, rules)
-    result = dataclasses.replace(
+    observed = observe(run, task_dir / "solution", label, ACCEPT, None, confirm, False, repeat, rules)
+    runs = tuple(_with_unreported_tests(seen, task_dir / "tests", rules) for seen in observed)
+    return dataclasses.replace(
         _judged(f"{task_dir.name}/{REFERENCE}", VALID, "", True, runs, ACCEPT, repeat),
         review_status=CONTROL,
         review={"state": CONTROL},
     )
-    reported = [name for run_ in runs for name, _ in run_.observation.tests]
-    never_ran = harbor.unexecuted_tests(task_dir / "tests", reported)
-    if not never_ran:
-        return result
-    note = f"note: these test functions exist in the grader but never ran: {', '.join(never_ran)}"
-    return dataclasses.replace(result, reason=f"{result.reason}; {note}")
+
+
+def _with_unreported_tests(seen: Run, tests_dir: Path, rules: EvidencePolicy) -> Run:
+    """A test the grader defines and the reference solution's report never lists is a gap, as a skipped one is.
+
+    Every case's report is set against the reference solution's. There is nothing to set that one against but
+    the grader's own files. A test left out of it must not count for more than one it calls skipped.
+    """
+    missing = harbor.unexecuted_tests(tests_dir, [name for name, _ in seen.observation.tests])
+    if not missing or seen.evidence not in (harbor.VERIFIED, harbor.PARTIAL):
+        return seen
+    gap = f"these test functions are in the grader and not in the report: {', '.join(missing)}"
+    if rules.require_complete:
+        reason = f"{seen.reason}; {gap}; and a complete test report is required"
+        return dataclasses.replace(seen, verdict=harbor.UNDETERMINED, reason=reason, evidence=harbor.PARTIAL)
+    return dataclasses.replace(seen, reason=f"{seen.reason}; {gap}", evidence=harbor.PARTIAL)
 
 
 def _defect_history(case: Case, exemption: str) -> str:

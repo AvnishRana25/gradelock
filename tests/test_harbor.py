@@ -888,3 +888,21 @@ def test_harbor_is_started_in_an_empty_folder_and_never_where_gradelock_was_run(
     assert Path(args[args.index("-p") + 1]).resolve() == (checkout / "run" / "work" / "x-1" / TASK_NAME).resolve()
     assert Path(args[args.index("-o") + 1]).resolve() == (checkout / "run" / "harbor").resolve()
     assert Path(args[args.index("-p") + 1]).is_absolute() and Path(args[args.index("-o") + 1]).is_absolute()
+
+
+def test_only_what_pytest_would_collect_is_a_test_function_of_the_grader(tmp_path: Path) -> None:
+    """A function inside another, and a method of a class that is no test class, are never run by pytest. Calling
+    them tests that did not run would make a gap of a grader's own helper."""
+    (tmp_path / "test_outputs.py").write_text(
+        "def test_ran():\n"
+        "    def test_inner():\n        pass\n\n\n"
+        "def test_left_out():\n    pass\n\n\n"
+        "class TestGroup:\n"
+        "    def test_in_a_class(self):\n        pass\n\n\n"
+        "class Helper:\n"
+        "    def test_connection(self):\n        pass\n"
+    )
+
+    missing = harbor.unexecuted_tests(tmp_path, ["test_outputs.py::test_ran"])
+
+    assert missing == ("test_outputs.py::test_left_out", "test_outputs.py::test_in_a_class")

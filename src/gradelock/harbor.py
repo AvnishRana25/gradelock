@@ -561,7 +561,9 @@ def unexecuted_tests(tests_dir: Path, reported: Sequence[str]) -> tuple[str, ...
     """List test functions defined in the grader's Python files that the report never mentions.
 
     This is the one check that does not rely on anything the container wrote: the names come
-    from reading the test files. Only files the report itself names are checked.
+    from reading the test files. Only files the report itself names are checked, and only what
+    pytest collects by default: a `test_*` function at the top of a file, and a `test_*` method
+    of a `Test*` class there. A function inside another is a helper, and is never run by itself.
     """
     names = [_without_report_name(name) for name in reported]
     ran = {(name.split("::")[0], name.split("::")[-1].split("[")[0]) for name in names if "::" in name}
@@ -577,7 +579,9 @@ def unexecuted_tests(tests_dir: Path, reported: Sequence[str]) -> tuple[str, ...
                 tree = ast.parse(source.read_text())
         except (OSError, SyntaxError, ValueError):
             continue
-        functions = [node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
+        groups = [node.body for node in tree.body if isinstance(node, ast.ClassDef) and node.name.startswith("Test")]
+        collected = [node for body in (tree.body, *groups) for node in body]
+        functions = [node for node in collected if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
         missing += [
             f"{file_name}::{node.name}"
             for node in functions
