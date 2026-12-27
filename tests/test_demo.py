@@ -116,7 +116,8 @@ def test_a_recording_played_back_is_never_passed_off_as_a_trial_run_now(
     assert all(run["observation"]["recorded"] for row in record["results"] for run in row["runs"])
     made = record["execution"]["runs_made"]
     assert record["execution"]["recorded_runs"] == made > 0 and record["execution"]["fresh_runs"] == 0
-    assert record["execution"]["recordings"] == "simulated" and record["coverage"]["unconfirmed_findings"] == 1
+    # The weak grader lets two wrong solutions through (keeps-last, sorted-by-address): two findings, neither confirmed.
+    assert record["execution"]["recordings"] == "simulated" and record["coverage"]["unconfirmed_findings"] == 2
     told = capsys.readouterr().out
     assert f"({made} runs, {made} of them recordings played back and not trials run now; a recording shows what" in told
     assert "SIMULATION: recordings played back are given a status as if they were trials (--simulation)" in told
