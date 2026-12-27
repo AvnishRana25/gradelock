@@ -417,6 +417,7 @@ def test_a_replay_that_is_terminated_stops_harbor_and_leaves_a_partial_record(
 
 SLEEPS = "#!/bin/bash\nsleep 600\n"  # a solution that never finishes by itself
 LABEL = "com.docker.compose.project"
+AGENT_LIMIT = "[agent]\ntimeout_sec = 60.0\n"  # what the fixture task gives its solution
 
 
 def projects_running() -> set[str]:
@@ -437,8 +438,16 @@ def watch_projects(seen: set[str], done: threading.Event) -> None:
 def test_under_real_harbor_a_trial_stopped_at_its_deadline_leaves_no_container(
     make_task: Callable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, grace: float, how: str
 ) -> None:
-    """With a grace period Harbor takes its own containers down. With none it is killed, and Gradelock does."""
+    """With a grace period Harbor takes its own containers down. With none it is killed, and Gradelock does.
+
+    The task gives its solution ten minutes, far more than the deadline here. With the fixture's own 60 seconds
+    Harbor ended the trial itself a few seconds before the deadline, and nothing was stopped: seen on the first
+    run of this test.
+    """
     task_dir = make_task(solve=SLEEPS) / "tasks" / TASK_NAME
+    settings = (task_dir / "task.toml").read_text()
+    assert settings.count(AGENT_LIMIT) == 1
+    (task_dir / "task.toml").write_text(settings.replace(AGENT_LIMIT, "[agent]\ntimeout_sec = 600.0\n"))
     monkeypatch.setattr(harbor, "STOP_GRACE_SEC", grace)
     before = projects_running()
     during: set[str] = set()
