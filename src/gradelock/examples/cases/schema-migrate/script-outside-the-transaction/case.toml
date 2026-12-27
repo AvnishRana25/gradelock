@@ -8,7 +8,7 @@ justification = "executescript commits every statement as it runs, so the rollba
 required_fail = ["checks.py::test_a_failed_migration_changes_no_row"]
 
 [task]
-instruction_sha256 = "51bc17ead4780ffc24aeba95db346207cd1b24aba436349037c645770156a6ef"
+instruction_sha256 = "064722b0dbff497d3903c97870b313f2b001c04a3745038a72bc054ee97278f8"
 environment_sha256 = "7d148543bd7eba2a220c86571df662b2cc4b180ff11ce04e67bb19f6ac099be6"
 
 [context]
@@ -21,5 +21,5 @@ toml_schema_version = "1.1"
 [review]
 status = "synthetic"
 reviewed_at = "2026-12-27"
-content_sha256 = "4fe67c279a18fcd5baa359a3ae28fd0f3cc2b96d48119ff45256d4c4c3671833"
+content_sha256 = "4b4bf315d7ebebf0d762404dc50fc4dfc3d955f5337aa6312a9413faca758830"
 notes = "Written together with the task, for the demo. Nobody had to judge this claim."

@@ -26,7 +26,8 @@ integer in a column `version` and its file name, such as `2_amount_in_cents.sql`
 column `filename`. A migration that failed or was skipped has no row.
 
 Apart from that table, the finished database holds exactly what the seed and the applied
-migrations make: the same tables, columns, indexes and rows.
+migrations make: the same tables, columns, indexes and rows, and nothing else. A view, a
+trigger or a table of your own left in it is something else.
 
 Also write `/app/migration.json`: a JSON object with one key for each migration, its file
 name, whose value is `"applied"`, `"failed"` or `"skipped"`. It has no other key.

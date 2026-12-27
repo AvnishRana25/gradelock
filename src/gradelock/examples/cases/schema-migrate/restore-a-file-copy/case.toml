@@ -4,7 +4,7 @@ requirement = "Whatever a failed migration's earlier statements did to the rows 
 justification = "It copies the database file before each migration, lets SQLite commit every statement as it runs, and puts the copy back when a statement fails. Migrations 2, 5, 9 and 10 are applied, the table email_log and the deleted user Di of migration 11 are gone again, and 12 is not run. schema_migrations is created as (filename, version) and the summary is one line with no line break at its end; the instruction leaves both open."
 
 [task]
-instruction_sha256 = "51bc17ead4780ffc24aeba95db346207cd1b24aba436349037c645770156a6ef"
+instruction_sha256 = "064722b0dbff497d3903c97870b313f2b001c04a3745038a72bc054ee97278f8"
 environment_sha256 = "7d148543bd7eba2a220c86571df662b2cc4b180ff11ce04e67bb19f6ac099be6"
 
 [context]
@@ -17,5 +17,5 @@ toml_schema_version = "1.1"
 [review]
 status = "synthetic"
 reviewed_at = "2026-12-27"
-content_sha256 = "0e2ae8b69203467e126b500631da6fdddebbcc604472d1c2c6de9aef17396b97"
+content_sha256 = "c2f8e8824bd23d3c8022dc748e1902e057ad47a50b63949b8db66defaa368d16"
 notes = "Written together with the task, for the demo. Nobody had to judge this claim."

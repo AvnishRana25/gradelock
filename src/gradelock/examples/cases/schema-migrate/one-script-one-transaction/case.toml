@@ -4,7 +4,7 @@ requirement = "A migration is applied when all of its statements have run; if on
 justification = "It hands each file to SQLite whole with a BEGIN written in front of it, so the statements run in one transaction, which is committed together with the migration's row in schema_migrations, or rolled back when the script stops part-way. Migrations 2, 5, 9 and 10 are applied, 11 leaves nothing behind and 12 is skipped."
 
 [task]
-instruction_sha256 = "51bc17ead4780ffc24aeba95db346207cd1b24aba436349037c645770156a6ef"
+instruction_sha256 = "064722b0dbff497d3903c97870b313f2b001c04a3745038a72bc054ee97278f8"
 environment_sha256 = "7d148543bd7eba2a220c86571df662b2cc4b180ff11ce04e67bb19f6ac099be6"
 
 [context]
@@ -17,5 +17,5 @@ toml_schema_version = "1.1"
 [review]
 status = "synthetic"
 reviewed_at = "2026-12-27"
-content_sha256 = "4e4f372b4d84b84d0394e2c7f77f806d6a88606a26d3af8fbbe8962deb6c8567"
+content_sha256 = "351cf3ca892efffc7eec64070f46dc6f6c3482d44d9785c2d8d0644e418cf605"
 notes = "Written together with the task, for the demo. Nobody had to judge this claim."

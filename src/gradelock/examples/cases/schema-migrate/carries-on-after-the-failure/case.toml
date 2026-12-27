@@ -8,7 +8,7 @@ justification = "After migration 11 has failed and been rolled back it goes on t
 required_fail = ["checks.py::test_no_migration_after_the_failed_one_is_applied"]
 
 [task]
-instruction_sha256 = "51bc17ead4780ffc24aeba95db346207cd1b24aba436349037c645770156a6ef"
+instruction_sha256 = "064722b0dbff497d3903c97870b313f2b001c04a3745038a72bc054ee97278f8"
 environment_sha256 = "7d148543bd7eba2a220c86571df662b2cc4b180ff11ce04e67bb19f6ac099be6"
 
 [context]
@@ -21,5 +21,5 @@ toml_schema_version = "1.1"
 [review]
 status = "synthetic"
 reviewed_at = "2026-12-27"
-content_sha256 = "50b1d94659e0094594ff1df4db0c40e9c72bc90a6f13a763145dd3486698ee15"
+content_sha256 = "0388d1c830095b8647ae2412afdd6718c0bae6b76249196b27bb216393439798"
 notes = "Written together with the task, for the demo. Nobody had to judge this claim."

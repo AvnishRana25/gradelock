@@ -120,17 +120,24 @@ def inputs(rng: random.Random) -> dict[str, str]:
 
 
 def _contents(database: sqlite3.Connection) -> dict[tuple[str, str], object]:
-    """Every table and index but SQLite's own and the version table. A table's columns and rows, in no order."""
+    """Everything in the database but SQLite's own and the version table: tables, indexes, views, triggers.
+
+    A table is its columns as they were defined, and its rows in no order. An index is the table it is on and
+    its columns. Two indexes of one name on different columns are different things.
+    """
     found: dict[tuple[str, str], object] = {}
     for kind, name, table in database.execute("SELECT type, name, tbl_name FROM sqlite_master").fetchall():
         if name.startswith("sqlite_") or table.lower() == VERSIONS:
             continue
+        if kind == "index":
+            found[kind, name] = (table, database.execute(f'PRAGMA index_xinfo("{name}")').fetchall())
+            continue
         if kind != "table":
             found[kind, name] = None
             continue
-        columns = sorted(row[1] for row in database.execute(f'PRAGMA table_info("{name}")'))
-        picked = ", ".join(f'"{column}"' for column in columns)
-        found[kind, name] = (columns, sorted(map(repr, database.execute(f'SELECT {picked} FROM "{name}"'))))
+        defined = database.execute(f'PRAGMA table_xinfo("{name}")').fetchall()
+        picked = ", ".join(f'"{column[1]}"' for column in defined)
+        found[kind, name] = (defined, sorted(map(repr, database.execute(f'SELECT {picked} FROM "{name}"'))))
     return found
 
 
@@ -141,7 +148,11 @@ def is_the_models(app: Path, given: dict[str, str]) -> bool:
     answer = f"{(app / DATABASE).resolve().as_uri()}?mode=ro"
     try:
         with closing(right), closing(sqlite3.connect(answer, uri=True)) as left:
-            recorded = left.execute(f"SELECT version, filename FROM {VERSIONS} ORDER BY version").fetchall()
+            # The number as an integer: a 2.0 that SQLite holds as a real number is not the integer 2.
+            kinds = "typeof(version) = 'integer'"
+            recorded = left.execute(
+                f"SELECT version, filename FROM {VERSIONS} WHERE {kinds} ORDER BY version"
+            ).fetchall()
             return (
                 json.loads((app / SUMMARY).read_text()) == statuses
                 and recorded == applied

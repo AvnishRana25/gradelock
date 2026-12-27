@@ -18,6 +18,8 @@ from __future__ import annotations
 import importlib
 import json
 import random
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 from types import ModuleType
 
@@ -121,3 +123,46 @@ def test_the_local_runner_moves_whole_folders_and_nothing_that_only_looks_like_o
 ) -> None:
     """Two runs at once shared /tmp/deduped.csv before /tmp was moved, and one of them failed now and then."""
     assert lab._local(in_the_container, Path("/box")) == in_the_sandbox
+
+
+# The reference solution's database with one thing changed. No bundled case gives any of these answers, and the
+# instruction forbids each: the database holds exactly what the seed and the applied migrations make, the same
+# tables, columns, indexes and rows and nothing else, and a migration's number is recorded as an integer.
+FORBIDDEN_SCHEMAS = {
+    "a view left behind": "CREATE VIEW open_orders AS SELECT id FROM orders WHERE status = 'new';",
+    "a trigger left behind": "CREATE TRIGGER no_refunds BEFORE DELETE ON orders BEGIN SELECT 1; END;",
+    "the index, by its name, on another table": (
+        "DROP INDEX orders_by_status; CREATE INDEX orders_by_status ON users (name);"
+    ),
+    "the index, by its name, on another column": (
+        "DROP INDEX orders_by_status; CREATE INDEX orders_by_status ON orders (note);"
+    ),
+    "a table rebuilt without its key and its NOT NULL": (
+        "CREATE TABLE rebuilt AS SELECT * FROM users; DROP TABLE users; ALTER TABLE rebuilt RENAME TO users;"
+    ),
+    "the version kept as a real number": (
+        "CREATE TABLE kept (version REAL, filename TEXT); INSERT INTO kept SELECT version, filename FROM "
+        "schema_migrations; DROP TABLE schema_migrations; ALTER TABLE kept RENAME TO schema_migrations;"
+    ),
+}
+
+
+@pytest.mark.parametrize("change", ["", *FORBIDDEN_SCHEMAS.values()], ids=["nothing changed", *FORBIDDEN_SCHEMAS])
+def test_the_sound_schema_migrate_grader_and_the_model_refuse_what_the_instruction_forbids(
+    change: str, tmp_path: Path
+) -> None:
+    """An audit of 0.3.0 put answers like these to the grader shipped as sound, and it gave three of them full marks.
+
+    The 44 bundled cases could not have shown it: none of them gives such an answer. The first row is the
+    control: with nothing changed, both accept.
+    """
+    task_dir = lab.EXAMPLES / "tasks" / "schema-migrate"
+    box = tmp_path / "sandbox"
+    exit_code = lab.solve(task_dir, task_dir / "solution", box)
+    with closing(sqlite3.connect(box / "app" / "app.db")) as database:
+        database.executescript(change)
+
+    graded = lab.grade(task_dir / "tests", box, exit_code, tmp_path / "job")
+    by_the_model = model("schema-migrate").is_the_models(box / "app", own_inputs("schema-migrate"))
+
+    assert (graded.reward, by_the_model) == ((0.0, False) if change else (1.0, True))

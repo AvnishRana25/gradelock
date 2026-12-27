@@ -8,7 +8,7 @@ justification = "In Python's default mode a transaction is opened only before an
 required_fail = ["checks.py::test_a_failed_migration_leaves_no_table_or_index"]
 
 [task]
-instruction_sha256 = "51bc17ead4780ffc24aeba95db346207cd1b24aba436349037c645770156a6ef"
+instruction_sha256 = "064722b0dbff497d3903c97870b313f2b001c04a3745038a72bc054ee97278f8"
 environment_sha256 = "7d148543bd7eba2a220c86571df662b2cc4b180ff11ce04e67bb19f6ac099be6"
 
 [context]
@@ -21,5 +21,5 @@ toml_schema_version = "1.1"
 [review]
 status = "synthetic"
 reviewed_at = "2026-12-27"
-content_sha256 = "b1f97148e7b3a456a75e2655076715121eff73d0371f53b07e87520c0def8874"
+content_sha256 = "38e454943e16af03607f4b07173cbfb0fce163abd7e7a2b029d098bc8217b89e"
 notes = "Written together with the task, for the demo. Nobody had to judge this claim."

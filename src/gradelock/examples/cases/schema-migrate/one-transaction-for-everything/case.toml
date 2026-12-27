@@ -8,7 +8,7 @@ justification = "One transaction holds every migration, so the rollback made whe
 required_fail = ["checks.py::test_every_statement_of_an_applied_migration_took_effect"]
 
 [task]
-instruction_sha256 = "51bc17ead4780ffc24aeba95db346207cd1b24aba436349037c645770156a6ef"
+instruction_sha256 = "064722b0dbff497d3903c97870b313f2b001c04a3745038a72bc054ee97278f8"
 environment_sha256 = "7d148543bd7eba2a220c86571df662b2cc4b180ff11ce04e67bb19f6ac099be6"
 
 [context]
@@ -21,5 +21,5 @@ toml_schema_version = "1.1"
 [review]
 status = "synthetic"
 reviewed_at = "2026-12-27"
-content_sha256 = "fa9d61bd714fb9bdd32b814786ee04e2ef424369b4fe2080c53e4ae4ab1ede80"
+content_sha256 = "40cbc3f50933f52d6365b8d219ce13b62235e3238fa75c53c48891adea0ba034"
 notes = "Written together with the task, for the demo. Nobody had to judge this claim."

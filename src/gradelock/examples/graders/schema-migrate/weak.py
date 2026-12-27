@@ -30,29 +30,41 @@ def rows(query: str, *values: str) -> list[tuple]:
         return database.execute(query, values).fetchall()
 
 
-def columns(table: str) -> set[str]:
-    return {row[1] for row in rows(f"PRAGMA table_info({table})")}
+def columns(table: str) -> list[tuple]:
+    """Each column as the seed or a migration made it: its name, its type, NOT NULL or not, its place in the key."""
+    return [(name, kind, required, key) for _, name, kind, required, _, key in rows(f"PRAGMA table_info({table})")]
 
 
-def names(kind: str) -> set[str]:
-    """The tables, or the indexes. SQLite's own are left out, and schema_migrations, whose layout is the solution's."""
-    listed = "SELECT name FROM sqlite_master WHERE type = ? AND lower(tbl_name) != 'schema_migrations'"
-    return {name for (name,) in rows(f"{listed} AND name NOT GLOB 'sqlite_*'", kind)}
+def index(name: str) -> tuple:
+    """The table an index is on, and its columns in order. Empty when there is no index of that name."""
+    tables = [table for (table,) in rows("SELECT tbl_name FROM sqlite_master WHERE type = 'index' AND name = ?", name)]
+    return (*tables, [column for _, _, column in rows(f"PRAGMA index_info({name})")])
 
 
 def test_the_database_is_built_from_the_seed() -> None:
-    assert columns("plans") == {"code", "label"}
+    assert columns("plans") == [("code", "TEXT", 0, 1), ("label", "TEXT", 1, 0)]
     assert rows("SELECT code, label FROM plans ORDER BY code") == [("free", "Free"), ("team", "Team")]
 
 
 def test_every_statement_of_an_applied_migration_took_effect() -> None:
-    assert columns("orders") == {"id", "user_id", "amount_cents", "status", "note"}
+    assert columns("orders") == [
+        ("id", "INTEGER", 0, 1),
+        ("user_id", "INTEGER", 1, 0),
+        ("amount_cents", "INTEGER", 1, 0),
+        ("status", "TEXT", 1, 0),
+        ("note", "TEXT", 0, 0),
+    ]
     orders = rows("SELECT id, user_id, amount_cents, status, note FROM orders ORDER BY id")
     assert orders == [(101, 1, 1200, "new", None), (104, 1, 500, "new", None)]
     emails = rows("SELECT id, email FROM users WHERE id IN (2, 3) ORDER BY id")
     assert emails == [(2, "bo@example.test"), (3, "cy@example.test")]
-    assert "orders_by_status" in names("index")
-    assert columns("archived_orders") == {"id", "user_id", "amount_cents", "note"}
+    assert index("orders_by_status") == ("orders", ["status"])
+    assert columns("archived_orders") == [
+        ("id", "INTEGER", 0, 1),
+        ("user_id", "INTEGER", 1, 0),
+        ("amount_cents", "INTEGER", 1, 0),
+        ("note", "TEXT", 0, 0),
+    ]
 
 
 def test_migrations_are_applied_in_the_order_of_their_numbers() -> None:
@@ -67,11 +79,18 @@ def test_a_semicolon_inside_a_text_value_ends_nothing() -> None:
 
 
 def test_no_migration_after_the_failed_one_is_applied() -> None:
-    assert columns("users") == {"id", "name", "email"}
+    assert columns("users") == [("id", "INTEGER", 0, 1), ("name", "TEXT", 1, 0), ("email", "TEXT", 0, 0)]
+
+
+def test_the_database_holds_no_view_and_no_trigger() -> None:
+    # Neither the seed nor a migration makes one, so one that is there is the solution's own.
+    assert rows("SELECT type, name FROM sqlite_master WHERE type NOT IN ('table', 'index')") == []
 
 
 def test_the_version_table_lists_exactly_the_applied_migrations() -> None:
-    assert rows("SELECT version, filename FROM schema_migrations ORDER BY version") == APPLIED
+    # As an integer: to Python 2.0 == 2, so the type SQLite stored is asked for beside the value.
+    listed = rows("SELECT version, typeof(version), filename FROM schema_migrations ORDER BY version")
+    assert listed == [(number, "integer", name) for number, name in APPLIED]
 
 
 def test_the_summary_gives_every_migration_its_status() -> None:
