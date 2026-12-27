@@ -1229,3 +1229,32 @@ def test_a_grader_that_stops_at_its_first_failure_passes_the_gate_only_where_the
         judged = ("inconclusive", "partial") if code else ("correct_reject", "partial")
         assert (rows["nothing"]["outcome"], rows["nothing"]["runs"][0]["evidence"]) == judged
     assert outcome(tmp_path)["complete_reports_required"] is (not options)
+
+
+def test_the_comparison_with_the_base_gets_what_the_replay_of_the_head_left_of_the_time(
+    repository: Callable, run_gate: Callable, tmp_path: Path
+) -> None:
+    """Regression: each of the two replays was given the whole of --max-seconds, so a job whose time limit allowed
+    for one could be stopped during the second, before gate.json was written and with nothing to upload."""
+    repo = repository()
+    change(repo, grade_with(GRADE_BOTH_FILES + "# reworded\n"))
+
+    assert run_gate("--compare-base", "--max-seconds", "600") == 0
+
+    head, base = record(tmp_path)["execution"]["max_seconds"], record(tmp_path, "base")["execution"]["max_seconds"]
+    assert head == 600 and 0 < base < 600  # before: 600 and 600
+    assert outcome(tmp_path)["comparison"] is not None
+
+
+def test_no_comparison_with_the_base_is_started_when_the_head_used_up_the_time(
+    repository: Callable, run_gate: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = repository()
+    change(repo, grade_with(GRADE_BOTH_FILES + "# reworded\n"))
+
+    code = run_gate("--compare-base", "--max-seconds", "0.000001")
+
+    assert code == 2  # the head replay itself ran out of time: its cases were not judged
+    assert (outcome(tmp_path)["base_results"], outcome(tmp_path)["comparison"]) == (None, None)
+    assert not list((tmp_path / "out" / "base").glob("*/results.json"))  # before: a second replay was started
+    assert "no time is left" in capsys.readouterr().out

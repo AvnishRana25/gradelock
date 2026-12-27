@@ -40,7 +40,7 @@ env:
   COMPARE_BASE: "false" # "true": also report what changed since the base. Doubles the Harbor runs
   ALLOW_UNREVIEWED: "false" # "true": for a repository of synthetic examples nobody had to judge
   ALLOW_INCOMPLETE_REPORTS: "false" # "true": for graders that stop at their first failed test
-  MAX_SECONDS: "3000" # each replay stops itself, and leaves its record, before timeout-minutes does
+  MAX_SECONDS: "3000" # the gate stops itself, and leaves its records, before timeout-minutes does. "0": no limit
   BASE: ${{ github.event.pull_request.base.sha }} # used only when the checkout is not GitHub's merge commit
   # A change to an enforced case fails against the base branch's lock file until a maintainer
   # adds the label the job summary names. The labels are passed as data, never pasted in.

@@ -19,6 +19,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -454,22 +455,34 @@ def _replayed(args: argparse.Namespace, side: str, **rules: object) -> tuple[int
     before = set(runs_dir.glob("*/*.json"))
     asked = _parsed(
         ["replay", str(args.cases_dir), "--taskset", str(args.taskset)],
-        **{name: getattr(args, name) for name in RUN_OPTIONS},
-        # Both replays are made under this, and must be: two runs judged under different evidence rules
-        # cannot be compared. A simulation is one only when the gate itself was told so (RUN_OPTIONS).
-        require_complete_reports=not args.allow_incomplete_reports,
-        runs_dir=runs_dir,
-        **rules,
+        **{
+            **{name: getattr(args, name) for name in RUN_OPTIONS},
+            # Both replays are made under this, and must be: two runs judged under different evidence rules
+            # cannot be compared. A simulation is one only when the gate itself was told so (RUN_OPTIONS).
+            "require_complete_reports": not args.allow_incomplete_reports,
+            "runs_dir": runs_dir,
+            **rules,
+        },
     )
     code = _run(asked)
     written = {file.name: file for file in sorted(set(runs_dir.glob("*/*.json")) - before, reverse=True)}
     return code, written.get("results.json"), cli_replay.PARTIAL_RESULTS in written
 
 
-def _compared(args: argparse.Namespace, base: str, head_results: Path) -> tuple[Path | None, Path | None]:
-    """Replay the same cases against the base revision's graders, and report what changed between the two."""
+def _compared(
+    args: argparse.Namespace, base: str, head_results: Path, left: float | None
+) -> tuple[Path | None, Path | None]:
+    """Replay the same cases against the base revision's graders, and report what changed between the two.
+
+    `left` is what the gate has left of --max-seconds, which is for both replays together, or None when there
+    is no limit. Were each replay given the whole of it, a job whose time limit allows for one would be
+    stopped during the second, before gate.json is written.
+    """
+    if left is not None and left <= 0:
+        print("gate: no time is left of --max-seconds for the comparison with the base, so it was not made")
+        return None, None
     print(f"\nbase: the graders at {base}")
-    _, base_results, interrupted = _replayed(args, "base", ref=base)
+    _, base_results, interrupted = _replayed(args, "base", ref=base, **({} if left is None else {"max_seconds": left}))
     if interrupted:  # heard by the replay, which ended with a 2 of its own: the gate must end the same way
         raise KeyboardInterrupt
     if base_results is None:  # nothing to set the head against
@@ -511,14 +524,15 @@ def _judged(args: argparse.Namespace, known: Outcome, chosen: Baseline) -> Outco
     return dataclasses.replace(known, exit_code=code or noted, head_results=head_results)
 
 
-def _reported(args: argparse.Namespace, known: Outcome, base: str) -> Outcome:
+def _reported(args: argparse.Namespace, known: Outcome, base: str, started: float) -> Outcome:
     """Add the comparison with the base, if it was asked for. A report, never the gate: whatever it finds
     and whatever fails in it, the exit code stays the head replay's. Only an interrupt changes a 0, to 2."""
     head_results = known.head_results
     if not args.compare_base or head_results is None:  # with no record of the head there is nothing to compare
         return known
     try:
-        base_results, comparison = _compared(args, base, head_results)
+        left = args.max_seconds - (time.monotonic() - started) if args.max_seconds else None
+        base_results, comparison = _compared(args, base, head_results, left)
     except KeyboardInterrupt:  # an interrupted command exits 2, as everywhere else; a 1 is never hidden behind it
         fail("interrupted: the comparison with the base was not made")
         return dataclasses.replace(known, exit_code=known.exit_code or replay.EXIT_UNDETERMINED)
@@ -555,6 +569,7 @@ def _told(known: Outcome, chosen: Baseline) -> None:
 
 
 def _gate(args: argparse.Namespace) -> int:
+    started = time.monotonic()  # --max-seconds is counted from here, for everything the gate does
     known = Outcome(complete_reports_required=not args.allow_incomplete_reports)
     lock = args.lock or args.cases_dir / cli_cases.LOCK_FILE
     tasks_dir = args.tasks_dir.rstrip("/") or "."
@@ -583,7 +598,7 @@ def _gate(args: argparse.Namespace) -> int:
         known = dataclasses.replace(known, required_tasks=new_tasks(args.taskset, base, tasks_dir))
         _told(known, chosen)
         known = _judged(args, known, chosen)
-        known = _reported(args, known, base)
+        known = _reported(args, known, base, started)
     except (GateError, CaseError, policy.PolicyError, OSError) as error:
         fail(str(error))
         known = dataclasses.replace(known, exit_code=append(args.summary, STOPPED, replay.EXIT_UNDETERMINED))

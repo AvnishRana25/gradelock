@@ -48,9 +48,9 @@ inputs:
     default: "false"
   max-seconds:
     description: >-
-      Each replay starts no Harbor run once this many seconds have gone by, exits 2 and
-      leaves its record. Keep it under the job's timeout-minutes, or GitHub stops the job
-      and nothing is uploaded. With compare-base there are two replays.
+      The gate starts no Harbor run once this many seconds have gone by, exits 2 and leaves
+      its records. Keep it under the job's timeout-minutes, or GitHub stops the job and
+      nothing is uploaded. With compare-base the two replays share it. "0" is no limit.
     default: "3000"
   artifact-name:
     description: The name of the uploaded artifact.
