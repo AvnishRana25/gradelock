@@ -438,15 +438,8 @@ def _compare(args: argparse.Namespace) -> int:
     return append(args.summary, report.markdown_comparison(title, changes, code, counts, remarks, unmet), code)
 
 
-def _add_replay_options(command: argparse.ArgumentParser) -> None:
-    command.add_argument("--only", default="*", help="only cases whose id matches this pattern, e.g. 'my-task/*'")
-    command.add_argument(
-        "--enforce-all",
-        action="store_true",
-        help="judge every case as reviewed and without a known defect: does this grader get them all right? "
-        "It does not make a case count as reviewed for --ci or --min-reviewed",
-    )
-    command.add_argument("--max-memory-mb", type=float, default=0, help="skip tasks that ask for more memory than this")
+def add_budget_options(command: argparse.ArgumentParser) -> None:
+    """How many Harbor runs a command may make, and how long each and all of them may take."""
     command.add_argument(
         "--repeat", type=at_least_one, default=1, help="runs every solution gets, whatever they show (default: 1)"
     )
@@ -473,6 +466,18 @@ def _add_replay_options(command: argparse.ArgumentParser) -> None:
         "its containers down, and is killed if it has not within a minute; containers it leaves are removed. "
         f"Such a run is no verdict (default: {harbor.HARBOR_TIMEOUT_SEC:.0f})",
     )
+
+
+def _add_replay_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument("--only", default="*", help="only cases whose id matches this pattern, e.g. 'my-task/*'")
+    command.add_argument(
+        "--enforce-all",
+        action="store_true",
+        help="judge every case as reviewed and without a known defect: does this grader get them all right? "
+        "It does not make a case count as reviewed for --ci or --min-reviewed",
+    )
+    command.add_argument("--max-memory-mb", type=float, default=0, help="skip tasks that ask for more memory than this")
+    add_budget_options(command)
     command.add_argument(
         "--allow-reward-only",
         action="store_true",

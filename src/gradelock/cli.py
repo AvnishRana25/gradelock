@@ -12,7 +12,7 @@ import threading
 import time
 from pathlib import Path
 
-from gradelock import cli_cases, cli_replay, demo, discover, harbor, meta, policy, records, replay
+from gradelock import cli_cases, cli_replay, demo, discover, gate, harbor, meta, policy, records, replay
 from gradelock.cases import CaseError
 from gradelock.cli_common import add_run_options, fail, harbor_args, new_run_dir
 
@@ -143,6 +143,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     cli_replay.add_commands(commands)
     cli_cases.add_commands(commands)
+    gate.add_commands(commands)
     _add_other_commands(commands)
     return parser
 

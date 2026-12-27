@@ -1,19 +1,23 @@
 # The workflow on a small benchmark repository
 
 [`grader-check.yml`](grader-check.yml) is a GitHub Actions workflow for a repository that
-keeps Harbor tasks under `tasks/` and Gradelock cases under `cases/`. This page shows it
-at work on one of Gradelock's own example tasks, and says exactly how far that showing
-goes.
+keeps Harbor tasks under `tasks/` and Gradelock cases under `cases/`. It calls this
+repository's action ([`action.yml`](../../action.yml)), which runs `gradelock gate`.
+[`grader-check-advanced.yml`](grader-check-advanced.yml) is the same job written out as
+steps. This page shows that job at work on one of Gradelock's own example tasks, and
+says exactly how far that showing goes.
 
-**It has not run on GitHub.** Everything below was run on a developer's machine by
-`tests/test_workflow.py`, which takes each `run:` block out of the workflow file and
-executes it with bash, as written, in a temporary git repository checked out the way
-GitHub checks out a pull request (at a merge of the pull request into the base branch).
-Harbor is replaced by a stand-in that plays back trials recorded earlier from real
-Harbor, so every verdict comes from a real trial, and none is made afresh. Not executed
-by anything: the `uses:` steps (checkout, setup-uv, upload-artifact), the step that
-installs Gradelock, the `${{ }}` expressions, the `if:` conditions, the permissions and
-the concurrency group. A first run on GitHub may still fail for reasons this cannot see.
+**None of the three has run on GitHub.** Everything below was run on a developer's
+machine by `tests/test_workflow.py`, which takes each `run:` block out of
+`grader-check-advanced.yml` and executes it with bash, as written, in a temporary git
+repository checked out the way GitHub checks out a pull request (at a merge of the pull
+request into the base branch). The action holds the same two scripts word for word, and
+a test holds it to that. Harbor is replaced by a stand-in that runs each solution and the
+grader as local processes, there and then: no trial here ran in a container. Not
+executed by anything: the action itself, the `uses:` steps (checkout, setup-uv,
+upload-artifact), the `${{ }}` expressions, the action's inputs, the `if:` conditions,
+the permissions and the concurrency group. A first run on GitHub may still fail for
+reasons this cannot see.
 
 ## Run it yourself
 
@@ -22,7 +26,7 @@ uv sync
 uv run pytest tests/test_workflow.py -v
 ```
 
-To try the gate by hand with real Harbor (this needs Docker, and exits 1 because the
+To try the replay by hand with real Harbor (this needs Docker, and exits 1 because the
 grader in `tasksets/weak` gives full marks to three wrong solutions):
 
 ```bash
@@ -41,14 +45,16 @@ cases marked `synthetic`: a valid alternative solution and two invalid ones. Eac
 case names the test that must reject it. The base branch holds the sound grader and a
 lock file listing the three cases.
 
-Because the cases are synthetic, the workflow's `REVIEW_RULE` is emptied, as the file
-says to do for a repository of examples. With the workflow's own setting
-(`--require-reviewed`) every scenario below fails with exit code 2, which is right: no
-person has reviewed these cases, and one test checks exactly that.
+Because the cases are synthetic, the tests set the workflow's `ALLOW_UNREVIEWED` to
+`"true"`, as the file says to do for a repository of examples. With the workflow's own
+setting every scenario below fails with exit code 2, which is right: no person has
+reviewed these cases, and one test checks exactly that. The tests also set
+`COMPARE_BASE` to `"true"`, which the workflow leaves off: the comparison is a report,
+and whatever it finds, the exit code is the replay's.
 
 ## What each kind of pull request gets
 
-| A pull request that | Replay step | Job | What it is told |
+| A pull request that | `gradelock gate` | Job | What it is told |
 |---|---|---|---|
 | rewrites the grader without changing what it checks | exit 0 | passes | 4 stable correct |
 | weakens the grader, so a wrong solution gets full marks | exit 1 | fails | `REGRESSION`, the case and the test names |
@@ -56,11 +62,11 @@ person has reviewed these cases, and one test checks exactly that.
 | fixes a grader that the base branch has wrong | exit 0 | passes | the comparison reports 1 fixed |
 | removes an enforced case and writes the lock again | exit 2 | fails | "in the baseline and no longer among the cases", and the label that would approve it |
 | edits a reviewed solution without a new review | exit 2 | fails | the case is `stale` |
-| adds a case and does not write the lock again | not reached | fails | the lock does not list the cases |
+| adds a case and does not write the lock again | exit 2, nothing replayed | fails | the lock does not list the cases |
 | adds a task with no case, whatever the task is called | exit 2 | fails | the task has no enforced case |
 | renames a task that has no case | exit 2 | fails | a renamed task is a new task |
 | puts a task folder where the base branch had a file | exit 2 | fails | that is a new task too |
-| adds a task folder whose name holds a line break | not reached | fails | the step that lists new tasks stops the job |
+| adds a task folder whose name holds a line break | exit 2, nothing replayed | fails | a new task's name cannot be printed |
 | adds a file beside the task folders | exit 0 | passes | a file is not a task |
 | adds a task as a link to a folder elsewhere | exit 2 | fails | a link under `tasks/` is a new task, and a task is never copied through a link |
 | brings back a defect that was recorded as fixed | exit 1 | fails | "recorded as fixed … and it is back" |
@@ -70,15 +76,16 @@ person has reviewed these cases, and one test checks exactly that.
 | folds away the test a case relies on | exit 2 | fails | `required_test_missing` |
 | makes a wrong solution fail for an unrelated reason | exit 2 | fails | `unrelated_failure` |
 | raises a memory limit and rewrites the record of it | exit 2 | fails | run settings changed since the baseline |
-| leaves a lock file written by 0.1.0 as it is | not reached | fails | the lock does not match; writing it again passes, and needs no approval |
-| touches no task and no case | not run | passes | the first job says there is nothing to replay |
+| leaves a lock file written by 0.1.0 as it is | exit 2, nothing replayed | fails | the lock does not match; writing it again passes, and needs no approval |
+| touches no task and no case | exit 0, nothing replayed | passes | no task and no case differs from the base commit |
 
 Three more things are checked without a pull request of their own. The step that installs
 Gradelock is run beside a `uv.toml` and a `pyproject.toml` planted in the checkout, and
 must not read either: a pull request that could configure `uv` could replace Gradelock
-itself. The condition on the replay job must let it run when the job before it failed,
-because a skipped job satisfies a required check (an Actions expression: read by a test,
-executed by nothing). And a new task needs a case whatever it is called, `-n` included.
+itself. The workflow has one job, with no `needs:` and no `if:`, because a skipped job
+satisfies a required check and a pull request could break a job that came before it (how
+the job is declared: read by a test, executed by nothing). And a new task needs a case
+whatever it is called, `-n` included.
 
 Two more are outside the scripts. The step that installs `uv` names the version, because
 the action otherwise takes one from the pull request's `uv.toml` or `pyproject.toml`, and
@@ -110,8 +117,8 @@ Not done. It needs a public repository, which only the owner can decide to creat
 it would be, so that it can be run without further design:
 
 1. A new public repository holding `tasks/csv-dedupe`, `cases/csv-dedupe/*` and their
-   lock file from `src/gradelock/examples/`, a copy of `grader-check.yml` with
-   `GRADELOCK` pinned to a commit and `REVIEW_RULE` emptied, and a README saying the
+   lock file from `src/gradelock/examples/`, a copy of `grader-check.yml` with both
+   `<commit>`s replaced and `allow-unreviewed: "true"`, and a README saying the
    task is synthetic and the cases were reviewed by nobody.
 2. One pull request per row of the table above that needs no secret and no approval:
    the rewritten grader (expected: passes), the weakened grader (expected: fails, exit

@@ -94,7 +94,9 @@ def harbor_command(text: str) -> str:
     return text
 
 
-def add_run_options(command: argparse.ArgumentParser, confirm: int, taskset_required: bool = True) -> None:
+def add_run_options(
+    command: argparse.ArgumentParser, confirm: int, taskset_required: bool = True, runs_dir: bool = True
+) -> None:
     command.add_argument(
         "--taskset", type=Path, required=taskset_required, help="checkout of the task set (tasks/<task>/...)"
     )
@@ -119,4 +121,5 @@ def add_run_options(command: argparse.ArgumentParser, confirm: int, taskset_requ
         default=harbor.DEFAULT_HARBOR,
         help=f"how to start Harbor (default: {harbor.DEFAULT_HARBOR})",
     )
-    command.add_argument("--runs-dir", type=Path, default=DEFAULT_RUNS_DIR, help="where results and logs are kept")
+    if runs_dir:  # `gate` names one folder for everything it writes, and keeps its runs under it
+        command.add_argument("--runs-dir", type=Path, default=DEFAULT_RUNS_DIR, help="where results and logs are kept")

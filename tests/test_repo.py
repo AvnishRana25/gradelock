@@ -68,7 +68,9 @@ def test_docker_tests_that_cannot_run_are_an_error_where_they_are_required(monke
         conftest.pytest_collection_modifyitems(None, [Item("docker")])
 
 
-WORKFLOWS = (".github/workflows/ci.yml", "docs/examples/grader-check.yml")
+WORKFLOWS = (".github/workflows/ci.yml", "docs/examples/grader-check.yml", "docs/examples/grader-check-advanced.yml")
+# The basic example calls Gradelock's own action. Nothing is released, so it leaves the commit for the reader to name.
+GRADELOCK_ITSELF = "AvnishRana25/gradelock@<commit>"
 
 
 def without_comments(name: str) -> str:
@@ -86,19 +88,21 @@ def test_a_workflow_runs_untrusted_code_without_secrets_or_write_access(name: st
     assert "permissions:\n  contents: read\n" in workflow
     # Every action is pinned to a commit, not to a tag someone could move.
     uses = re.findall(r"uses: (\S+)", workflow)
-    assert uses and all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", action) for action in uses)
+    assert uses and all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", action) for action in uses if action != GRADELOCK_ITSELF)
 
 
 def test_this_repositorys_docker_tests_cannot_pass_by_being_skipped() -> None:
     assert 'GRADELOCK_REQUIRE_DOCKER: "1"' in (ROOT / WORKFLOWS[0]).read_text()
 
 
-def test_the_example_workflow_checks_the_lock_before_it_trusts_a_baseline() -> None:
-    """The order matters: a lock that has drifted from its cases must stop the job before any replay."""
-    workflow = without_comments(WORKFLOWS[1])
+@pytest.mark.parametrize("name", WORKFLOWS[1:])
+def test_an_example_workflow_leaves_the_order_of_the_check_to_the_gate(name: str) -> None:
+    """The order matters: a lock that has drifted from its cases must stop the job before a baseline is trusted
+    or a case replayed. `gradelock gate` keeps that order now, and tests/test_gate.py holds it to it. A workflow
+    that ran one of the steps by itself could get it wrong again."""
+    workflow = without_comments(name)
 
-    check, baseline = workflow.index("cases lock cases --check"), workflow.index('--baseline "$RUNNER_TEMP')
-    assert check < baseline
+    assert "gradelock replay" not in workflow and "cases lock" not in workflow and "--baseline" not in workflow
     assert "paths:" not in workflow  # a required check that is filtered out by path never reports
 
 
