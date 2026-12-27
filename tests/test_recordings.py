@@ -379,6 +379,16 @@ def _runs_that_do_not_say(record: dict) -> None:
         del run["observation"]["recorded"]
 
 
+def _runs_that_do_not_say_and_counts_to_match(record: dict) -> None:
+    """Every count is made to agree with runs that say nothing: only the missing marks give the record away."""
+    for row in record["results"]:
+        for run in row["runs"]:
+            del run["observation"]["recorded"]
+        row["distribution"]["fresh"], row["distribution"]["recorded"] = 0, 0
+        row["independent"], row["confirmed"] = 0, False
+    record["execution"]["fresh_runs"], record["execution"]["recorded_runs"] = record["execution"]["runs_made"], 0
+
+
 def _a_row_that_counts_them_fresh(record: dict) -> None:
     spread = record["results"][-1]["distribution"]
     spread["fresh"], spread["recorded"] = spread["recorded"], 0
@@ -399,6 +409,7 @@ EDITS = [
     _a_count_that_is_not_whole,
     _fresh_runs_that_were_not,
     _runs_that_do_not_say,
+    _runs_that_do_not_say_and_counts_to_match,
     _a_row_that_counts_them_fresh,
     _a_row_confirmed_by_nothing,
     _a_row_whose_counts_are_not_numbers,
