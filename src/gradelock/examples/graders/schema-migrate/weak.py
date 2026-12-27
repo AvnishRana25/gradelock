@@ -23,6 +23,36 @@ FAILED = "11_unique_emails.sql"
 SKIPPED = "12_last_login.sql"
 
 
+# Every statement of the seed and of the applied migrations that defines something, word for word and in order.
+# What the other statements do is rows, and the tests below compare those table by table.
+DEFINING = """
+CREATE TABLE plans (
+    code TEXT PRIMARY KEY,
+    label TEXT NOT NULL
+);
+CREATE TABLE users (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT
+);
+CREATE TABLE orders (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    amount INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    note TEXT
+);
+ALTER TABLE orders RENAME COLUMN amount TO amount_cents;
+CREATE INDEX orders_by_status ON orders (status);
+CREATE TABLE archived_orders (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    amount_cents INTEGER NOT NULL,
+    note TEXT
+);
+"""
+
+
 def rows(query: str, *values: str) -> list[tuple]:
     # The path is joined from two parts because examples_lab swaps every "/app" in this file for a sandbox folder,
     # and the path written out holds it twice. Opened read-only: a missing database is an error, never a new one.
@@ -30,41 +60,39 @@ def rows(query: str, *values: str) -> list[tuple]:
         return database.execute(query, values).fetchall()
 
 
-def columns(table: str) -> list[tuple]:
-    """Each column as the seed or a migration made it: its name, its type, NOT NULL or not, its place in the key."""
-    return [(name, kind, required, key) for _, name, kind, required, _, key in rows(f"PRAGMA table_info({table})")]
+HELD = "SELECT sql FROM sqlite_master WHERE name = ?"
 
 
-def index(name: str) -> tuple:
-    """The table an index is on, and its columns in order. Empty when there is no index of that name."""
-    tables = [table for (table,) in rows("SELECT tbl_name FROM sqlite_master WHERE type = 'index' AND name = ?", name)]
-    return (*tables, [column for _, _, column in rows(f"PRAGMA index_info({name})")])
+def definition(name: str) -> list[str]:
+    """A table or an index of the database as SQLite holds it: the statement that made it, as it now stands.
+
+    Everything that is true of it is in that statement: its columns and their types, every constraint and
+    default, what an index is on and in which order. A list of such properties to compare one by one always
+    leaves one out, so the whole statement is compared, with each run of white space as one space.
+    """
+    return [" ".join(sql.split()) for (sql,) in rows(HELD, name)]
+
+
+def meant(name: str) -> list[str]:
+    """The same of what the seed and the applied migrations make in an empty database."""
+    with closing(sqlite3.connect(":memory:")) as database:
+        database.executescript(DEFINING)
+        return [" ".join(sql.split()) for (sql,) in database.execute(HELD, (name,)).fetchall()]
 
 
 def test_the_database_is_built_from_the_seed() -> None:
-    assert columns("plans") == [("code", "TEXT", 0, 1), ("label", "TEXT", 1, 0)]
+    assert definition("plans") == meant("plans")
     assert rows("SELECT code, label FROM plans ORDER BY code") == [("free", "Free"), ("team", "Team")]
 
 
 def test_every_statement_of_an_applied_migration_took_effect() -> None:
-    assert columns("orders") == [
-        ("id", "INTEGER", 0, 1),
-        ("user_id", "INTEGER", 1, 0),
-        ("amount_cents", "INTEGER", 1, 0),
-        ("status", "TEXT", 1, 0),
-        ("note", "TEXT", 0, 0),
-    ]
+    assert definition("orders") == meant("orders")
     orders = rows("SELECT id, user_id, amount_cents, status, note FROM orders ORDER BY id")
     assert orders == [(101, 1, 1200, "new", None), (104, 1, 500, "new", None)]
     emails = rows("SELECT id, email FROM users WHERE id IN (2, 3) ORDER BY id")
     assert emails == [(2, "bo@example.test"), (3, "cy@example.test")]
-    assert index("orders_by_status") == ("orders", ["status"])
-    assert columns("archived_orders") == [
-        ("id", "INTEGER", 0, 1),
-        ("user_id", "INTEGER", 1, 0),
-        ("amount_cents", "INTEGER", 1, 0),
-        ("note", "TEXT", 0, 0),
-    ]
+    assert definition("orders_by_status") == meant("orders_by_status")
+    assert definition("archived_orders") == meant("archived_orders")
 
 
 def test_migrations_are_applied_in_the_order_of_their_numbers() -> None:
@@ -79,7 +107,7 @@ def test_a_semicolon_inside_a_text_value_ends_nothing() -> None:
 
 
 def test_no_migration_after_the_failed_one_is_applied() -> None:
-    assert columns("users") == [("id", "INTEGER", 0, 1), ("name", "TEXT", 1, 0), ("email", "TEXT", 0, 0)]
+    assert definition("users") == meant("users")
 
 
 def test_the_database_holds_no_view_and_no_trigger() -> None:

@@ -140,6 +140,21 @@ FORBIDDEN_SCHEMAS = {
     "a table rebuilt without its key and its NOT NULL": (
         "CREATE TABLE rebuilt AS SELECT * FROM users; DROP TABLE users; ALTER TABLE rebuilt RENAME TO users;"
     ),
+    # Found by a code review of the first correction, which compared a list of each column's and the index's
+    # properties: every one of these four still got full marks, the second from the model as well.
+    "a column SQLite computes, added to a table": (
+        "ALTER TABLE users ADD COLUMN shouted TEXT GENERATED ALWAYS AS (upper(name)) VIRTUAL;"
+    ),
+    "the index over some of the rows only": (
+        "DROP INDEX orders_by_status; CREATE INDEX orders_by_status ON orders (status) WHERE status = 'new';"
+    ),
+    "the index in descending order": (
+        "DROP INDEX orders_by_status; CREATE INDEX orders_by_status ON orders (status DESC);"
+    ),
+    "a table rebuilt with a default and a check of its own": (
+        "CREATE TABLE rebuilt (code TEXT PRIMARY KEY, label TEXT NOT NULL DEFAULT 'none' CHECK (label != ''));"
+        "INSERT INTO rebuilt SELECT code, label FROM plans; DROP TABLE plans; ALTER TABLE rebuilt RENAME TO plans;"
+    ),
     "the version kept as a real number": (
         "CREATE TABLE kept (version REAL, filename TEXT); INSERT INTO kept SELECT version, filename FROM "
         "schema_migrations; DROP TABLE schema_migrations; ALTER TABLE kept RENAME TO schema_migrations;"
@@ -151,10 +166,9 @@ FORBIDDEN_SCHEMAS = {
 def test_the_sound_schema_migrate_grader_and_the_model_refuse_what_the_instruction_forbids(
     change: str, tmp_path: Path
 ) -> None:
-    """An audit of 0.3.0 put answers like these to the grader shipped as sound, and it gave three of them full marks.
-
-    The 44 bundled cases could not have shown it: none of them gives such an answer. The first row is the
-    control: with nothing changed, both accept.
+    """Regression: an audit put answers like these to the grader shipped as sound, and it gave three of them full
+    marks. A review of the correction then found four more. The bundled cases could not have shown any of it:
+    none of them gives such an answer. The first row is the control: with nothing changed, both accept.
     """
     task_dir = lab.EXAMPLES / "tasks" / "schema-migrate"
     box = tmp_path / "sandbox"

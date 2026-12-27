@@ -122,22 +122,25 @@ def inputs(rng: random.Random) -> dict[str, str]:
 def _contents(database: sqlite3.Connection) -> dict[tuple[str, str], object]:
     """Everything in the database but SQLite's own and the version table: tables, indexes, views, triggers.
 
-    A table is its columns as they were defined, and its rows in no order. An index is the table it is on and
-    its columns. Two indexes of one name on different columns are different things.
+    A table is its columns as they were defined, the statement SQLite holds for it, and its rows in no order.
+    An index is the table it is on, its columns, and its statement, which is where SQLite keeps a `WHERE`.
+    Two indexes of one name that differ in any of it are different things.
     """
     found: dict[tuple[str, str], object] = {}
-    for kind, name, table in database.execute("SELECT type, name, tbl_name FROM sqlite_master").fetchall():
+    for kind, name, table, sql in database.execute("SELECT type, name, tbl_name, sql FROM sqlite_master").fetchall():
         if name.startswith("sqlite_") or table.lower() == VERSIONS:
             continue
+        statement = " ".join((sql or "").split())
         if kind == "index":
-            found[kind, name] = (table, database.execute(f'PRAGMA index_xinfo("{name}")').fetchall())
+            found[kind, name] = (table, database.execute(f'PRAGMA index_xinfo("{name}")').fetchall(), statement)
             continue
         if kind != "table":
             found[kind, name] = None
             continue
         defined = database.execute(f'PRAGMA table_xinfo("{name}")').fetchall()
         picked = ", ".join(f'"{column[1]}"' for column in defined)
-        found[kind, name] = (defined, sorted(map(repr, database.execute(f'SELECT {picked} FROM "{name}"'))))
+        rows = sorted(map(repr, database.execute(f'SELECT {picked} FROM "{name}"')))
+        found[kind, name] = (defined, statement, rows)
     return found
 
 
