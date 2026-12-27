@@ -125,6 +125,12 @@ def _get(record: Mapping[str, object], table: str, key: str) -> object:
     return value.get(key) if isinstance(value, Mapping) else None
 
 
+def _recorded_runs(record: Mapping[str, object]) -> int:
+    """How many of a record's runs were recordings played back. A record from before 0.2.0 does not say: 0."""
+    recorded = _get(record, "execution", "recorded_runs")
+    return recorded if isinstance(recorded, int) and not isinstance(recorded, bool) and recorded > 0 else 0
+
+
 def _always(record: Mapping[str, object]) -> dict[str, object]:
     """What can change a verdict without the grader changing. A difference here always makes a pair incompatible."""
     return {
@@ -132,8 +138,10 @@ def _always(record: Mapping[str, object]) -> dict[str, object]:
         "Harbor arguments": tuple(_get(record, "harbor", "args") or ()),
         "Harbor version": _get(record, "harbor", "version"),
         "verdict rules (Gradelock's verdict engine)": records.engine(record),
-        "--require-test-evidence": bool(_get(record, "execution", "require_test_evidence")),
+        "whether full marks need a test report": bool(_get(record, "execution", "require_test_evidence")),
         "--require-complete-reports": bool(_get(record, "execution", "require_complete_reports")),
+        # Only where there were any: with no recording among the runs, the policy on them decided nothing.
+        "how recordings were counted": _get(record, "execution", "recordings") if _recorded_runs(record) else None,
     }
 
 
@@ -161,6 +169,19 @@ def notes(base: Mapping[str, object], head: Mapping[str, object]) -> tuple[str, 
     """Differences between the two runs that do not stop a comparison unless it is strict. Never timestamps or paths."""
     found = _differing(_when_strict(base), _when_strict(head))
     return (f"the two runs differ in: {'; '.join(found)}",) if found else ()
+
+
+def played_back(base: Mapping[str, object], head: Mapping[str, object]) -> tuple[str, ...]:
+    """What to say when a record holds recordings played back. A regression or a fix can never rest on one."""
+    found = []
+    for name, record in (("base", base), ("head", head)):
+        recorded = _recorded_runs(record)
+        if recorded:
+            found.append(
+                f"the {name} record holds {recorded} runs that were recordings played back, not trials run then: "
+                "what changed between the two is a demonstration, and no evidence of a regression or of a fix"
+            )
+    return tuple(found)
 
 
 def _run_mismatch(base: Mapping[str, object], head: Mapping[str, object], strict: bool) -> str:

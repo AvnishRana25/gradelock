@@ -67,6 +67,11 @@ def test_coverage_counts_what_was_found_run_and_enforced(judged: Callable) -> No
         "enforced": 4,  # good, wrong, made-up, broken: a case that ran, is trusted and has no exemption
         "protected": 3,  # of those, the ones the grader got right
         "requirement_verified": 0,  # of those, the ones shown by tests the case names: none of these names any
+        "fresh_runs": 9,  # the reference once, six cases once each, and the broken one three times
+        "recorded_runs": 0,
+        "infrastructure_failures": 3,
+        "independent_confirmations": 6,  # every verdict reached: the reference's and five cases'
+        "unconfirmed_findings": 0,
     }
 
 

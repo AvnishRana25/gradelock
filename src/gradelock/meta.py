@@ -40,6 +40,7 @@ SHARED_RESULT_LATER = {
     + ("unrelated_failure", "incomplete_evidence", "inconsistent_evidence", "infrastructure_failure"),
     "context": ("same", "changed", "unrecorded", "unknown"),
 }
+SHARED_COUNTS = ("independent", "confirmed")
 # Of a task, only these are shared, and only as digests. Its run settings by name and value are not.
 DIGESTS_OF_A_TASK = ("instruction_sha256", "environment_sha256", "tests_sha256", "solution_sha256")
 DIGESTS_OF_A_TASK += ("task_toml_sha256", "settings_sha256", "context_sha256", "docker_image_digest")
@@ -203,6 +204,8 @@ def export(record: Mapping[str, object]) -> dict[str, object]:
                 **{key: row[key] for key in SHARED_RESULT},
                 # One of a few words each. In a file someone edited, anything else is not copied.
                 **{key: row.get(key) if row.get(key) in words else None for key, words in SHARED_RESULT_LATER.items()},
+                # Counts, from schema 4 on. In a file someone edited, anything that is not a number is not copied.
+                **{key: row.get(key) if isinstance(row.get(key), int) else None for key in SHARED_COUNTS},
                 "review": {key: row["review"].get(key) for key in SHARED_REVIEW},
                 "distribution": row["distribution"],
                 "runs": [_shared_run(run) for run in row["runs"]],

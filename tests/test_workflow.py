@@ -3,12 +3,15 @@
 What this is: every `run:` block of docs/examples/grader-check.yml, executed by bash in the
 order the job lists them, in a temporary git repository built from the bundled example task.
 The repository is checked out the way GitHub checks out a pull request: at a merge of the
-pull request into the base branch. Harbor is stood in for by a `uvx` that plays recorded
-trials back, so every verdict here comes from a real trial that was recorded earlier.
+pull request into the base branch. Harbor is stood in for by a `uvx` that runs the task's
+solution and its grader as local processes, there and then (tests/examples_lab.py). The
+workflow asks for fresh trials, so a recording played back would be refused, as it should be.
 
 What this is not: a GitHub Actions run. The `uses:` steps are skipped, and so is the step
 that installs Gradelock from the network. `${{ }}` expressions are not evaluated: the test
 sets the values they would give. Of `if:` only "runs after a failure too" is honoured.
+And no trial here ran in a container: this shows what the workflow does with verdicts, and
+is no evidence about any grader under Harbor.
 """
 
 import json
@@ -50,7 +53,7 @@ GIT_IDENTITY = {
 FAKE_UVX = """#!/bin/sh
 if [ -n "$HARBOR_INTERRUPTS" ]; then kill -INT "$PPID"; sleep 5; exit 130; fi
 shift 3
-exec "{python}" -P -m gradelock.playback "{recordings}" "$@"
+exec "{python}" -P "{lab}" "$@"
 """
 
 
@@ -181,7 +184,7 @@ def run_workflow(repo: Path, tmp_path: Path, labels: tuple[str, ...] = (), **set
     temp = tmp_path / f"runner-{len(list(tmp_path.glob('runner-*')))}"
     shims = temp / "bin"
     shims.mkdir(parents=True)
-    (shims / "uvx").write_text(FAKE_UVX.format(python=sys.executable, recordings=demo.RECORDINGS))
+    (shims / "uvx").write_text(FAKE_UVX.format(python=sys.executable, lab=Path(__file__).parent / "examples_lab.py"))
     (shims / "uvx").chmod(0o755)
     literal = {name: value for name, value in WORKFLOW["env"].items() if "${{" not in value}
     env = {
@@ -250,7 +253,8 @@ def test_a_grader_rewritten_without_changing_what_it_checks_passes(benchmark: Ca
     assert (run.relevant, run.failed, run.steps[REPLAY], run.steps[COMPARE]) == (True, False, 0, 0)
     assert set(run.outcomes().values()) == {"correct_accept", "correct_reject"}
     assert run.comparison()["summary"]["stable_correct"] == 4
-    assert run.record("head")["execution"]["recorded_runs"] == 4  # and the record says they were played back
+    made = run.record("head")["execution"]
+    assert (made["fresh_runs"], made["recorded_runs"], made["recordings"]) == (4, 0, "refused")  # trials made now
 
 
 def test_a_weakened_grader_fails_the_job_with_exit_code_1(benchmark: Callable, tmp_path: Path) -> None:

@@ -12,6 +12,7 @@ import pytest
 from conftest import TASK_NAME
 
 from gradelock import harbor
+from gradelock.evidence import EvidencePolicy
 
 PASSED_BOTH = (("test.sh::a", "passed"), ("test.sh::b", "passed"))
 
@@ -270,13 +271,51 @@ def test_zero_counts_as_a_rejection_only_when_a_test_ran_and_failed() -> None:
     assert harbor.judge(observation(0.0, ()), reference)[0] == harbor.UNDETERMINED
 
 
-def test_a_grader_that_writes_no_test_report_can_show_an_acceptance_but_never_a_rejection() -> None:
-    assert harbor.judge(observation(1.0), reference_tests=None)[0] == harbor.ACCEPT
-    assert harbor.judge(observation(1.0), reference_tests={})[0] == harbor.ACCEPT
+REWARD_ONLY_GRADERS = EvidencePolicy(require_tests=False)  # the compatibility mode: --allow-reward-only
+
+
+def test_a_grader_that_writes_no_test_report_shows_nothing_unless_a_bare_reward_is_allowed() -> None:
+    verdict, reason, evidence = harbor.judge(observation(1.0), reference_tests=None)
+
+    assert (verdict, evidence) == (harbor.UNDETERMINED, harbor.REWARD_ONLY)
+    assert "wrote no test report" in reason and "--allow-reward-only" in reason
+
+
+def test_with_a_bare_reward_allowed_such_a_grader_can_show_an_acceptance_but_never_a_rejection() -> None:
+    assert harbor.judge(observation(1.0), None, rules=REWARD_ONLY_GRADERS)[0] == harbor.ACCEPT
+    assert harbor.judge(observation(1.0), {}, rules=REWARD_ONLY_GRADERS)[0] == harbor.ACCEPT
     # Reward 0 with no report is also what a grader writes when its tools failed to install.
-    verdict, reason, _ = harbor.judge(observation(0.0), reference_tests={})
+    verdict, reason, _ = harbor.judge(observation(0.0), {}, rules=REWARD_ONLY_GRADERS)
     assert verdict == harbor.UNDETERMINED
     assert "may not have run" in reason
+
+
+def test_a_test_missing_from_a_report_is_never_better_evidence_than_one_the_report_calls_skipped() -> None:
+    """A grader that stops at its first failure lists nothing after it. Before 0.3.0 such a report counted as
+    `verified`, while the same report with the remaining tests listed as skipped counted as `partial`."""
+    reference = {"t::a": "passed", "t::b": "passed", "t::c": "passed"}
+    stopped_early = (("t::a", "failed"),)
+    said_skipped = (("t::a", "failed"), ("t::b", "skipped"), ("t::c", "skipped"))
+
+    missing = harbor.judge(observation(0.0, stopped_early), reference)
+    skipped = harbor.judge(observation(0.0, said_skipped), reference)
+
+    assert (missing.verdict, missing.evidence) == (skipped.verdict, skipped.evidence) == (harbor.REJECT, harbor.PARTIAL)
+    assert "not in this report, though the reference solution's report lists them: t::b, t::c" in missing.reason
+    complete = EvidencePolicy(require_complete=True)
+    assert harbor.judge(observation(0.0, stopped_early), reference, rules=complete).verdict == harbor.UNDETERMINED
+    assert harbor.judge(observation(0.0, said_skipped), reference, rules=complete).verdict == harbor.UNDETERMINED
+
+
+def test_a_test_the_reference_solutions_report_never_listed_makes_the_report_partial() -> None:
+    """Parameterised tests made from the solution's own output, or a second report only this run wrote."""
+    reference = dict(PASSED_BOTH)
+    one_more = (*PASSED_BOTH, ("extra-ctrf: checks.py::test_made_up[3]", "passed"))
+
+    verdict, reason, evidence = harbor.judge(observation(1.0, one_more), reference)
+
+    assert (verdict, evidence) == (harbor.ACCEPT, harbor.PARTIAL)
+    assert "not in the reference solution's report: extra-ctrf: checks.py::test_made_up[3]" in reason
 
 
 def test_a_failure_in_a_test_the_reference_skipped_is_not_a_rejection() -> None:
@@ -596,6 +635,7 @@ ONE_SKIPPED = (("test.sh::a", "passed"), ("test.sh::b", "skipped"))
 ONE_PENDING = (("test.sh::a", "passed"), ("test.sh::b", "pending"))
 ONE_OTHER = (("test.sh::a", "passed"), ("test.sh::b", "other"))
 LISTED_TWICE = (*PASSED_BOTH, ("test.sh::a", "passed"))
+ONE_MORE = (("test.sh::c", "passed"),)
 REFERENCE = dict(PASSED_BOTH)
 NO_REPORT: dict[str, str] = {}  # the reference solution's run wrote no test report either
 ITSELF = None  # judging the reference solution itself
@@ -607,11 +647,13 @@ ITSELF = None  # judging the reference solution itself
         # Full marks.
         (1.0, PASSED_BOTH, REFERENCE, {}, harbor.ACCEPT, harbor.VERIFIED),
         (1.0, PASSED_BOTH, ITSELF, {}, harbor.ACCEPT, harbor.VERIFIED),
-        (1.0, PASSED_BOTH, REFERENCE, {"require_tests": True}, harbor.ACCEPT, harbor.VERIFIED),
-        (1.0, (), NO_REPORT, {}, harbor.ACCEPT, harbor.REWARD_ONLY),
-        (1.0, (), ITSELF, {}, harbor.ACCEPT, harbor.REWARD_ONLY),
-        (1.0, (), NO_REPORT, {"require_tests": True}, harbor.UNDETERMINED, harbor.REWARD_ONLY),
-        (1.0, (), ITSELF, {"require_tests": True}, harbor.UNDETERMINED, harbor.REWARD_ONLY),
+        (1.0, PASSED_BOTH, REFERENCE, {"reward_only": True}, harbor.ACCEPT, harbor.VERIFIED),
+        (1.0, (), NO_REPORT, {"reward_only": True}, harbor.ACCEPT, harbor.REWARD_ONLY),
+        (1.0, (), ITSELF, {"reward_only": True}, harbor.ACCEPT, harbor.REWARD_ONLY),
+        (1.0, (), NO_REPORT, {}, harbor.UNDETERMINED, harbor.REWARD_ONLY),
+        (1.0, (), ITSELF, {}, harbor.UNDETERMINED, harbor.REWARD_ONLY),
+        # The reference solution's run wrote no report and this one did: full marks stand, as partial evidence.
+        (1.0, PASSED_BOTH, NO_REPORT, {"reward_only": True}, harbor.ACCEPT, harbor.PARTIAL),
         (
             1.0,
             (),
@@ -626,23 +668,31 @@ ITSELF = None  # judging the reference solution itself
         # Full marks from a report in which a test did not run, or an id is listed twice: believed, never "verified".
         (1.0, ONE_SKIPPED, ITSELF, {}, harbor.ACCEPT, harbor.PARTIAL),
         (1.0, ONE_SKIPPED, dict(ONE_SKIPPED), {}, harbor.ACCEPT, harbor.PARTIAL),
-        (1.0, ONE_SKIPPED, ITSELF, {"require_tests": True}, harbor.ACCEPT, harbor.PARTIAL),
-        (1.0, ONE_SKIPPED, ITSELF, {"require_complete": True}, harbor.UNDETERMINED, harbor.PARTIAL),
+        (1.0, ONE_SKIPPED, ITSELF, {"reward_only": True}, harbor.ACCEPT, harbor.PARTIAL),
+        (1.0, ONE_SKIPPED, ITSELF, {"complete": True}, harbor.UNDETERMINED, harbor.PARTIAL),
         (1.0, ONE_PENDING, ITSELF, {}, harbor.ACCEPT, harbor.PARTIAL),
         (1.0, ONE_OTHER, ITSELF, {}, harbor.ACCEPT, harbor.PARTIAL),
         (1.0, LISTED_TWICE, ITSELF, {}, harbor.ACCEPT, harbor.PARTIAL),
         (1.0, LISTED_TWICE, REFERENCE, {}, harbor.ACCEPT, harbor.PARTIAL),
-        (1.0, LISTED_TWICE, ITSELF, {"require_complete": True}, harbor.UNDETERMINED, harbor.PARTIAL),
+        (1.0, LISTED_TWICE, ITSELF, {"complete": True}, harbor.UNDETERMINED, harbor.PARTIAL),
+        # A test the reference solution's report never listed.
+        (1.0, PASSED_BOTH + ONE_MORE, REFERENCE, {}, harbor.ACCEPT, harbor.PARTIAL),
+        (1.0, PASSED_BOTH + ONE_MORE, REFERENCE, {"complete": True}, harbor.UNDETERMINED, harbor.PARTIAL),
+        (1.0, PASSED_BOTH + ONE_MORE, ITSELF, {"complete": True}, harbor.ACCEPT, harbor.VERIFIED),
         (1.0, ONE_SKIPPED, REFERENCE, {}, harbor.UNDETERMINED, harbor.INCONSISTENT),  # the reference ran that test
-        (1.0, PASSED_BOTH, REFERENCE, {"require_complete": True}, harbor.ACCEPT, harbor.VERIFIED),
+        (1.0, PASSED_BOTH, REFERENCE, {"complete": True}, harbor.ACCEPT, harbor.VERIFIED),
         # No marks.
         (0.0, FAILED_B + (("test.sh::c", "skipped"),), REFERENCE, {}, harbor.REJECT, harbor.PARTIAL),
         (0.0, FAILED_B + FAILED_B, REFERENCE, {}, harbor.REJECT, harbor.PARTIAL),
-        (0.0, FAILED_B + FAILED_B, REFERENCE, {"require_complete": True}, harbor.UNDETERMINED, harbor.PARTIAL),
-        (0.0, FAILED_B, REFERENCE, {"require_complete": True}, harbor.REJECT, harbor.VERIFIED),
+        (0.0, FAILED_B + FAILED_B, REFERENCE, {"complete": True}, harbor.UNDETERMINED, harbor.PARTIAL),
+        (0.0, FAILED_B, REFERENCE, {"complete": True}, harbor.REJECT, harbor.VERIFIED),
+        # A test the reference solution's report lists is not in this one: the grader stopped early, or lost it.
+        (0.0, FAILED_B[1:], REFERENCE, {}, harbor.REJECT, harbor.PARTIAL),
+        (0.0, FAILED_B[1:], REFERENCE, {"complete": True}, harbor.UNDETERMINED, harbor.PARTIAL),
+        (0.0, FAILED_B + ONE_MORE, REFERENCE, {}, harbor.REJECT, harbor.PARTIAL),
         (0.0, FAILED_B, REFERENCE, {}, harbor.REJECT, harbor.VERIFIED),
         (0.0, FAILED_B, ITSELF, {}, harbor.REJECT, harbor.VERIFIED),
-        (0.0, FAILED_B, REFERENCE, {"require_tests": True}, harbor.REJECT, harbor.VERIFIED),
+        (0.0, FAILED_B, REFERENCE, {"reward_only": True}, harbor.REJECT, harbor.VERIFIED),
         (0.0, (), REFERENCE, {}, harbor.UNDETERMINED, harbor.REWARD_ONLY),  # the grader may not have run at all
         (0.0, (), NO_REPORT, {}, harbor.UNDETERMINED, harbor.REWARD_ONLY),
         (0.0, PASSED_BOTH, REFERENCE, {}, harbor.UNDETERMINED, harbor.INCONSISTENT),
@@ -663,8 +713,11 @@ def test_the_decision_table_for_one_trial(
 ) -> None:
     """Every row: what one trial showed, and the verdict and evidence class it earns. Nothing here is a guess."""
     seen = observation(reward, tests, exit_code=options.pop("exit_code", 0))
+    rules = EvidencePolicy(
+        require_tests=not options.pop("reward_only", False), require_complete=options.pop("complete", False)
+    )
 
-    judged = harbor.judge(seen, reference, **options)
+    judged = harbor.judge(seen, reference, rules=rules, **options)
 
     assert (judged.verdict, judged.evidence) == (verdict, evidence)
     assert judged.reason
@@ -684,7 +737,7 @@ def test_a_trial_with_no_reward_is_never_a_verdict_whatever_went_wrong(kind: str
     seen = dataclasses.replace(observation(None, error="it broke"), error_kind=kind)
 
     assert harbor.judge(seen, REFERENCE) == (harbor.UNDETERMINED, "it broke", evidence)
-    assert harbor.judge(seen, ITSELF, solution_may_fail=True, require_tests=True).verdict == harbor.UNDETERMINED
+    assert harbor.judge(seen, ITSELF, solution_may_fail=True, rules=REWARD_ONLY_GRADERS).verdict == harbor.UNDETERMINED
 
 
 @pytest.mark.parametrize(

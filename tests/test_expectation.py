@@ -6,6 +6,7 @@ import pytest
 from conftest import ACCEPTED, BROKEN, SOLVE_ONLY_A, TASK_NAME, scripted, seen
 
 from gradelock import cases, expectation, harbor, policy, replay
+from gradelock.evidence import DEFAULT, EvidencePolicy
 from gradelock.expectation import (
     INCOMPLETE_EVIDENCE,
     INCONSISTENT_EVIDENCE,
@@ -32,12 +33,13 @@ def judged(make_task: Callable, make_case: Callable) -> Callable[..., replay.Cas
         expects: str,
         case_runs: list[harbor.Observation],
         reference: harbor.Observation = ACCEPTED,
+        rules: EvidencePolicy = DEFAULT,
         **case_options: object,
     ) -> replay.CaseResult:
         taskset = make_task()
         loaded = cases.load_cases(make_case("the-case", validity, SOLVE_ONLY_A, taskset, extra=expects, **case_options))
         run, _ = scripted({"solution": [reference], "the-case": case_runs})
-        return replay.replay_task(taskset / "tasks" / TASK_NAME, loaded, run, CONFIRM)[-1]
+        return replay.replay_task(taskset / "tasks" / TASK_NAME, loaded, run, CONFIRM, rules=rules)[-1]
 
     return _judged
 
@@ -119,10 +121,13 @@ def test_7_a_valid_alternative_rejected_by_an_added_restriction_is_an_unexpected
     assert B in result.reason
 
 
-def test_8_a_grader_with_no_test_ids_is_still_judged_on_its_outcome(judged: Callable) -> None:
+BARE_REWARD_ALLOWED = EvidencePolicy(require_tests=False)  # --allow-reward-only
+
+
+def test_8_a_grader_with_no_test_ids_is_judged_on_its_outcome_where_a_bare_reward_is_allowed(judged: Callable) -> None:
     no_report = seen(1.0)
 
-    result = judged("valid", "", [no_report], reference=no_report)
+    result = judged("valid", "", [no_report], reference=no_report, rules=BARE_REWARD_ALLOWED)
 
     assert (result.outcome, result.status) == (replay.CORRECT_ACCEPT, replay.PASS)
     assert result.target_evidence == INCOMPLETE_EVIDENCE  # the outcome rests on the reward alone
@@ -132,7 +137,7 @@ def test_8_an_expectation_cannot_be_met_by_a_grader_that_writes_no_report(judged
     no_report = seen(1.0)
     must_pass_a = f'[expectation]\nrequired_pass = ["{A}"]\n'
 
-    result = judged("valid", must_pass_a, [no_report], reference=no_report)
+    result = judged("valid", must_pass_a, [no_report], reference=no_report, rules=BARE_REWARD_ALLOWED)
 
     assert (result.outcome, result.target_evidence) == (replay.INCONCLUSIVE, REQUIRED_TEST_MISSING)
 

@@ -7,7 +7,10 @@ leave is written out as the trial folder Harbor would have left, and read by the
 that reads a real one.
 
 This is not the container: the Python and the awk are this machine's. It can show that a
-recording and a local run disagree. It cannot stand in for a Harbor trial.
+recording and a local run disagree. It is no evidence about a grader under Harbor.
+
+Run as a script it takes the arguments of `harbor run` and leaves the trial folder Harbor
+would: a stand-in for tests that need trials made now, not recordings played back.
 """
 
 from __future__ import annotations
@@ -15,7 +18,9 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-from collections.abc import Mapping
+import sys
+import tempfile
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from gradelock import demo, harbor
@@ -85,3 +90,16 @@ def left_by(task_dir: Path, solution_dir: Path, box: Path, inputs: Mapping[str, 
     """Run the solution on these inputs and return the folder that stands in for /app, with whatever it left there."""
     solve(task_dir, solution_dir, box, inputs)
     return box / "app"
+
+
+def stand_in_for_harbor(arguments: Sequence[str]) -> None:
+    """`harbor run -p <task> ... -o <jobs> --job-name <job>`: run the task's solution and grader here, now."""
+    work = Path(arguments[arguments.index("-p") + 1])
+    job_dir = Path(arguments[arguments.index("-o") + 1]) / arguments[arguments.index("--job-name") + 1]
+    with tempfile.TemporaryDirectory(prefix="gradelock-lab-") as box:
+        exit_code = solve(work, work / "solution", Path(box))
+        grade(work / "tests", Path(box), exit_code, job_dir)
+
+
+if __name__ == "__main__":
+    stand_in_for_harbor(sys.argv[1:])

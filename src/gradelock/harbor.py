@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from gradelock.cases import CASE_FILE, MAX_TEST_ID_CHARS
+from gradelock.evidence import DEFAULT, EvidencePolicy
 
 DEFAULT_HARBOR = "uvx --from harbor==0.31.0 harbor"
 RECORDED_MARK = "recorded_trial"  # the key a stand-in sets to true in result.json when it plays a recording back
@@ -68,14 +69,17 @@ NO_REWARD = "no_reward"  # the trial finished cleanly and the grader still left 
 REPORT_ERROR = "report"  # the grader's test report is there and cannot be trusted
 
 # How good the evidence behind one run's verdict is. This is not the verdict.
-VERIFIED = "verified"  # the reward and the grader's own test report agree, and every listed test ran, once
-PARTIAL = "partial"  # they agree, but the report lists a test that did not run, or lists an id more than once
+VERIFIED = "verified"  # the reward and the grader's own test report agree, and the report has no gap
+PARTIAL = "partial"  # they agree, but the report has a gap: see `_gaps`
 REWARD_ONLY = "reward_only"  # a reward and no test report at all
 INCONSISTENT = "inconsistent"  # the reward and the report disagree, or the report cannot be trusted
 MISSING = "missing"  # no reward
 SOLUTION_FAILED = "solution_failed"  # the solution script itself exited with an error
 UNSUPPORTED_REWARD = "unsupported_reward"  # partial credit: only graders that give 0 or 1 are judged
 INFRASTRUCTURE_FAILURE = "infrastructure_failure"  # the harness or the trial failed
+# Set by `replay.observe`, which knows the run's policy on recordings and what was already played back.
+RECORDING_REFUSED = "recording_refused"  # a recording played back in a run that requires fresh trials
+PLAYED_AGAIN = "played_again"  # a recording that was already counted once, played back again
 
 
 @dataclass(frozen=True)
@@ -388,31 +392,40 @@ def repeated(tests: Sequence[tuple[str, str]]) -> tuple[str, ...]:
     return tuple(sorted(name for name, count in Counter(name for name, _ in tests).items() if count > 1))
 
 
-def _gaps(tests: Sequence[tuple[str, str]], worst: Mapping[str, str]) -> str:
-    """What makes a report less than complete evidence: tests that did not run, ids listed twice. Empty if nothing."""
+def _gaps(tests: Sequence[tuple[str, str]], worst: Mapping[str, str], reference_tests: Mapping[str, str] | None) -> str:
+    """What makes a report less than complete evidence. Empty if nothing does.
+
+    Four things, and each lowers a verdict to `partial`: a test that did not run, an id listed more
+    than once, a test the reference solution's report lists and this one does not (a grader that stops
+    at its first failure, or one that lost a test), and a test this report lists and the reference's
+    does not (tests made from the solution's own output, or a second report only this run wrote).
+    A test that is simply absent never counts for more than one the report itself calls skipped.
+    """
     idle = sorted(name for name, status in worst.items() if status in NOT_RUN)
     more = f" and {len(idle) - NAMES_SHOWN} more" if len(idle) > NAMES_SHOWN else ""
     found = [f"did not run: {', '.join(f'{shown(name)} ({worst[name]})' for name in idle[:NAMES_SHOWN])}{more}"]
     twice = repeated(tests)
     found += [f"listed more than once: {_listed(twice)}"]
-    return "; ".join(text for text, names in zip(found, (idle, twice), strict=True) if names)
+    known = reference_tests if reference_tests is not None else worst  # the reference is set against itself
+    absent, extra = sorted(set(known) - set(worst)), sorted(set(worst) - set(known))
+    found += [
+        f"not in this report, though the reference solution's report lists them: {_listed(absent)}",
+        f"not in the reference solution's report: {_listed(extra)}",
+    ]
+    return "; ".join(text for text, names in zip(found, (idle, twice, absent, extra), strict=True) if names)
 
 
-def _believed(verdict: str, reason: str, gaps: str, require_complete: bool) -> Judgement:
+def _believed(verdict: str, reason: str, gaps: str, rules: EvidencePolicy) -> Judgement:
     """A verdict the reward and the report agree on. Gaps in the report lower the evidence, and end it when asked."""
     if not gaps:
         return Judgement(verdict, reason, VERIFIED)
-    if require_complete:
+    if rules.require_complete:
         return Judgement(UNDETERMINED, f"{reason}; {gaps}; and a complete test report is required", PARTIAL)
     return Judgement(verdict, f"{reason}; {gaps}", PARTIAL)
 
 
 def _judge_full_marks(
-    reward: str,
-    tests: Sequence[tuple[str, str]],
-    reference_tests: Mapping[str, str] | None,
-    require_tests: bool,
-    require_complete: bool,
+    reward: str, tests: Sequence[tuple[str, str]], reference_tests: Mapping[str, str] | None, rules: EvidencePolicy
 ) -> Judgement:
     worst = statuses(tests)
     failed = [name for name, status in worst.items() if status == FAILED]
@@ -428,22 +441,26 @@ def _judge_full_marks(
         return Judgement(UNDETERMINED, problem, INCONSISTENT)
     if worst:
         reason = f"{reward}, {passed} of {len(worst)} tests passed"
-        return _believed(ACCEPT, reason, _gaps(tests, worst), require_complete)
-    if require_tests:
-        problem = f"{reward}, but the grader wrote no test report, and test evidence is required"
+        return _believed(ACCEPT, reason, _gaps(tests, worst, reference_tests), rules)
+    if rules.require_tests:
+        problem = (
+            f"{reward}, but the grader wrote no test report, so nothing shows that a test ran; "
+            "for a grader that only ever writes a reward, pass --allow-reward-only"
+        )
         return Judgement(UNDETERMINED, problem, REWARD_ONLY)
     return Judgement(ACCEPT, f"{reward}, the grader writes no report", REWARD_ONLY)
 
 
 def _judge_no_marks(
-    reward: str, tests: Sequence[tuple[str, str]], reference_tests: Mapping[str, str] | None, require_complete: bool
+    reward: str, tests: Sequence[tuple[str, str]], reference_tests: Mapping[str, str] | None, rules: EvidencePolicy
 ) -> Judgement:
     worst = statuses(tests)
     failed = [name for name, status in worst.items() if status == FAILED]
     # For the reference solution itself any failed test counts. For a case, only one the reference passed.
     counted = failed if reference_tests is None else [name for name in failed if reference_tests.get(name) == PASSED]
     if counted:
-        return _believed(REJECT, f"{reward}, failed tests: {_listed(counted)}", _gaps(tests, worst), require_complete)
+        gaps = _gaps(tests, worst, reference_tests)
+        return _believed(REJECT, f"{reward}, failed tests: {_listed(counted)}", gaps, rules)
     if failed:
         problem = f"{reward}, but the only failures are in tests the reference did not pass: {_listed(failed)}"
         return Judgement(UNDETERMINED, problem, INCONSISTENT)
@@ -455,24 +472,24 @@ def judge(
     observation: Observation,
     reference_tests: Mapping[str, str] | None,
     solution_may_fail: bool = False,
-    require_tests: bool = False,
-    require_complete: bool = False,
+    rules: EvidencePolicy = DEFAULT,
 ) -> Judgement:
     """Turn one trial into a verdict, the reason for it, and how good the evidence is.
 
     `reference_tests` is the test report from the reference solution's run with the same grader
-    in the same session, or None when judging the reference solution itself.
+    in the same session, or None when judging the reference solution itself. `rules` is the
+    evidence policy of the run (see `gradelock.evidence`).
 
     - A solution script that itself failed shows nothing about the grader, unless
       `solution_may_fail` says that is expected (a script with a step removed often fails).
     - A reward strictly between 0 and 1 is partial credit. It is never read as a rejection.
     - Full marks count only if every test the reference reported ended the same way. With no
-      report at all, full marks are believed on the reward alone, unless `require_tests`.
+      report at all, full marks are no verdict, unless the policy allows a bare reward.
     - No marks count as a rejection only if a test the reference passed ran and failed.
       Otherwise the grader may simply not have run (these graders install their tools from
       the network). So a grader that writes no test report can never show a rejection.
-    - A report that lists a test that did not run (skipped, pending, other), or an id more than
-      once, is weaker evidence: the verdict stands as `partial`, unless `require_complete`.
+    - A report with a gap (see `_gaps`) is weaker evidence: the verdict stands as `partial`,
+      unless the policy requires complete reports, and then there is no verdict.
       A report says what the grader's test runner reported. It cannot show that a test's
       body ran: a runner told to set up only still reports every test as passed.
     """
@@ -485,9 +502,9 @@ def judge(
         return Judgement(UNDETERMINED, problem, SOLUTION_FAILED)
     reward = f"reward {observation.reward:g}"
     if observation.reward == FULL_MARKS:
-        return _judge_full_marks(reward, observation.tests, reference_tests, require_tests, require_complete)
+        return _judge_full_marks(reward, observation.tests, reference_tests, rules)
     if observation.reward == NO_MARKS:
-        return _judge_no_marks(reward, observation.tests, reference_tests, require_complete)
+        return _judge_no_marks(reward, observation.tests, reference_tests, rules)
     problem = f"{reward} is partial credit; only graders that give 0 or 1 are judged"
     return Judgement(UNDETERMINED, problem, UNSUPPORTED_REWARD)
 

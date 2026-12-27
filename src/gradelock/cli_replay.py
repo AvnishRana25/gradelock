@@ -16,7 +16,7 @@ from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
 
-from gradelock import compare, context, harbor, meta, policy, records, replay, report
+from gradelock import compare, context, evidence, harbor, meta, policy, records, replay, report
 from gradelock.cases import RETIRED, Case, CaseError, file_digest, load_cases, tree_digest
 from gradelock.cli_common import (
     EXIT_USAGE_ERROR,
@@ -28,6 +28,7 @@ from gradelock.cli_common import (
     new_run_dir,
     not_negative,
 )
+from gradelock.evidence import EvidencePolicy
 from gradelock.policy import Policy
 
 DEFAULT_CONFIRM = 2
@@ -43,6 +44,18 @@ NO_POLICY = {
     "require_target_evidence": False,
     "require_context": False,
 }
+CONTRADICTIONS = (
+    (
+        "simulation",
+        "require_fresh_trials",
+        "--simulation counts recordings as trials and --require-fresh-trials refuses them",
+    ),
+    (
+        "allow_reward_only",
+        "require_test_evidence",
+        "--allow-reward-only and --require-test-evidence ask for opposite things",
+    ),
+)
 NOT_THE_SOLUTIONS_SETTINGS = ("verifier", "metadata")  # tables of task.toml that say nothing about how a solution runs
 
 
@@ -97,6 +110,18 @@ def _task_digests(task_dir: Path) -> dict[str, object]:
     }
 
 
+def _evidence_policy(args: argparse.Namespace) -> EvidencePolicy:
+    """The run's evidence policy, from its flags. --ci, on `replay` or on `compare`, asks for fresh trials."""
+    strict = args.ci or getattr(args, "strict", False)
+    if args.simulation:
+        recordings = evidence.SIMULATED
+    else:
+        recordings = evidence.REFUSED if strict or args.require_fresh_trials else evidence.ONCE
+    return EvidencePolicy(
+        require_tests=not args.allow_reward_only, require_complete=args.require_complete_reports, recordings=recordings
+    )
+
+
 def _replay_task(
     args: argparse.Namespace, ref: str | None, task: str, cases: list[Case], run_dir: Path, made: Iterator[int]
 ) -> tuple[dict[str, object], tuple[replay.CaseResult, ...]]:
@@ -127,8 +152,7 @@ def _replay_task(
         args.confirm,
         args.enforce_all,
         args.repeat,
-        args.require_test_evidence,
-        require_complete=args.require_complete_reports,
+        rules=_evidence_policy(args),
     )
     return digests, results
 
@@ -144,6 +168,7 @@ def _policy(args: argparse.Namespace) -> policy.Policy:
         baseline=policy.read_lock(args.baseline) if args.baseline else None,
         require_target_evidence=args.require_target_evidence,
         require_context=args.require_context,
+        require_fresh_trials=_evidence_policy(args).recordings == evidence.REFUSED,
     )
 
 
@@ -151,6 +176,8 @@ def _how_it_was_run(
     args: argparse.Namespace, ref: str | None, results: tuple[replay.CaseResult, ...]
 ) -> dict[str, object]:
     """What someone needs to know to make the same run again."""
+    rules = _evidence_policy(args)
+    runs = [run for result in results for run in result.runs]
     return {
         "gradelock": {**meta.tool(), "verdict_engine": replay.VERDICT_ENGINE},
         "harbor": {
@@ -165,11 +192,14 @@ def _how_it_was_run(
             "confirm": args.confirm,
             "repeat": args.repeat,
             "max_runs": args.max_runs,
-            "runs_made": sum(len(result.runs) for result in results),
+            "runs_made": len(runs),
             # Of those, recordings a stand-in played back. A gate that means anything has none.
-            "recorded_runs": sum(run.observation.recorded for result in results for run in result.runs),
-            "require_test_evidence": args.require_test_evidence,
-            "require_complete_reports": args.require_complete_reports,
+            "recorded_runs": sum(run.observation.recorded for run in runs),
+            "fresh_runs": sum(not run.observation.recorded for run in runs),
+            # The evidence policy (gradelock.evidence). The first two keep the names 0.2.0 gave them.
+            "require_test_evidence": rules.require_tests,
+            "require_complete_reports": rules.require_complete,
+            "recordings": rules.recordings,
             "require_target_evidence": args.require_target_evidence,
             "require_context": args.require_context,
             "enforce_all": args.enforce_all,
@@ -182,6 +212,9 @@ def _to_replay(args: argparse.Namespace, ref: str | None) -> tuple[list[Case], l
     """The cases found, selected and to be run, and the rules for the run; or why nothing can be replayed."""
     if ref and ref.startswith("-"):
         return f"{ref!r} is not a git revision"
+    for one, other, why in CONTRADICTIONS:
+        if getattr(args, one) and getattr(args, other):
+            return f"{why}: give one of them"
     try:
         discovered = load_cases(args.cases_dir)
         rules = _policy(args)
@@ -238,7 +271,8 @@ def _run_replay(args: argparse.Namespace, ref: str | None) -> tuple[int, dict[st
     run_dir.mkdir(parents=True, exist_ok=True)
     written = json.dumps(record, indent=1)
     (run_dir / "results.json").write_text(written)
-    print(report.render(results, coverage, unmet))
+    rules = _evidence_policy(args)
+    print(report.render(results, coverage, unmet, rules))
     by_tag = [task for task, (digests, _) in replayed.items() if digests.get("docker_image_pinned") is False]
     if by_tag and not args.build:  # with --build the image is built here, and the one named is not used
         names = "1 task names its image" if len(by_tag) == 1 else f"{len(by_tag)} tasks name their image"
@@ -246,7 +280,7 @@ def _run_replay(args: argparse.Namespace, ref: str | None) -> tuple[int, dict[st
     print(f"results: {run_dir / 'results.json'}")
     title = f"Gradelock replay at {ref}" if ref else "Gradelock replay"
     # What is handed on is what the file holds, read back: the same record whether it is compared now or later.
-    return code, json.loads(written), report.markdown(title, results, coverage, unmet, code)
+    return code, json.loads(written), report.markdown(title, results, coverage, unmet, code, rules)
 
 
 def _replay(args: argparse.Namespace) -> int:
@@ -285,9 +319,10 @@ def _compare(args: argparse.Namespace) -> int:
         changes = compare.compare(base, head, strict)
     except compare.CompareError as error:
         return fail(str(error))
-    unmet = compare.violations(changes, strict)
+    played = compare.played_back(base, head)  # under --ci a requirement not met; otherwise a note nobody can miss
+    unmet = (*compare.violations(changes, strict), *(played if strict else ()))
     code = compare.exit_code(changes, unmet, head_must_pass)
-    remarks = () if strict else compare.notes(base, head)
+    remarks = () if strict else (*played, *compare.notes(base, head))
     counts = compare.summary(changes, unmet)
     output = args.output or new_run_dir(args.runs_dir, "-compare") / "comparison.json"
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -327,15 +362,33 @@ def _add_replay_options(command: argparse.ArgumentParser) -> None:
         help="stop starting Harbor runs after this many (default: no limit)",
     )
     command.add_argument(
+        "--allow-reward-only",
+        action="store_true",
+        help="compatibility mode for a grader that writes a reward and no test report: believe its full marks on "
+        "the reward alone. Such a grader can show a false accept and can never show a rejection",
+    )
+    command.add_argument(
         "--require-test-evidence",
         action="store_true",
-        help="never believe full marks from a grader that wrote no test report",
+        help="does nothing: full marks have needed a test report since 0.3.0. Kept so older command lines still run",
     )
     command.add_argument(
         "--require-complete-reports",
         action="store_true",
-        help="believe no verdict from a test report that lists a test that did not run (skipped, pending, other) "
-        "or lists an id more than once",
+        help="believe no verdict from a test report with a gap: a test that did not run (skipped, pending, other), "
+        "an id listed more than once, a test the reference solution's report lists and this one lacks, or one it "
+        "lists and the reference's does not. Not for a grader that stops at its first failure",
+    )
+    command.add_argument(
+        "--require-fresh-trials",
+        action="store_true",
+        help="believe no verdict from a recording played back by a stand-in for Harbor. --ci implies it",
+    )
+    command.add_argument(
+        "--simulation",
+        action="store_true",
+        help="count every recording played back as if it were a trial run now. For demonstrations and for testing "
+        "Gradelock itself: the report and the record say so, and `compare --ci` refuses such a record",
     )
     command.add_argument("--summary", type=Path, help="append a Markdown report to this file ($GITHUB_STEP_SUMMARY)")
 
@@ -344,8 +397,8 @@ def _add_policy_options(command: argparse.ArgumentParser) -> None:
     command.add_argument(
         "--ci",
         action="store_true",
-        help="strict: exit 2 unless at least one case was enforced, and when a known defect is seen fixed "
-        "but not resolved",
+        help="strict, for a job that gates a merge: exit 2 unless at least one case was enforced, when a known "
+        "defect is seen fixed but not resolved, and when any run was a recording played back and not a fresh trial",
     )
     command.add_argument("--min-enforced", type=not_negative, default=0, help="exit 2 with fewer enforced cases")
     command.add_argument(
@@ -412,7 +465,8 @@ def add_commands(commands: argparse._SubParsersAction) -> None:
         "--ci",
         dest="strict",
         action="store_true",
-        help="strict: the same as --require-comparable-cases with --require-head-pass",
+        help="strict: the same as --require-comparable-cases with --require-head-pass, and no record may hold "
+        "a recording played back",
     )
     command.add_argument(
         "--require-comparable-cases",

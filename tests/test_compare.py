@@ -160,7 +160,7 @@ def test_a_reference_solution_that_differs_between_the_runs_is_incompatible() ->
 
 @pytest.mark.parametrize("bad", [{"schema_version": 1, "results": []}, {}, [], "text"])
 def test_a_record_of_another_schema_is_refused_not_guessed_at(bad: object) -> None:
-    with pytest.raises(compare.CompareError, match="this version reads schema 2 and 3"):
+    with pytest.raises(compare.CompareError, match="this version reads schema 2, 3, 4"):
         compare.compare(record(row("correct_reject")), bad)
 
 

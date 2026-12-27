@@ -19,8 +19,11 @@ from pathlib import Path
 from gradelock import harbor, replay
 from gradelock.cases import SAFE_NAME
 
-SCHEMA_VERSION = 3  # what this version writes
-READABLE_SCHEMAS = (2, SCHEMA_VERSION)  # 2 is what Gradelock 0.1.0 wrote
+# 2 is what Gradelock 0.1.0 wrote and 3 what 0.2.0 wrote. 4 adds how recordings were counted, how many runs were
+# fresh, and for each result how many separate observations stand behind it. An older record lacks those: they
+# are "not recorded" there, never zero and never false.
+SCHEMA_VERSION = 4  # what this version writes
+READABLE_SCHEMAS = (2, 3, SCHEMA_VERSION)
 FIRST_ENGINE = 1  # the verdict rules of 0.1.0, which did not record a number for them
 OUTCOMES = (
     *replay.CORRECT,
@@ -77,7 +80,7 @@ def check(record: object, name: str = "the") -> Mapping[str, object]:
     """`record` if it is a whole results record of a schema this version reads. Raises RecordError saying why not."""
     version = record.get("schema_version") if isinstance(record, Mapping) else None
     if isinstance(version, bool) or version not in READABLE_SCHEMAS:
-        readable = " and ".join(str(schema) for schema in READABLE_SCHEMAS)
+        readable = ", ".join(str(schema) for schema in READABLE_SCHEMAS)
         raise RecordError(
             f"{name} record has results schema {version!r}; this version reads schema {readable}. Replay it again"
         )

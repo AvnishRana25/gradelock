@@ -4,8 +4,9 @@ Two modes share every line here except how a trial is made:
 
 - By default the trials are played back from `examples/recordings.json`: real Harbor runs
   of exactly these tasks and solutions, recorded once. No Docker, no network, and nothing
-  is graded afresh.
-- With `docker=True` every trial is a real Harbor run.
+  is graded afresh. Every command then carries `--simulation`, the one option that lets a
+  recording count as a trial, and one scenario shows what happens without it.
+- With `docker=True` every trial is a real Harbor run, and `--simulation` is never passed.
 
 Either way the demo is a sequence of ordinary `gradelock` commands. It passes only if each
 one exits with the code written down for it below, and every case comes out as the task's
@@ -87,6 +88,8 @@ COMPARISONS = {
 EXIT_NOTHING_COMPARED = 2
 EXIT_STALE_CASE = 2
 EXIT_REVIEW_REQUIRED = 2
+EXIT_RECORDINGS_REFUSED = 2
+SIMULATION = "--simulation"
 
 Invoke = Callable[[list[str]], int]
 
@@ -155,10 +158,10 @@ def _evidence_scenario(out: Path, tasks: Sequence[str], run_options: Sequence[st
     outcomes = expected_outcomes(SOUND, tasks)
     runs = out / "runs" / STRICT_EVIDENCE
     arguments = ("replay", str(out / "cases"), "--taskset", str(out / "tasksets" / SOUND), "--runs-dir", str(runs))
-    rules = ("--ci", "--require-test-evidence", "--require-complete-reports")
+    rules = ("--ci", "--require-complete-reports")
     shows = (
-        "The sound grader again, under the strictest evidence rules: no verdict may rest on a bare reward, or on a "
-        "test report in which a test did not run."
+        "The sound grader again, under the strictest evidence rules: no verdict may rest on a test report with a "
+        "gap in it (a test that did not run, is listed twice, or is missing beside the reference solution's)."
     )
     return Scenario(
         "the strictest evidence rules", shows, (*arguments, *rules, *run_options), REPLAY_EXIT[SOUND], outcomes, runs
@@ -234,6 +237,26 @@ def _unreviewed_scenario(out: Path, tasks: Sequence[str], run_options: Sequence[
         shows,
         (*arguments, "--require-reviewed", *run_options),
         EXIT_REVIEW_REQUIRED,
+        outcomes,
+        runs,
+    )
+
+
+def _refused_scenario(out: Path, tasks: Sequence[str], run_options: Sequence[str]) -> Scenario:
+    """The same recordings with no --simulation, in a run that gates a merge. Nothing may come of them."""
+    outcomes = dict.fromkeys(expected_outcomes(SOUND, tasks), replay.INCONCLUSIVE)
+    runs = out / "runs" / "recordings-refused"
+    arguments = ("replay", str(out / "cases"), "--taskset", str(out / "tasksets" / SOUND), "--runs-dir", str(runs))
+    shows = (
+        "The sound grader once more, as a CI job would run it: --ci and no --simulation. A recording played back "
+        "is not a trial, so no verdict is given and the run exits 2. A check cannot go green on recordings."
+    )
+    honest = [option for option in run_options if option != SIMULATION]
+    return Scenario(
+        "recordings where fresh trials are required",
+        shows,
+        (*arguments, "--ci", *honest),
+        EXIT_RECORDINGS_REFUSED,
         outcomes,
         runs,
     )
@@ -326,7 +349,8 @@ def _introduce(docker: bool, tasks: Sequence[str]) -> None:
     print(
         f"RECORDED TRIALS: this plays back Harbor {about['harbor']} runs of the bundled tasks, recorded on "
         f"{about['recorded_at'][:10]}.\nNothing is graded afresh and Docker is not used. One recording is kept for "
-        "each solution, so a\nrun that is repeated plays the same one back. "
+        "each solution, so a\nrun that is repeated plays the same one back. That is why every command below says "
+        "--simulation:\nwithout it a recording is never counted as a trial. "
         "For real trials run `gradelock demo --docker`."
     )
 
@@ -366,6 +390,7 @@ def _scenarios(
             lambda: _incompatible_scenario(out, chosen),
             lambda: _edited_scenario(out, chosen, run_options),
             lambda: _unreviewed_scenario(out, chosen, run_options),
+            lambda: _refused_scenario(out, chosen, run_options),
         ]
     return makers
 
@@ -407,7 +432,7 @@ def run(
     build(out, chosen)
     # -P: never import from the folder the demo happens to be run in.
     played_back = f"{shlex.quote(sys.executable)} -P -m gradelock.playback {shlex.quote(str(RECORDINGS))}"
-    run_options = ["--confirm", CONFIRM, *(["--build"] if docker else ["--harbor", played_back])]
+    run_options = ["--confirm", CONFIRM, *(["--build"] if docker else ["--harbor", played_back, SIMULATION])]
     _introduce(docker, chosen)
     makers = _scenarios(out, chosen, run_options, docker)
     shown: list[tuple[Scenario, int, bool]] = []

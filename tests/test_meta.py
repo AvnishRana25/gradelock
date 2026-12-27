@@ -121,7 +121,7 @@ def record(make_task: Callable, make_case: Callable, replay_args: Callable, tmp_
 
 
 def test_a_record_holds_what_is_needed_to_repeat_the_run(record: dict) -> None:
-    assert record["schema_version"] == 3
+    assert record["schema_version"] == 4
     assert record["started_at"].endswith("Z") and record["finished_at"].endswith("Z")
     assert set(record["gradelock"]) == {"version", "git_revision", "git_dirty", "verdict_engine"}
     assert record["gradelock"]["verdict_engine"] == replay.VERDICT_ENGINE
@@ -154,7 +154,9 @@ def test_a_record_holds_what_is_needed_to_repeat_the_run(record: dict) -> None:
         "undetermined": 0,
         "infrastructure_failures": 0,
         "recorded": 0,
+        "fresh": 3,
     }
+    assert (result["independent"], result["confirmed"]) == (3, True)
     assert [run["evidence"] for run in result["runs"]] == ["verified"] * 3
     assert all(run["observation"]["started_at"].endswith("Z") for run in result["runs"])
 
