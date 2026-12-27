@@ -1,0 +1,107 @@
+"""The bundled example tasks, checked by running them: no recording, no Harbor, and no trust in their graders.
+
+Two questions are asked here, and neither is answered by a grader under test.
+
+1. Is each case's claim true? A small model of each task is written below, apart from every
+   solution and every grader. A solution claimed valid must give the model's answer on the
+   task's own input and on generated ones. A solution claimed invalid must give another
+   answer on the task's own input: otherwise no grader that looks at that input could tell
+   it from a correct one, and the case would claim something nothing can show.
+2. Does each grader judge each solution as `examples/expected/<task>.json` says? The solutions and
+   graders are run as local processes (see `examples_lab`), and what they leave goes through
+   the code that judges a real Harbor trial. The table is a file of literals, written
+   before the runs it is compared with.
+"""
+
+from __future__ import annotations
+
+import importlib
+import json
+import random
+from pathlib import Path
+from types import ModuleType
+
+import examples_lab as lab
+import pytest
+
+from gradelock import demo, harbor, replay
+from gradelock.cases import VALID, Case, load_cases
+
+TASKS = demo.task_names()
+# For each task and each grader, how every solution should come out: files of literals.
+EXPECTED = {task: json.loads((lab.EXAMPLES / "expected" / f"{task}.json").read_text()) for task in TASKS}
+SEEDS = range(6)
+
+
+def model(task: str) -> ModuleType:
+    """The model of one task: tests/models/<task>.py, with - written as _."""
+    return importlib.import_module(f"models.{task.replace('-', '_')}")
+
+
+def own_inputs(task: str) -> dict[str, str]:
+    return {path.name: path.read_text() for path in lab.environment_files(lab.EXAMPLES / "tasks" / task)}
+
+
+def solutions(task: str) -> list[tuple[str, str, Path]]:
+    """Every solution of a task: its name, its claim, and its folder. The reference solution is claimed valid."""
+    reference = ("(reference)", VALID, lab.EXAMPLES / "tasks" / task / "solution")
+    cases = [case for case in load_cases(lab.EXAMPLES / "cases") if case.task == task]
+    return [reference, *((case.path.name, case.validity, case.path) for case in cases)]
+
+
+CLAIMS = [(task, name, claim, folder) for task in TASKS for name, claim, folder in solutions(task)]
+
+
+def test_every_bundled_task_has_a_model_and_a_table() -> None:
+    for task in TASKS:
+        assert callable(model(task).is_the_models) and EXPECTED[task]["outcomes"]["sound"]
+
+
+@pytest.mark.parametrize(("task", "name", "claim", "folder"), CLAIMS, ids=[f"{row[0]}/{row[1]}" for row in CLAIMS])
+def test_a_claim_about_a_solution_is_true_by_a_model_that_is_no_grader(
+    task: str, name: str, claim: str, folder: Path, tmp_path: Path
+) -> None:
+    generate, is_the_models = model(task).inputs, model(task).is_the_models
+    task_dir = lab.EXAMPLES / "tasks" / task
+    own = own_inputs(task)
+
+    on_its_own_input = is_the_models(lab.left_by(task_dir, folder, tmp_path / "own"), own)
+
+    assert on_its_own_input == (claim == VALID)
+    if claim == VALID:  # and not only on the one input its grader happens to look at
+        for seed in SEEDS:
+            inputs = generate(random.Random(seed))
+            left = lab.left_by(task_dir, folder, tmp_path / f"seed-{seed}", inputs)
+            assert is_the_models(left, inputs), f"seed {seed}: not the model's answer for {inputs}, see {left}"
+
+
+@pytest.fixture(scope="module")
+def laid_out(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    out = tmp_path_factory.mktemp("lab")
+    demo.build(out, TASKS)
+    return out
+
+
+def _run_locally(task_dir: Path, root: Path) -> replay.RunFunction:
+    def run(solution_dir: Path, name: str) -> harbor.Observation:
+        box = root / name
+        exit_code = lab.solve(task_dir, solution_dir, box / "sandbox")
+        return lab.grade(task_dir / "tests", box / "sandbox", exit_code, box / "job")
+
+    return run
+
+
+GRADED = sorted((variant, task) for task in TASKS for variant in EXPECTED[task]["outcomes"])
+
+
+@pytest.mark.parametrize(("variant", "task"), GRADED, ids=[f"{variant}:{task}" for variant, task in GRADED])
+def test_each_grader_judges_each_solution_as_the_table_of_literals_says(
+    variant: str, task: str, laid_out: Path, tmp_path: Path
+) -> None:
+    task_dir = laid_out / "tasksets" / variant / "tasks" / task
+    cases: list[Case] = [case for case in load_cases(laid_out / "cases") if case.task == task]
+
+    results = replay.replay_task(task_dir, cases, _run_locally(task_dir, tmp_path), confirm=1)
+
+    found = {result.case_id.split("/")[1]: result.outcome for result in results}
+    assert found == EXPECTED[task]["outcomes"][variant]

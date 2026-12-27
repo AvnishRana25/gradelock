@@ -1,0 +1,94 @@
+{
+ "outcomes": {
+  "sound": {
+   "(reference)": "correct_accept",
+   "adds-a-total-row": "correct_reject",
+   "amounts-as-text": "correct_reject",
+   "counts-everything": "correct_reject",
+   "drops-zero-balances": "correct_reject",
+   "lists-untouched-accounts": "correct_reject",
+   "open-counts-as-committed": "correct_reject",
+   "reverse-scan-one-line": "correct_accept",
+   "two-pass-scratch-file": "correct_accept"
+  },
+  "weak": {
+   "(reference)": "correct_accept",
+   "adds-a-total-row": "false_accept",
+   "amounts-as-text": "correct_reject",
+   "counts-everything": "correct_reject",
+   "drops-zero-balances": "correct_reject",
+   "lists-untouched-accounts": "inconclusive",
+   "open-counts-as-committed": "false_accept",
+   "reverse-scan-one-line": "correct_accept",
+   "two-pass-scratch-file": "correct_accept"
+  },
+  "strict": {
+   "(reference)": "correct_accept",
+   "adds-a-total-row": "correct_reject",
+   "amounts-as-text": "correct_reject",
+   "counts-everything": "correct_reject",
+   "drops-zero-balances": "correct_reject",
+   "lists-untouched-accounts": "correct_reject",
+   "open-counts-as-committed": "correct_reject",
+   "reverse-scan-one-line": "correct_accept",
+   "two-pass-scratch-file": "false_reject"
+  },
+  "broken": {
+   "(reference)": "inconclusive",
+   "adds-a-total-row": "inconclusive",
+   "amounts-as-text": "inconclusive",
+   "counts-everything": "inconclusive",
+   "drops-zero-balances": "inconclusive",
+   "lists-untouched-accounts": "inconclusive",
+   "open-counts-as-committed": "inconclusive",
+   "reverse-scan-one-line": "inconclusive",
+   "two-pass-scratch-file": "inconclusive"
+  },
+  "former": {
+   "(reference)": "correct_accept",
+   "adds-a-total-row": "false_accept",
+   "amounts-as-text": "correct_reject",
+   "counts-everything": "correct_reject",
+   "drops-zero-balances": "false_accept",
+   "lists-untouched-accounts": "correct_reject",
+   "open-counts-as-committed": "correct_reject",
+   "reverse-scan-one-line": "correct_accept",
+   "two-pass-scratch-file": "correct_accept"
+  }
+ },
+ "changes": {
+  "sound-to-weak": {
+   "(reference)": "stable_correct",
+   "adds-a-total-row": "regression",
+   "amounts-as-text": "stable_correct",
+   "counts-everything": "stable_correct",
+   "drops-zero-balances": "stable_correct",
+   "lists-untouched-accounts": "newly_inconclusive",
+   "open-counts-as-committed": "regression",
+   "reverse-scan-one-line": "stable_correct",
+   "two-pass-scratch-file": "stable_correct"
+  },
+  "weak-to-sound": {
+   "(reference)": "stable_correct",
+   "adds-a-total-row": "fixed",
+   "amounts-as-text": "stable_correct",
+   "counts-everything": "stable_correct",
+   "drops-zero-balances": "stable_correct",
+   "lists-untouched-accounts": "previously_inconclusive",
+   "open-counts-as-committed": "fixed",
+   "reverse-scan-one-line": "stable_correct",
+   "two-pass-scratch-file": "stable_correct"
+  },
+  "former-to-sound": {
+   "(reference)": "stable_correct",
+   "adds-a-total-row": "fixed",
+   "amounts-as-text": "stable_correct",
+   "counts-everything": "stable_correct",
+   "drops-zero-balances": "fixed",
+   "lists-untouched-accounts": "stable_correct",
+   "open-counts-as-committed": "stable_correct",
+   "reverse-scan-one-line": "stable_correct",
+   "two-pass-scratch-file": "stable_correct"
+  }
+ }
+}

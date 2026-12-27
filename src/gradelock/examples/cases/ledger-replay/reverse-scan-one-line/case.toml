@@ -1,0 +1,21 @@
+schema_version = 2
+validity = "valid"
+requirement = "Each account maps to the sum of the amounts that committed transactions added to it. The instruction fixes neither the order of the accounts nor the layout of the file."
+justification = "Read backwards, a transaction's COMMIT line comes before its ADD lines, so only committed amounts are summed: alice 70, bob 30, carol 30, erin 0 and frank -15. The answer is one line with no line break at its end, which the instruction leaves open."
+
+[task]
+instruction_sha256 = "24c900b35d339b7293563bc16e6a85f757e8749a0d15151695af92add73fadf8"
+environment_sha256 = "ccde786327b61a1a94d69247dc1ce0914166e4468e82d9ca5512be9c8b11b5d7"
+
+[context]
+agent_timeout_sec = "60.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "3afa0d32a048074a88b85ecb46a9f6322015fa9a3d595207ef5140f74bbc3ff0"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

@@ -8,7 +8,8 @@ Two modes share every line here except how a trial is made:
 - With `docker=True` every trial is a real Harbor run.
 
 Either way the demo is a sequence of ordinary `gradelock` commands. It passes only if each
-one exits with the expected code and every case comes out as `examples/expected.json` says.
+one exits with the code written down for it below, and every case comes out as the task's
+file of literals, `examples/expected/<task>.json`, says.
 Some of those commands are meant to fail: a weak grader should exit 1. What the demo's own
 exit code reports is whether anything came out differently from what was expected.
 """
@@ -34,10 +35,10 @@ from gradelock.cases import INVALID, load_cases, tree_digest
 EXAMPLES = Path(__file__).parent / "examples"
 RECORDINGS = EXAMPLES / "recordings.json"
 SOUND, WEAK, STRICT, BROKEN = "sound", "weak", "strict", "broken"
-UNRELATED, MERGED, REWORDED = "unrelated", "merged", "reworded"
+UNRELATED, MERGED, REWORDED, FORMER = "unrelated", "merged", "reworded", "former"
 VARIANTS = (SOUND, WEAK, STRICT, BROKEN)  # every task has these graders
 # A task has one of these only when graders/<task>/<name>.py exists. Each is shown on the first task that has it.
-EXTRA_VARIANTS = (UNRELATED, MERGED, REWORDED)
+EXTRA_VARIANTS = (UNRELATED, MERGED, REWORDED, FORMER)
 STRICT_EVIDENCE = "strict-evidence"
 EXIT_AS_EXPECTED = 0
 EXIT_UNEXPECTED = 1
@@ -55,12 +56,37 @@ SHOWS = {
     MERGED: "The grader was tidied and one test is gone. Every reward is the same, but the case that named that "
     "test has lost what it relied on. It says so, and does not pass.",
     REWORDED: "The grader was rewritten without changing what it checks. Every verdict stays where it was.",
+    FORMER: "The grader Gradelock 0.2.0 shipped as sound. It checked three accounts one by one and never the answer "
+    "as a whole, so an answer with a made-up row gets full marks, and so does one with an account missing.",
 }
 TITLES = {
     UNRELATED: "a rejection for another reason",
     MERGED: "a test a case relies on is gone",
     REWORDED: "a grader rewritten, checking the same things",
+    FORMER: "the grader this project shipped as sound, and was not",
 }
+
+# What each command must exit with, whichever tasks are chosen. These are written down, and so is every outcome
+# in examples/expected/: nothing here is worked out by the code the demo shows, which would only agree with itself.
+REPLAY_EXIT = {SOUND: 0, WEAK: 1, STRICT: 1, BROKEN: 2, UNRELATED: 2, MERGED: 2, REWORDED: 0, FORMER: 1}
+COMPARISONS = {
+    (SOUND, WEAK): (
+        1,
+        "The same cases, before and after a grader was weakened. Only what it now gets wrong is a regression.",
+    ),
+    (WEAK, SOUND): (
+        0,
+        "The other way round: the grader was corrected. What it used to get wrong is reported as fixed.",
+    ),
+    (FORMER, SOUND): (
+        0,
+        "This project's own grader before and after its correction. The two answers it gave full marks to are "
+        "reported as fixed, and no solution it was right about has changed.",
+    ),
+}
+EXIT_NOTHING_COMPARED = 2
+EXIT_STALE_CASE = 2
+EXIT_REVIEW_REQUIRED = 2
 
 Invoke = Callable[[list[str]], int]
 
@@ -100,15 +126,17 @@ def build(out: Path, tasks: Sequence[str]) -> None:
         shutil.copytree(EXAMPLES / "cases" / task, out / "cases" / task)
 
 
+def _written_down(tasks: Sequence[str], table: str, name: str) -> dict[str, str]:
+    """One table of `examples/expected/<task>.json` for each task, as case id to what is expected of it."""
+    found = {}
+    for task in tasks:
+        rows = json.loads((EXAMPLES / "expected" / f"{task}.json").read_text())[table].get(name, {})
+        found.update({f"{task}/{case}": expected for case, expected in rows.items()})
+    return found
+
+
 def expected_outcomes(variant: str, tasks: Sequence[str]) -> dict[str, str]:
-    table = json.loads((EXAMPLES / "expected.json").read_text())[variant]
-    return {case_id: outcome for case_id, outcome in table.items() if case_id.split("/")[0] in tasks}
-
-
-def _exit_for(outcomes: Mapping[str, str]) -> int:
-    if set(outcomes.values()) & set(replay.WRONG):
-        return replay.EXIT_REGRESSION
-    return replay.EXIT_OK if set(outcomes.values()) <= set(replay.CORRECT) else replay.EXIT_UNDETERMINED
+    return _written_down(tasks, "outcomes", variant)
 
 
 def _replay_scenario(out: Path, tasks: Sequence[str], variant: str, run_options: Sequence[str]) -> Scenario:
@@ -120,7 +148,7 @@ def _replay_scenario(out: Path, tasks: Sequence[str], variant: str, run_options:
     taskset = out / "tasksets" / variant
     arguments = ("replay", str(out / "cases"), "--taskset", str(taskset), "--runs-dir", str(runs), "--ci", *run_options)
     title = TITLES.get(variant, f"a {variant} grader")
-    return Scenario(title, SHOWS[variant], arguments, _exit_for(outcomes), outcomes, runs)
+    return Scenario(title, SHOWS[variant], arguments, REPLAY_EXIT[variant], outcomes, runs)
 
 
 def _evidence_scenario(out: Path, tasks: Sequence[str], run_options: Sequence[str]) -> Scenario:
@@ -133,11 +161,13 @@ def _evidence_scenario(out: Path, tasks: Sequence[str], run_options: Sequence[st
         "test report in which a test did not run."
     )
     return Scenario(
-        "the strictest evidence rules", shows, (*arguments, *rules, *run_options), _exit_for(outcomes), outcomes, runs
+        "the strictest evidence rules", shows, (*arguments, *rules, *run_options), REPLAY_EXIT[SOUND], outcomes, runs
     )
 
 
-def _comparison(out: Path, base: str, head: str, title: str, shows: str, changes: Mapping[str, str]) -> Scenario:
+def _comparison(
+    out: Path, base: str, head: str, title: str, shows: str, changes: Mapping[str, str], expected_exit: int
+) -> Scenario:
     output = out / f"comparison-{base}-to-{head}.json"
     arguments = (
         "compare",
@@ -148,22 +178,18 @@ def _comparison(out: Path, base: str, head: str, title: str, shows: str, changes
         "--output",
         str(output),
     )
-    kinds = set(changes.values())
-    settled = kinds <= {compare.FIXED, compare.STABLE_CORRECT}
-    code = replay.EXIT_OK if settled else replay.EXIT_UNDETERMINED
-    return Scenario(
-        title, shows, arguments, replay.EXIT_REGRESSION if compare.REGRESSION in kinds else code, changes, output
-    )
+    return Scenario(title, shows, arguments, expected_exit, changes, output)
 
 
 def _comparison_scenario(out: Path, tasks: Sequence[str], base: str, head: str) -> Scenario:
-    before, after = expected_outcomes(base, tasks), expected_outcomes(head, tasks)
-    changes = {case_id: compare.transition(before[case_id], after[case_id]) for case_id in before}
-    if (base, head) == (SOUND, WEAK):
-        shows = "The same cases, before and after a grader was weakened. Only what it now gets wrong is a regression."
-    else:
-        shows = "The other way round: the grader was corrected. What it used to get wrong is reported as fixed."
-    return _comparison(out, base, head, f"{base} grader against {head} grader", shows, changes)
+    expected_exit, shows = COMPARISONS[base, head]
+    # A grader only one task has was replayed on that task alone. The other tasks' cases are new to the head record.
+    compared = tasks_with(base, tasks)[:1] if base in EXTRA_VARIANTS else tasks
+    changes = {
+        **dict.fromkeys(expected_outcomes(head, tasks), compare.ADDED),
+        **_written_down(compared, "changes", f"{base}-to-{head}"),
+    }
+    return _comparison(out, base, head, f"{base} grader against {head} grader", shows, changes, expected_exit)
 
 
 def _incompatible_scenario(out: Path, tasks: Sequence[str]) -> Scenario:
@@ -172,7 +198,9 @@ def _incompatible_scenario(out: Path, tasks: Sequence[str]) -> Scenario:
         "Two runs of the same grader, judged under different evidence rules. No pair of verdicts is set side by "
         "side, and a comparison that compared nothing is never a pass."
     )
-    return _comparison(out, SOUND, STRICT_EVIDENCE, "two runs that cannot be compared", shows, changes)
+    return _comparison(
+        out, SOUND, STRICT_EVIDENCE, "two runs that cannot be compared", shows, changes, EXIT_NOTHING_COMPARED
+    )
 
 
 def _edited_scenario(out: Path, tasks: Sequence[str], run_options: Sequence[str]) -> Scenario:
@@ -188,7 +216,7 @@ def _edited_scenario(out: Path, tasks: Sequence[str], run_options: Sequence[str]
     arguments = ("replay", str(edited), "--taskset", str(out / "tasksets" / SOUND), "--runs-dir", str(runs), "--ci")
     shows = f"{victim.id} was edited after its review. It is reported as stale and is not run; its old review is void."
     return Scenario(
-        "a case edited after its review", shows, (*arguments, *run_options), _exit_for(outcomes), outcomes, runs
+        "a case edited after its review", shows, (*arguments, *run_options), EXIT_STALE_CASE, outcomes, runs
     )
 
 
@@ -205,7 +233,7 @@ def _unreviewed_scenario(out: Path, tasks: Sequence[str], run_options: Sequence[
         "correct verdicts that are still not enough",
         shows,
         (*arguments, "--require-reviewed", *run_options),
-        replay.EXIT_UNDETERMINED,
+        EXIT_REVIEW_REQUIRED,
         outcomes,
         runs,
     )
@@ -262,8 +290,10 @@ def harvest(run_dir: Path) -> dict[str, dict[str, object]]:
     return trials
 
 
-def _save_recordings(out: Path) -> None:
-    earlier = json.loads(RECORDINGS.read_text())["trials"] if RECORDINGS.is_file() else {}
+def _save_recordings(out: Path, tasks: Sequence[str]) -> None:
+    """Keep the trials just made. A task recorded again loses its earlier recordings: nothing could play them back."""
+    stored = json.loads(RECORDINGS.read_text())["trials"] if RECORDINGS.is_file() else {}
+    earlier = {key: trial for key, trial in stored.items() if trial["task"] not in tasks}
     new = {key: trial for runs in sorted((out / "runs").glob("*/*")) for key, trial in harvest(runs).items()}
     record = {
         "about": "Harbor trials of the bundled example tasks, kept for `gradelock demo` without Docker. "
@@ -328,6 +358,7 @@ def _scenarios(
         *(lambda variant=variant: _replay_scenario(out, chosen, variant, run_options) for variant in graders),
         lambda: _comparison_scenario(out, chosen, SOUND, WEAK),
         lambda: _comparison_scenario(out, chosen, WEAK, SOUND),
+        *([lambda: _comparison_scenario(out, chosen, FORMER, SOUND)] if FORMER in graders else []),
     ]
     if not docker:  # these are about records, case files and requirements, not about Harbor
         makers += [
@@ -393,7 +424,7 @@ def run(
         print(f"--> {verdict}")
     unexpected = sum(not ok for _, _, ok in shown)
     if record:
-        _save_recordings(out)
+        _save_recordings(out, chosen)
     print(_recap(shown))
     print(f"\ndemo: {len(makers) - unexpected} of {len(makers)} scenarios came out as expected. Files: {out}")
     return EXIT_UNEXPECTED if unexpected else EXIT_AS_EXPECTED

@@ -1,7 +1,7 @@
 {
  "about": "Harbor trials of the bundled example tasks, kept for `gradelock demo` without Docker. Made by `gradelock demo --docker --record`. Each is found by the digest of the task folder it graded.",
  "harbor": "0.31.0",
- "recorded_at": "2026-12-25T20:52:49Z",
+ "recorded_at": "2026-12-27T05:52:28Z",
  "host": {
   "python": "3.13.1",
   "system": "Darwin",
@@ -9,6 +9,52 @@
   "machine": "arm64"
  },
  "trials": {
+  "01b8a92510fd045027614e8287ba6901bcd1c94e904aa98f9d6460314449e687": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--amounts-as-text-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
   "062c24d3899cebe5367e3c965d995db803f792e7649fc1f1414f56e199cdae55": {
    "task": "csv-dedupe",
    "run": "csv-dedupe--reference-1",
@@ -45,6 +91,21 @@
      }
     }
    },
+   "exit_code": null
+  },
+  "06745e7ac7c69e44b0f14d311917610f647e7925c5464f383a91351495e24bce": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--reference-2",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {},
    "exit_code": null
   },
   "0791b11e582e5e814a4f323d5becc32e6092d2ab262d13c0ca4688612a480cd1": {
@@ -93,7 +154,7 @@
    },
    "exit_code": null
   },
-  "0a7f96ec21c558f2161082cd3927bf31eedf52c49b45fa2b4ca8b5753aab240a": {
+  "0953afa24da3881debb9c858ad4669811d380e8eccb47728f815a6ce0a4389c1": {
    "task": "ledger-replay",
    "run": "ledger-replay--open-counts-as-committed-1",
    "result": {
@@ -110,6 +171,10 @@
      "results": {
       "tests": [
        {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
         "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
         "status": "failed"
        },
@@ -118,8 +183,16 @@
         "status": "passed"
        },
        {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
+        "status": "passed"
+       },
+       {
         "name": "checks.py::test_committed_amounts_are_summed",
         "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_other_account_is_listed",
+        "status": "failed"
        },
        {
         "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
@@ -135,19 +208,58 @@
    },
    "exit_code": null
   },
-  "0af0f6871d394cd8c0cfdbf13ab23552d8e7f5ae03d6a87aa280618427701e93": {
+  "0ad702cd5e3f97ddcc97f8a6577c92c70a3fd748dc5ab59229a550f9b3a666a2": {
    "task": "ledger-replay",
-   "run": "ledger-replay--reference-2",
+   "run": "ledger-replay--two-pass-scratch-file-1",
    "result": {
     "verifier_result": {
      "rewards": {
-      "reward": 0.0
+      "reward": 1.0
      }
     },
     "exception_info": null,
     "reward_valid": true
    },
-   "reports": {},
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_other_account_is_listed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
    "exit_code": null
   },
   "0d4b95e09186a8b5e02a510cfa35f77f3cb4f2f265dc4d75f6835e3edf18dad2": {
@@ -230,7 +342,7 @@
    },
    "exit_code": null
   },
-  "1992dacab24dce06054a6931e05eece20c8ea89578537f3162aa08ff7945fbed": {
+  "12126e37179689b51fb209ca82eb01a6355cb0dbb0face63975c60896a425159": {
    "task": "ledger-replay",
    "run": "ledger-replay--counts-everything-1",
    "result": {
@@ -247,6 +359,10 @@
      "results": {
       "tests": [
        {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
         "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
         "status": "failed"
        },
@@ -255,11 +371,65 @@
         "status": "failed"
        },
        {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
+        "status": "passed"
+       },
+       {
         "name": "checks.py::test_committed_amounts_are_summed",
         "status": "passed"
        },
        {
+        "name": "checks.py::test_no_other_account_is_listed",
+        "status": "failed"
+       },
+       {
         "name": "checks.py::test_nothing_else_is_left_in_the_folder",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "1f1a29971eb0162c4be442b6d27d64d50fadbdb3914a6fc8160dd361f7019392": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--lists-untouched-accounts-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
         "status": "passed"
        },
        {
@@ -318,6 +488,52 @@
    },
    "exit_code": null
   },
+  "2898ea0b9c6dba6b26aeff2e9fc9a09db384cf346c06263d8ac7223449565110": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--reverse-scan-one-line-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
   "2eba6d3d37d71c04fe4c0fbdde74f4754a1770f67240706b57e6ef51708b8331": {
    "task": "csv-dedupe",
    "run": "csv-dedupe--keeps-last-1",
@@ -356,6 +572,48 @@
        },
        {
         "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "31510ff4c9a71d81634c037121543128aae9b78e2843cb33bd076d3204f368ce": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--drops-zero-balances-2",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
         "status": "passed"
        }
       ]
@@ -509,6 +767,136 @@
    },
    "exit_code": null
   },
+  "3c6ed8745c08987d166e5e19b01da02ab0c865ab76711d52d36f361753ef882d": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--adds-a-total-row-2",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "3ed453db9c1356deeca34f266b578cb8bec56fec5e255524815ceb098ae02395": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--two-pass-scratch-file-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "3fb1033b5e6ca4a9d6787fbdc6fff6ef5f58af1e665faf5ac93fb5980c10adef": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--reverse-scan-one-line-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
   "41d1e6494b58b70665449afbd7b2d922a6443c4a4a2d8f22b0c35149811ec675": {
    "task": "csv-dedupe",
    "run": "csv-dedupe--awk-no-final-newline-1",
@@ -535,6 +923,64 @@
        },
        {
         "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "4226c7a9d0e34525b44fae587ccf78495d15866e5e214cf0b5708619e44469db": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--open-counts-as-committed-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_other_account_is_listed",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_nothing_else_is_left_in_the_folder",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
         "status": "passed"
        }
       ]
@@ -615,6 +1061,60 @@
        },
        {
         "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "56ce2d612604475413d7fade15e34c0782c795c21164444bc0feb80d7bc4e134": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--reverse-scan-one-line-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_other_account_is_listed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
         "status": "passed"
        }
       ]
@@ -749,6 +1249,52 @@
    },
    "exit_code": null
   },
+  "5b54c5238420460e4dff053def5883d173abaa2bec7e74222a308d8c606857a2": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--open-counts-as-committed-2",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
   "5d289f3a2a42990b6b4024943a3fd920f844634892d3bdc038309bdf6d5aebeb": {
    "task": "csv-dedupe",
    "run": "csv-dedupe--case-sensitive-1",
@@ -791,13 +1337,13 @@
    },
    "exit_code": null
   },
-  "5de68e726729e3653f6320d063142f62e10f246f221af38b1b0ff44bc0250025": {
+  "5da4c43951b65c850eda6847c934503e55c85e7cecda6ff44e09b7aea4656d13": {
    "task": "ledger-replay",
-   "run": "ledger-replay--open-counts-as-committed-2",
+   "run": "ledger-replay--counts-everything-1",
    "result": {
     "verifier_result": {
      "rewards": {
-      "reward": 1.0
+      "reward": 0.0
      }
     },
     "exception_info": null,
@@ -808,7 +1354,15 @@
      "results": {
       "tests": [
        {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
         "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
         "status": "passed"
        },
        {
@@ -913,13 +1467,59 @@
    },
    "exit_code": null
   },
-  "7177cc88ce4892377b66230d33ab3587048a68bbfd5688b622db7f49f15be128": {
+  "740d938207b660c833e26a70eb2407ec8b570a8e7adde6e5fb4aaf52574d00eb": {
    "task": "ledger-replay",
-   "run": "ledger-replay--reference-1",
+   "run": "ledger-replay--drops-zero-balances-1",
    "result": {
     "verifier_result": {
      "rewards": {
-      "reward": 1.0
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "753ac51a9c4ba916c4eff867fe926cc3f335cdd56c3a2271173723b612fda5e7": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--lists-untouched-accounts-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
      }
     },
     "exception_info": null,
@@ -931,7 +1531,7 @@
       "tests": [
        {
         "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
-        "status": "passed"
+        "status": "failed"
        },
        {
         "name": "checks.py::test_an_aborted_transaction_changes_nothing",
@@ -955,9 +1555,9 @@
    },
    "exit_code": null
   },
-  "812f367d1b9b2ba6ccd1dc17c43d34311e6afc36148b29722a45df2f6b38323e": {
+  "7748aadc473bf8ab0420d084910a72ec1eedf12f3f63774b4e270089bf0aca45": {
    "task": "ledger-replay",
-   "run": "ledger-replay--two-pass-scratch-file-1",
+   "run": "ledger-replay--reference-1",
    "result": {
     "verifier_result": {
      "rewards": {
@@ -972,6 +1572,10 @@
      "results": {
       "tests": [
        {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
         "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
         "status": "passed"
        },
@@ -980,7 +1584,131 @@
         "status": "passed"
        },
        {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
+        "status": "passed"
+       },
+       {
         "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_other_account_is_listed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "780cddde98a216126d7e8c29f683988cb38cac735f877f4ad3017640aba547c2": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--lists-untouched-accounts-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_other_account_is_listed",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_nothing_else_is_left_in_the_folder",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "780fae6c876d8fece9bad85fd65fffc6ce9df4c93d5f97c4d5c2b544e8ab0d55": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--adds-a-total-row-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_other_account_is_listed",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_nothing_else_is_left_in_the_folder",
         "status": "passed"
        },
        {
@@ -1047,7 +1775,7 @@
    },
    "exit_code": null
   },
-  "8e785ed578fbee740092c7ae486089be36c7295f0eca93e03fa59554529080ae": {
+  "84a060be4e8c036b2ebe2589cc1e5f7adeff0b9ce82663a69941a781c1221044": {
    "task": "ledger-replay",
    "run": "ledger-replay--counts-everything-1",
    "result": {
@@ -1146,6 +1874,48 @@
    "reports": {},
    "exit_code": null
   },
+  "a2162e988f35e4a3aaeec3ba31cbe8e77584b5594db6752a873996154ff69595": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--reference-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
   "a279574ca29beda56266a1a05dc7a03a0e91145db17b2e56cc629d67f22f580d": {
    "task": "ini-merge",
    "run": "ini-merge--shallow-merge-1",
@@ -1188,6 +1958,48 @@
        },
        {
         "name": "checks.py::test_what_only_the_override_sets_is_kept",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "a2f0b5a2a8c0b2ca85602001fddeb288d36c0b41cac1ee72c924a39a700719c4": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--open-counts-as-committed-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
         "status": "passed"
        }
       ]
@@ -1280,13 +2092,13 @@
    },
    "exit_code": null
   },
-  "af5f57e5b380374d84cec1a5c58282d61cf83f2cbd2021bdf3fece512cf10954": {
+  "ab9bf508a439b639896724c83d79e165357c248248898d55487e3f7ae2c3613d": {
    "task": "ledger-replay",
-   "run": "ledger-replay--reference-1",
+   "run": "ledger-replay--adds-a-total-row-1",
    "result": {
     "verifier_result": {
      "rewards": {
-      "reward": 1.0
+      "reward": 0.0
      }
     },
     "exception_info": null,
@@ -1297,12 +2109,28 @@
      "results": {
       "tests": [
        {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "passed"
+       },
+       {
         "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
         "status": "passed"
        },
        {
         "name": "checks.py::test_committed_amounts_are_summed",
         "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_other_account_is_listed",
+        "status": "failed"
        },
        {
         "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
@@ -1318,13 +2146,13 @@
    },
    "exit_code": null
   },
-  "b0a0000532b18a41379656aa8a4860f1b91b33e73d61bb7bc94bd47394af5647": {
+  "b064053f7e390271d895739f251e3015a141dd8a7a78d3b92b01c4bee84f31d8": {
    "task": "ledger-replay",
-   "run": "ledger-replay--counts-everything-1",
+   "run": "ledger-replay--reverse-scan-one-line-1",
    "result": {
     "verifier_result": {
      "rewards": {
-      "reward": 0.0
+      "reward": 1.0
      }
     },
     "exception_info": null,
@@ -1335,11 +2163,31 @@
      "results": {
       "tests": [
        {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "passed"
+       },
+       {
         "name": "checks.py::test_an_aborted_transaction_changes_nothing",
-        "status": "failed"
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
+        "status": "passed"
        },
        {
         "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_other_account_is_listed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_nothing_else_is_left_in_the_folder",
         "status": "passed"
        },
        {
@@ -1482,9 +2330,9 @@
    },
    "exit_code": null
   },
-  "c2bfc8a7a13a0ececff062e8cf4e898d975d7108d9fc8741797f7f59c7a09097": {
+  "ba07af298b6d72e175b7bd6bd798f1e5e011cbc76f2d3a0a19becbbaa6b91349": {
    "task": "ledger-replay",
-   "run": "ledger-replay--open-counts-as-committed-1",
+   "run": "ledger-replay--drops-zero-balances-1",
    "result": {
     "verifier_result": {
      "rewards": {
@@ -1499,11 +2347,77 @@
      "results": {
       "tests": [
        {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
         "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
-        "status": "failed"
+        "status": "passed"
        },
        {
         "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_other_account_is_listed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_nothing_else_is_left_in_the_folder",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "bc881f0f9f43f72c382483b59948afd5742aa6566bceb8c9981e8af13ce31f18": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--reference-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
         "status": "passed"
        },
        {
@@ -1511,7 +2425,57 @@
         "status": "passed"
        },
        {
+        "name": "checks.py::test_no_other_account_is_listed",
+        "status": "passed"
+       },
+       {
         "name": "checks.py::test_nothing_else_is_left_in_the_folder",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "c09ff514de9f74c38c2f78107676a6db33567774473bc62e62bc6608e56050d5": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--two-pass-scratch-file-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
         "status": "passed"
        },
        {
@@ -1658,9 +2622,217 @@
    },
    "exit_code": null
   },
-  "cc35223dac7aebded4ac6840aa37d20aac0ec6cc1d4afcd2039c47a6a3181c15": {
+  "d0eabc084f43f4d2259218c2b88efab518ea1240d5f60883950f8953d6f282fd": {
    "task": "ledger-replay",
-   "run": "ledger-replay--two-pass-scratch-file-1",
+   "run": "ledger-replay--amounts-as-text-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_no_other_account_is_listed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "d346b52a6d361d1269deee90d4a0083dd7766de41c10ebb527b2e0a19885edd5": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--lists-untouched-accounts-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_other_account_is_listed",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "d4fa5f7fd0523a41fc405ae8c7294a83895ec0df8b4a0a1328f86a526d3994b5": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--amounts-as-text-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "d554b7e6cb393c106550067bd5b564e50d5cfda68d11a1eb211d7cad227634ad": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--amounts-as-text-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_no_other_account_is_listed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_nothing_else_is_left_in_the_folder",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "d810383d48cac49d3c84a9e797f173b3aee04ddf6f106c0dc5dc93f48622c4e5": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--reference-1",
    "result": {
     "verifier_result": {
      "rewards": {
@@ -1675,7 +2847,15 @@
      "results": {
       "tests": [
        {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
         "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
         "status": "passed"
        },
        {
@@ -1696,9 +2876,9 @@
    },
    "exit_code": null
   },
-  "dcb7d1ee745c9819110eac102a00311ab2bf49bd9b45fbc938fddea4380bbb0c": {
+  "d8e701f4c2275faa00f1adadb10837135ac5b6bfb3baaf54d63dfcf08da72e87": {
    "task": "ledger-replay",
-   "run": "ledger-replay--two-pass-scratch-file-2",
+   "run": "ledger-replay--counts-everything-1",
    "result": {
     "verifier_result": {
      "rewards": {
@@ -1713,11 +2893,19 @@
      "results": {
       "tests": [
        {
-        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "name": "checks.py::test_a_balance_may_be_negative",
         "status": "passed"
        },
        {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "failed"
+       },
+       {
         "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
         "status": "passed"
        },
        {
@@ -1725,7 +2913,7 @@
         "status": "passed"
        },
        {
-        "name": "checks.py::test_nothing_else_is_left_in_the_folder",
+        "name": "checks.py::test_no_other_account_is_listed",
         "status": "failed"
        },
        {
@@ -1906,52 +3094,6 @@
    },
    "exit_code": null
   },
-  "eabd57df7e5b335cb00d2f4a07f7e90ff1ad5a67bbaaae7baf823ba8e136c23e": {
-   "task": "ledger-replay",
-   "run": "ledger-replay--reference-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 1.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_committed_amounts_are_summed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_nothing_else_is_left_in_the_folder",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_journal_is_untouched",
-        "status": "passed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
   "f06ebd21915d6027188a7d3e50573098feee1e31845aac7883b135cb559ead09": {
    "task": "csv-dedupe",
    "run": "csv-dedupe--case-sensitive-1",
@@ -2036,6 +3178,118 @@
    },
    "exit_code": null
   },
+  "f3a2c6138af63d1eee3034ad66feab121420a6d170b8c9f7ab90946d6663f310": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--drops-zero-balances-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_other_account_is_listed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "f46dc264cd25b11377ffbfa874e3660f4125c163ff32af511adbe19fcddbe3a5": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--two-pass-scratch-file-2",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_balance_may_be_negative",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_other_account_is_listed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_nothing_else_is_left_in_the_folder",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
   "f51f6af648255557ff091bdfe57f941efc38107d58bf77b405fbbc4587a5e2da": {
    "task": "ini-merge",
    "run": "ini-merge--configparser-compact-2",
@@ -2078,6 +3332,48 @@
        },
        {
         "name": "checks.py::test_what_only_the_override_sets_is_kept",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "fe486a1c4e50cdaf9426278d53f3fea10009ba39900e2cf5859eaba5163c35a6": {
+   "task": "ledger-replay",
+   "run": "ledger-replay--adds-a-total-row-2",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_transaction_still_open_at_the_end_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_an_aborted_transaction_changes_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_committed_amounts_are_summed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_output_is_accounts_with_whole_number_balances",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_journal_is_untouched",
         "status": "passed"
        }
       ]

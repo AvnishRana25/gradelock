@@ -1,0 +1,25 @@
+schema_version = 2
+validity = "invalid"
+requirement = "An account whose committed amounts add up to zero still appears, with the balance 0."
+justification = "It leaves out every account whose balance is 0, so erin, with 40 and -40 committed, is missing."
+
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_an_account_whose_amounts_add_up_to_zero_still_appears"]
+
+[task]
+instruction_sha256 = "24c900b35d339b7293563bc16e6a85f757e8749a0d15151695af92add73fadf8"
+environment_sha256 = "ccde786327b61a1a94d69247dc1ce0914166e4468e82d9ca5512be9c8b11b5d7"
+
+[context]
+agent_timeout_sec = "60.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "d6774e66057cde7801f337cbd35d1ddfa1464167f0dad7fc88440ee63924f90e"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."
