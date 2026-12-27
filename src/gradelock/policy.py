@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from gradelock import context, expectation, harbor, replay
+from gradelock import context, expectation, harbor, records, replay
 from gradelock.cases import CURRENT, INVALID, PROPOSED, RETIRED, REVIEWED, SYNTHETIC, VALID, Case
 
 LOCK_SCHEMA_VERSION = 1
@@ -85,7 +85,7 @@ def write_lock(path: Path, cases: Sequence[Case], today: date) -> None:
     if path.is_symlink():
         raise PolicyError(f"{path}: is a link, and a baseline is never written through one")
     record = {"schema_version": LOCK_SCHEMA_VERSION, "cases": inventory(cases, today)}
-    path.write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")
+    records.write_whole(path, json.dumps(record, indent=1, sort_keys=True) + "\n")
 
 
 def read_lock(path: Path) -> Inventory:

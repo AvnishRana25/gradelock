@@ -18,7 +18,7 @@ from conftest import (
     saved_results,
 )
 
-from gradelock import cli, cli_replay, harbor, meta, replay
+from gradelock import cli, cli_replay, harbor, meta, replay, report
 from gradelock.cli import main
 
 
@@ -140,6 +140,26 @@ def test_a_trial_that_did_not_run_cleanly_never_becomes_a_verdict(
 
 
 def test_an_unexpected_error_exits_2_and_never_1(
+    make_task: Callable,
+    make_case: Callable,
+    replay_args: Callable,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    taskset = make_task()
+    cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset)
+
+    def breaks(*_: object) -> str:
+        raise RuntimeError("a defect in Gradelock itself")
+
+    monkeypatch.setattr(report, "render", breaks)
+
+    assert main(replay_args(cases_dir, taskset)) == replay.EXIT_UNDETERMINED
+
+    assert "unexpected error: RuntimeError: a defect in Gradelock itself" in capsys.readouterr().err
+
+
+def test_a_runs_folder_that_cannot_be_made_is_said_plainly_and_exits_2(
     make_task: Callable, make_case: Callable, replay_args: Callable, capsys: pytest.CaptureFixture[str]
 ) -> None:
     taskset = make_task()
@@ -148,7 +168,8 @@ def test_an_unexpected_error_exits_2_and_never_1(
 
     assert main([*replay_args(cases_dir, taskset), "--runs-dir", str(runs_dir_is_a_file)]) == replay.EXIT_UNDETERMINED
 
-    assert "unexpected error" in capsys.readouterr().err
+    shown = capsys.readouterr()
+    assert "the results could not be written to" in shown.err and "results: " not in shown.out
 
 
 def test_a_task_with_no_solution_folder_is_reported_not_crashed_on(
@@ -514,6 +535,8 @@ def test_repeat_and_the_evidence_policy_reach_the_run_and_the_record(
         "confirm": 2,
         "repeat": 3,
         "max_runs": 0,
+        "max_seconds": 0,
+        "trial_timeout_sec": 3600.0,
         "runs_made": 6,
         "recorded_runs": 0,
         "fresh_runs": 6,

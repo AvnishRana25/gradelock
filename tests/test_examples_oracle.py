@@ -105,3 +105,19 @@ def test_each_grader_judges_each_solution_as_the_table_of_literals_says(
 
     found = {result.case_id.split("/")[1]: result.outcome for result in results}
     assert found == EXPECTED[task]["outcomes"][variant]
+
+
+@pytest.mark.parametrize(
+    ("in_the_container", "in_the_sandbox"),
+    [
+        ("cd /app && cat /app/app.db > /tmp/x", "cd /box/app && cat /box/app/app.db > /box/tmp/x"),
+        ('Path("/app") / "app.db"', 'Path("/box/app") / "app.db"'),
+        ("/logs/verifier/reward.txt", "/box/logs/reward.txt"),
+        ("ls /application /tmpfile ./x/app", "ls /application /tmpfile ./x/app"),
+    ],
+)
+def test_the_local_runner_moves_whole_folders_and_nothing_that_only_looks_like_one(
+    in_the_container: str, in_the_sandbox: str
+) -> None:
+    """Two runs at once shared /tmp/deduped.csv before /tmp was moved, and one of them failed now and then."""
+    assert lab._local(in_the_container, Path("/box")) == in_the_sandbox

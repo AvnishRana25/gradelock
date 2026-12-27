@@ -855,10 +855,10 @@ def test_harbor_is_started_in_an_empty_folder_and_never_where_gradelock_was_run(
     checkout.mkdir()
     (checkout / ".env.local").write_text("DOCKER_CONFIG=planted\n")
     monkeypatch.chdir(checkout)
-    monkeypatch.setattr(harbor, "START_ATTEMPTS", 1)  # the stand-in writes no trial, which would be tried again
     command = f"{sys.executable} {stand_in} {tmp_path / 'seen.json'}"
 
-    harbor.run_solution(task_dir, task_dir / "solution", Path("run"), "x-1", command, ())
+    # One attempt: the stand-in writes no trial, which would be tried again.
+    harbor.run_solution(task_dir, task_dir / "solution", Path("run"), "x-1", command, (), start_attempts=1)
 
     seen = json.loads((tmp_path / "seen.json").read_text())
     args = seen["args"]

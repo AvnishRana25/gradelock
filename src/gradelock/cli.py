@@ -25,7 +25,7 @@ def _export(args: argparse.Namespace) -> int:
     if args.output is None:
         print(shared)
         return replay.EXIT_OK
-    args.output.write_text(shared + "\n")
+    records.write_whole(args.output, shared + "\n")
     print(f"export: {args.output}")
     return replay.EXIT_OK
 
@@ -151,6 +151,6 @@ def main(argv: list[str] | None = None) -> int:
         fail(f"stopped by an unexpected error: {type(error).__name__}: {error}")
         return replay.EXIT_UNDETERMINED
     except KeyboardInterrupt:
-        # Results are written when a run ends, so an interrupted one leaves no record that could be taken for whole.
-        fail("interrupted before it finished: no verdict, and no results file. Check for a container left running")
+        # A replay catches its own interrupt, stops Harbor and says what was left. This is for everything else.
+        fail("interrupted before it finished: no verdict, and no results file")
         return replay.EXIT_UNDETERMINED

@@ -1,10 +1,10 @@
 """Runs the bundled example tasks with no Docker, no Harbor and no recording: plain local processes.
 
 It is a second opinion on the recordings the demo plays back. A solution's `solve.sh` and a
-grader's `test.sh` are run here as they are, except that the two folders they name in the
-container, `/app` and `/logs/verifier`, become folders of a temporary sandbox. What they
-leave is written out as the trial folder Harbor would have left, and read by the same code
-that reads a real one.
+grader's `test.sh` are run here as they are, except that the folders they name in the
+container, `/app`, `/logs/verifier` and `/tmp`, become folders of a temporary sandbox, so two
+runs at once never share a file. What they leave is written out as the trial folder Harbor
+would have left, and read by the same code that reads a real one.
 
 This is not the container: the Python and the awk are this machine's. It can show that a
 recording and a local run disagree. It is no evidence about a grader under Harbor.
@@ -16,6 +16,8 @@ would: a stand-in for tests that need trials made now, not recordings played bac
 from __future__ import annotations
 
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
@@ -29,8 +31,23 @@ EXAMPLES = demo.EXAMPLES
 TIMEOUT_SEC = 60
 
 
+# One of the three folders as a whole path or the start of one: not the `/app` in `/app/app.db`, nor in `x/app`.
+CONTAINER_FOLDERS = re.compile(r"(?<![\w.-])(?:/logs/verifier|/app|/tmp)(?![\w.-])")
+
+
 def _local(text: str, box: Path) -> str:
-    return text.replace("/logs/verifier", str(box / "logs")).replace("/app", str(box / "app"))
+    """`text` with the container's folders turned into the sandbox's. One pass: a path put in is not read again."""
+    folders = {"/logs/verifier": box / "logs", "/app": box / "app", "/tmp": box / "tmp"}  # noqa: S108
+    return CONTAINER_FOLDERS.sub(lambda found: str(folders[found.group()]), text)
+
+
+def _run(script: Path, box: Path) -> int:
+    (box / "tmp").mkdir(exist_ok=True)
+    sandboxed = {**os.environ, "TMPDIR": str(box / "tmp")}
+    done = subprocess.run(
+        ["bash", str(script)], cwd=box / "app", capture_output=True, timeout=TIMEOUT_SEC, env=sandboxed
+    )
+    return done.returncode
 
 
 def _copy_rewritten(source: Path, target: Path, box: Path) -> None:
@@ -59,7 +76,7 @@ def solve(task_dir: Path, solution_dir: Path, box: Path, inputs: Mapping[str, st
         (app / name).write_text(text)
     script = box / "solve.sh"
     script.write_text(_local((solution_dir / "solve.sh").read_text(), box))
-    return subprocess.run(["bash", str(script)], cwd=app, capture_output=True, timeout=TIMEOUT_SEC).returncode
+    return _run(script, box)
 
 
 def grade(tests_dir: Path, box: Path, exit_code: int, job_dir: Path) -> harbor.Observation:
@@ -68,7 +85,7 @@ def grade(tests_dir: Path, box: Path, exit_code: int, job_dir: Path) -> harbor.O
         shutil.rmtree(stale, ignore_errors=True)
     _copy_rewritten(tests_dir, box / "tests", box)
     (box / "logs").mkdir()
-    subprocess.run(["bash", str(box / "tests" / "test.sh")], cwd=box / "app", capture_output=True, timeout=TIMEOUT_SEC)
+    _run(box / "tests" / "test.sh", box)
     trial = job_dir / "local__trial"
     shutil.copytree(box / "logs", trial / "verifier")
     reward_file = trial / "verifier" / "reward.txt"

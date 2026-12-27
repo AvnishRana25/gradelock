@@ -11,7 +11,7 @@ reject the second. Replaying a case gives one of these outcomes:
     infra_failure                    no run produced a reward at all
     stale                            the task, or the case itself, changed since the case was reviewed; not run
     unsupported                      this machine cannot run the task; not run
-    skipped                          the limit on runs was used up first; not run
+    skipped                          the limit on runs or on time was used up first, or the run was interrupted
 
 A change in reward is never a failure by itself. What fails is a reviewed case whose
 confirmed outcome is wrong and is not already recorded as a known defect.
@@ -74,7 +74,7 @@ NOT_A_TRIAL = (
     "which --ci implies); to demonstrate with recordings, say so with --simulation"
 )
 SEEN_BEFORE = "the same recording played back again: one trial seen twice, never a second observation"
-OUT_OF_RUNS = "the limit on runs (--max-runs) was used up before this could be run"
+OUT_OF_RUNS = "the limit on runs (--max-runs) or on time (--max-seconds) was used up before this could be run"
 AGAINST_THE_TASK = "judge it against the task as it is now, then run `gradelock cases review` with --taskset"
 
 # Grades the solution in the given folder in a fresh trial with the given name.
@@ -82,7 +82,7 @@ RunFunction = Callable[[Path, str], Observation]
 
 
 class BudgetExhausted(Exception):
-    """Raised by a RunFunction when the limit on Harbor runs for this invocation is used up."""
+    """Raised by a RunFunction when the limit on Harbor runs, or on time, for this invocation is used up."""
 
 
 @dataclass(frozen=True)

@@ -14,7 +14,6 @@ import json
 import os
 import shlex
 import shutil
-import subprocess
 import tempfile
 import time
 import warnings
@@ -25,13 +24,15 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import NamedTuple
 
+from gradelock import leftovers, process
 from gradelock.cases import CASE_FILE, MAX_TEST_ID_CHARS
 from gradelock.evidence import DEFAULT, EvidencePolicy
 
 DEFAULT_HARBOR = "uvx --from harbor==0.31.0 harbor"
 RECORDED_MARK = "recorded_trial"  # the key a stand-in sets to true in result.json when it plays a recording back
 # Harbor enforces each task's own build, solution and grader timeouts. This only stops a hung harness.
-HARBOR_TIMEOUT_SEC = 3600.0
+HARBOR_TIMEOUT_SEC = 3600.0  # for one Harbor run, unless --trial-timeout says otherwise
+STOP_GRACE_SEC = process.GRACE_SEC  # what Harbor gets to take its containers down when it is asked to stop
 OUTPUT_TAIL_CHARS = 500
 NAMES_SHOWN = 5
 # The test report is written inside the container, so its size and its text are not trusted.
@@ -327,20 +328,41 @@ def _read_trial(job_dir: Path, seconds: float, harbor_output: str) -> Observatio
     )
 
 
+def _stopped(ended: process.Ended, job_dir: Path, deadline_sec: float) -> Observation:
+    """What to say of a run that reached its deadline: how Harbor went, and what became of its containers."""
+    how = "stopped when asked to" if ended.stopped == process.INTERRUPTED else "had to be killed"
+    left = leftovers.remove(job_dir)
+    return _failed(f"Harbor did not finish within {deadline_sec:.0f}s and {how}; {left}", ended.seconds)
+
+
 def run_solution(
-    task_dir: Path, solution_dir: Path, run_dir: Path, name: str, harbor_command: str, harbor_args: Sequence[str]
+    task_dir: Path,
+    solution_dir: Path,
+    run_dir: Path,
+    name: str,
+    harbor_command: str,
+    harbor_args: Sequence[str],
+    deadline_sec: float = HARBOR_TIMEOUT_SEC,
+    start_attempts: int = START_ATTEMPTS,
 ) -> Observation:
     """Grade `solution_dir` as the solution to `task_dir` in a fresh Harbor trial called `name`.
 
     `harbor_args` are extra arguments for `harbor run`, such as `--force-build`. Harbor is not
     started in the caller's folder, so a relative path in them or in `harbor_command` is not
-    one the caller would recognise: give whole paths. If Harbor
-    exits without starting a trial at all, it is started again after a pause. A trial that
-    started and then died is not: that may be the task's own doing, and is reported as it is.
+    one the caller would recognise: give whole paths.
+
+    What is tried again, and what is not:
+    - Harbor exits without starting a trial at all: started again after a pause, up to
+      `start_attempts` times. Nothing ran, so nothing can be hidden by trying again.
+    - A trial that started and then died: not tried again. That may be the task's own doing.
+    - A run that reaches `deadline_sec`: Harbor and everything it started is stopped
+      (gradelock.process), what it left running is removed (gradelock.leftovers), and it is
+      not tried again. It is no verdict.
+    - An interrupt: the same stopping and removing, and then the interrupt is raised again.
     """
     jobs = run_dir / "harbor"
     started_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    for attempt in range(1, START_ATTEMPTS + 1):
+    for attempt in range(1, start_attempts + 1):
         job = name if attempt == 1 else f"{name}-start{attempt}"
         started = time.monotonic()  # only the last attempt is timed: a pause is not the task being slow
         if (jobs / job).exists():
@@ -356,18 +378,16 @@ def run_solution(
             # Harbor loads `.env.local` from the folder it is started in, and in a CI job that folder is a
             # pull request's checkout. So it is started in an empty one that nobody else has written to.
             with tempfile.TemporaryDirectory(prefix="gradelock-harbor-") as empty:
-                done = subprocess.run(
-                    command, cwd=empty, capture_output=True, text=True, errors="replace", timeout=HARBOR_TIMEOUT_SEC
-                )
-        except subprocess.TimeoutExpired:
-            # ponytail: Harbor is stopped, but a container it started may live on. Removing it would
-            # mean knowing Harbor's own names for its containers; a person is told instead.
-            problem = f"Harbor did not finish within {HARBOR_TIMEOUT_SEC:.0f}s and was stopped"
-            return _failed(f"{problem}; check for a container left running", time.monotonic() - started)
+                ended = process.run(command, Path(empty), deadline_sec, STOP_GRACE_SEC)
         except (OSError, ValueError) as error:
             return _failed(f"Harbor could not be started: {error}", time.monotonic() - started, never_started=True)
-        seen = read_trial(jobs / job, time.monotonic() - started, done.stdout + done.stderr)
-        if not seen.never_started or attempt == START_ATTEMPTS:
+        except KeyboardInterrupt:
+            raise KeyboardInterrupt(f"Harbor was stopped; {leftovers.remove(jobs / job)}") from None
+        if ended.stopped:
+            seen = _stopped(ended, jobs / job, deadline_sec)
+            break
+        seen = read_trial(jobs / job, time.monotonic() - started, ended.output)
+        if not seen.never_started or attempt == start_attempts:
             break
         time.sleep(START_RETRY_PAUSE_SEC)
     return dataclasses.replace(seen, start_attempts=attempt, started_at=started_at)

@@ -6,15 +6,15 @@ import argparse
 import dataclasses
 import fnmatch
 import hashlib
-import itertools
 import json
 import shlex
 import sys
 import time
 import tomllib
-from collections.abc import Iterator
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from time import monotonic
 
 from gradelock import compare, context, evidence, harbor, meta, policy, records, replay, report
 from gradelock.cases import RETIRED, Case, CaseError, file_digest, load_cases, tree_digest
@@ -27,9 +27,12 @@ from gradelock.cli_common import (
     harbor_args,
     new_run_dir,
     not_negative,
+    seconds,
+    seconds_above_zero,
 )
 from gradelock.evidence import EvidencePolicy
 from gradelock.policy import Policy
+from gradelock.records import write_whole
 
 DEFAULT_CONFIRM = 2
 RESULTS_SCHEMA_VERSION = records.SCHEMA_VERSION
@@ -44,6 +47,8 @@ NO_POLICY = {
     "require_target_evidence": False,
     "require_context": False,
 }
+PARTIAL_RESULTS = "results.partial.json"  # never `results.json`: nothing that looks for a result finds it
+INTERRUPTED = "the run was interrupted before this case was judged"
 CONTRADICTIONS = (
     (
         "simulation",
@@ -122,9 +127,33 @@ def _evidence_policy(args: argparse.Namespace) -> EvidencePolicy:
     )
 
 
+@dataclass
+class _Spent:
+    """What one invocation has used of what it was given. The one thing here that changes as runs are made."""
+
+    ends: float | None  # on the monotonic clock: when --max-seconds runs out. None when there is no limit
+    runs: int = 0
+    harbor_starts: bool = True  # False once Harbor has failed to start a trial after every attempt
+
+
+def _allowance(args: argparse.Namespace, spent: _Spent) -> tuple[float, int]:
+    """How long the next Harbor run may take, and how often it may be started. BudgetExhausted when it may not be."""
+    spent.runs += 1
+    left = None if spent.ends is None else spent.ends - monotonic()
+    if (args.max_runs and spent.runs > args.max_runs) or (left is not None and left <= 0):
+        raise replay.BudgetExhausted
+    deadline = args.trial_timeout if left is None else min(args.trial_timeout, left)
+    # A harness that could not start a trial in three attempts is down. Trying every later run three times,
+    # with the pauses between, is measured at about 88 s a run for nothing.
+    return deadline, harbor.START_ATTEMPTS if spent.harbor_starts else 1
+
+
+TaskResults = tuple[dict[str, object], tuple[replay.CaseResult, ...]]
+
+
 def _replay_task(
-    args: argparse.Namespace, ref: str | None, task: str, cases: list[Case], run_dir: Path, made: Iterator[int]
-) -> tuple[dict[str, object], tuple[replay.CaseResult, ...]]:
+    args: argparse.Namespace, ref: str | None, task: str, cases: list[Case], run_dir: Path, spent: _Spent
+) -> TaskResults:
     """Replay one task's cases. Returns the digests of what was graded, and the results."""
     task_dir = replay.task_at(args.taskset, task, ref, run_dir / "tasks")
     if task_dir is None or not (task_dir / "instruction.md").is_file():
@@ -140,10 +169,13 @@ def _replay_task(
         return digests, tuple(replay.not_run(case, replay.UNSUPPORTED, reason) for case in cases)
 
     def run(solution_dir: Path, name: str) -> harbor.Observation:
-        if args.max_runs and next(made) > args.max_runs:
-            raise replay.BudgetExhausted
+        deadline, attempts = _allowance(args, spent)
         print(f"  running {name} ...", file=sys.stderr, flush=True)
-        return harbor.run_solution(task_dir, solution_dir, run_dir, name, args.harbor, harbor_args(args))
+        seen = harbor.run_solution(
+            task_dir, solution_dir, run_dir, name, args.harbor, harbor_args(args), deadline, attempts
+        )
+        spent.harbor_starts = spent.harbor_starts and not seen.never_started
+        return seen
 
     results = replay.replay_task(
         task_dir,
@@ -192,6 +224,8 @@ def _how_it_was_run(
             "confirm": args.confirm,
             "repeat": args.repeat,
             "max_runs": args.max_runs,
+            "max_seconds": args.max_seconds,
+            "trial_timeout_sec": args.trial_timeout,
             "runs_made": len(runs),
             # Of those, recordings a stand-in played back. A gate that means anything has none.
             "recorded_runs": sum(run.observation.recorded for run in runs),
@@ -230,11 +264,48 @@ def _to_replay(args: argparse.Namespace, ref: str | None) -> tuple[list[Case], l
     return discovered, selected, active, rules
 
 
+def _replay_tasks(
+    args: argparse.Namespace, ref: str | None, active: list[Case], run_dir: Path
+) -> tuple[dict[str, TaskResults], str]:
+    """Replay each task's cases in turn. Returns what each gave, and what an interrupt left, if there was one.
+
+    An interrupt ends the run. What was judged before it is kept. Every case of the task it struck, and
+    of the tasks after, is marked as not judged: a task's results are only ever whole.
+    """
+    spent = _Spent(ends=monotonic() + args.max_seconds if args.max_seconds else None)
+    tasks = sorted({case.task for case in active})
+    replayed: dict[str, TaskResults] = {}
+    for number, task in enumerate(tasks):
+        try:
+            replayed[task] = _replay_task(
+                args, ref, task, [case for case in active if case.task == task], run_dir, spent
+            )
+        except KeyboardInterrupt as stop:
+            for unjudged in tasks[number:]:
+                cases = [case for case in active if case.task == unjudged]
+                replayed[unjudged] = {}, tuple(replay.not_run(case, replay.SKIPPED, INTERRUPTED) for case in cases)
+            return replayed, str(stop) or "no Harbor run was being made"
+    return replayed, ""
+
+
+def _publish(run_dir: Path, record: dict[str, object]) -> tuple[Path, str, str]:
+    """Write the record whole or not at all. Returns its path, its text, and why it could not be written."""
+    target = run_dir / (PARTIAL_RESULTS if record.get("partial") else "results.json")
+    written = json.dumps(record, indent=1)
+    try:
+        run_dir.mkdir(parents=True, exist_ok=True)
+        write_whole(target, written)
+    except OSError as error:
+        return target, written, f"the results could not be written to {target}: {error}"
+    return target, written, ""
+
+
 def _run_replay(args: argparse.Namespace, ref: str | None) -> tuple[int, dict[str, object] | None, str]:
     """Replay the selected cases against the graders at one revision.
 
-    Returns the exit code, the record that was saved, and a Markdown report. When nothing
-    could be replayed the record is None, and no file has been written or announced.
+    Returns the exit code, the record that was saved, and a Markdown report. The record is
+    None when nothing could be replayed, when the run was interrupted, and when the record
+    could not be written: then no results file has been announced.
     """
     chosen = _to_replay(args, ref)
     if isinstance(chosen, str):
@@ -243,18 +314,15 @@ def _run_replay(args: argparse.Namespace, ref: str | None) -> tuple[int, dict[st
     today = date.today()
     started = time.time()
     run_dir = new_run_dir(args.runs_dir)
-    made = itertools.count(1)
-    replayed = {
-        task: _replay_task(args, ref, task, [case for case in active if case.task == task], run_dir, made)
-        for task in sorted({case.task for case in active})
-    }
+    replayed, interrupted = _replay_tasks(args, ref, active, run_dir)
     results = tuple(result for _, task_results in replayed.values() for result in task_results)
     coverage = policy.coverage(discovered, selected, results, today)
     unmet = policy.problems(rules, discovered, selected, results, today)
-    code = policy.exit_code(results, unmet)
+    code = replay.EXIT_UNDETERMINED if interrupted else policy.exit_code(results, unmet)
     finished = time.time()
     record = {
         "schema_version": RESULTS_SCHEMA_VERSION,
+        **({"partial": True, "interrupted": interrupted} if interrupted else {}),
         "started_at": _utc(started),
         "finished_at": _utc(finished),
         "duration_sec": round(finished - started, 1),
@@ -268,19 +336,22 @@ def _run_replay(args: argparse.Namespace, ref: str | None) -> tuple[int, dict[st
             {**dataclasses.asdict(result), "distribution": replay.distribution(result.runs)} for result in results
         ],
     }
-    run_dir.mkdir(parents=True, exist_ok=True)
-    written = json.dumps(record, indent=1)
-    (run_dir / "results.json").write_text(written)
-    rules = _evidence_policy(args)
-    print(report.render(results, coverage, unmet, rules))
+    target, written, unwritten = _publish(run_dir, record)
+    evidence_rules = _evidence_policy(args)
+    print(report.render(results, coverage, unmet, evidence_rules))
     by_tag = [task for task, (digests, _) in replayed.items() if digests.get("docker_image_pinned") is False]
     if by_tag and not args.build:  # with --build the image is built here, and the one named is not used
         names = "1 task names its image" if len(by_tag) == 1 else f"{len(by_tag)} tasks name their image"
         print(f"note: {names} by tag, not by digest. If a tag is moved to another image, nothing here can tell.")
-    print(f"results: {run_dir / 'results.json'}")
+    if unwritten:
+        return fail(unwritten), None, ""
+    if interrupted:
+        kept = f"What was judged before that is in {target}, marked partial: nothing reads it as a result"
+        return fail(f"interrupted before it finished: no verdict. {interrupted}. {kept}"), None, ""
+    print(f"results: {target}")
     title = f"Gradelock replay at {ref}" if ref else "Gradelock replay"
     # What is handed on is what the file holds, read back: the same record whether it is compared now or later.
-    return code, json.loads(written), report.markdown(title, results, coverage, unmet, code, rules)
+    return code, json.loads(written), report.markdown(title, results, coverage, unmet, code, evidence_rules)
 
 
 def _replay(args: argparse.Namespace) -> int:
@@ -301,9 +372,11 @@ def _records_to_compare(args: argparse.Namespace) -> tuple[object, object] | int
         return fail("give a cases folder with --taskset and --base, or give --base-results and --head-results")
     print(f"base: the graders at {args.base}")
     _, base, _ = _run_replay(args, args.base)
+    if base is None:  # nothing to compare the head with, and an interrupt means stop
+        return EXIT_USAGE_ERROR
     print(f"\nhead: the graders {'at ' + args.head if args.head else 'in the working tree'}")
     _, head, _ = _run_replay(args, args.head)
-    if base is None or head is None:
+    if head is None:
         return EXIT_USAGE_ERROR
     return base, head
 
@@ -336,7 +409,7 @@ def _compare(args: argparse.Namespace) -> int:
         "head_failures": list(compare.head_failures(changes)),
         "changes": [dataclasses.asdict(change) for change in changes],
     }
-    output.write_text(json.dumps(comparison, indent=1))
+    write_whole(output, json.dumps(comparison, indent=1))
     print("\n" + report.render_comparison(changes, counts, remarks, unmet))
     print(f"comparison: {output}")
     title = "Gradelock: base against head"
@@ -360,6 +433,23 @@ def _add_replay_options(command: argparse.ArgumentParser) -> None:
         type=not_negative,
         default=0,
         help="stop starting Harbor runs after this many (default: no limit)",
+    )
+    command.add_argument(
+        "--max-seconds",
+        type=seconds,
+        default=0,
+        metavar="SECONDS",
+        help="start no Harbor run once this much time has gone by, and give the one running then only what is "
+        "left of it. Cases not reached are not judged, and the run exits 2 (default: no limit)",
+    )
+    command.add_argument(
+        "--trial-timeout",
+        type=seconds_above_zero,
+        default=harbor.HARBOR_TIMEOUT_SEC,
+        metavar="SECONDS",
+        help="stop a Harbor run that has not finished after this long. Harbor is asked to stop, so that it takes "
+        "its containers down, and is killed if it has not within a minute; containers it leaves are removed. "
+        f"Such a run is no verdict (default: {harbor.HARBOR_TIMEOUT_SEC:.0f})",
     )
     command.add_argument(
         "--allow-reward-only",

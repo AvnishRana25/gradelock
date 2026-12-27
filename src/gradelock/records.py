@@ -11,6 +11,7 @@ recorded", never "different": the functions here answer None for it.
 from __future__ import annotations
 
 import json
+import os
 import re
 from collections import Counter
 from collections.abc import Mapping
@@ -84,6 +85,11 @@ def check(record: object, name: str = "the") -> Mapping[str, object]:
         raise RecordError(
             f"{name} record has results schema {version!r}; this version reads schema {readable}. Replay it again"
         )
+    if record.get("partial"):
+        raise RecordError(
+            f"{name} record is marked partial: the run that wrote it was interrupted, so it is not a result. "
+            "Replay it again"
+        )
     try:
         rows = record["results"]
         harbor, execution = _table(record["harbor"], "harbor"), _table(record["execution"], "execution")
@@ -111,6 +117,20 @@ def check(record: object, name: str = "the") -> Mapping[str, object]:
     except RecordError as error:
         raise RecordError(f"{name} record cannot be used: {error}") from error
     return record
+
+
+def write_whole(path: Path, text: str) -> None:
+    """Write a file so that it is there whole or not at all. A reader never finds half a record.
+
+    It is written beside the target and then renamed over it, which is one step for the file
+    system. If the disk fills up or the program is stopped half way, the target is as it was.
+    """
+    beside = path.with_name(f".{path.name}.{os.getpid()}.writing")
+    try:
+        beside.write_text(text)
+        os.replace(beside, path)
+    finally:
+        beside.unlink(missing_ok=True)
 
 
 def load(path: Path, name: str = "the") -> Mapping[str, object]:
