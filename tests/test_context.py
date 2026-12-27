@@ -471,7 +471,7 @@ def test_between_two_records_another_architecture_is_noted_and_refused_when_stri
     ids=["a table named like a setting", "a key that only differs in its punctuation"],
 )
 def test_a_setting_cannot_hide_behind_another_that_would_share_its_name(tmp_path: Path, extra: str) -> None:
-    """Seen in review: the second setting took the first one's name, so a raised memory limit read as unchanged."""
+    """Regression: the second setting took the first one's name, so a raised memory limit read as unchanged."""
     raised = TASK_TOML.replace("memory_mb = 256", "memory_mb = 99999")
     if "[environment]" in extra:
         raised, extra = raised.replace("memory_mb = 99999", 'memory_mb = 99999\n"memory.mb" = 256'), ""
@@ -499,7 +499,7 @@ def test_two_settings_that_still_share_a_name_make_the_context_unknown(tmp_path:
     ids=["punctuation in a key", "a table named like a setting", "a table called toml", "two lists", "two env tables"],
 )
 def test_two_different_settings_are_never_recorded_as_the_same_one(tmp_path: Path, one: str, other: str) -> None:
-    """Seen in review: `memory_mb`, `"memory.mb"` and `[environment_memory] mb` were all recorded under one
+    """Regression: `memory_mb`, `"memory.mb"` and `[environment_memory] mb` were all recorded under one
     name. Harbor ignores a key it does not know, so a limit could be renamed away and read as unchanged."""
     (tmp_path / "task.toml").write_text(one)
     before = context.settings(tmp_path)
@@ -509,7 +509,7 @@ def test_two_different_settings_are_never_recorded_as_the_same_one(tmp_path: Pat
 
 
 def test_nothing_called_env_and_no_login_is_ever_copied(tmp_path: Path) -> None:
-    """Seen in review: a top-level [env] table, an env written as text and a login in an image name were copied."""
+    """Regression: a top-level [env] table, an env written as text and a login in an image name were copied."""
     (tmp_path / "task.toml").write_text(
         TASK_TOML.replace("memory_mb = 256", f'memory_mb = 256\nenv = "TOKEN={SECRET}"')
         + f'docker_image = "https://user:{SECRET}@example.test/img:1"\n\n[env]\nAPI_KEY = "{SECRET}"\n'
@@ -534,7 +534,7 @@ def test_nothing_called_env_and_no_login_is_ever_copied(tmp_path: Path) -> None:
     ],
 )
 def test_a_setting_that_looks_like_a_secret_is_kept_as_a_digest(tmp_path: Path, line: str, name: str) -> None:
-    """Seen in review: a value under a key called password, and a token in a URL, were copied as they are."""
+    """Regression: a value under a key called password, and a token in a URL, were copied as they are."""
     (tmp_path / "task.toml").write_text(TASK_TOML.replace("memory_mb = 256", f"memory_mb = 256\n{line}"))
     (tmp_path / "other").mkdir()
     (tmp_path / "other" / "task.toml").write_text(
@@ -551,7 +551,7 @@ def test_a_setting_that_looks_like_a_secret_is_kept_as_a_digest(tmp_path: Path, 
 def test_a_setting_that_is_not_one_plain_line_is_kept_as_a_digest(
     make_task: Callable, make_case: Callable, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Seen in review: a value with a line separator in it was recorded once, and then the case could not be
+    """Regression: a value with a line separator in it was recorded once, and then the case could not be
     written again."""
     taskset = make_task()
     cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset)
@@ -575,7 +575,7 @@ def test_a_setting_that_is_not_one_plain_line_is_kept_as_a_digest(
 def test_a_secret_named_only_by_its_table_or_carried_after_a_hash_is_kept_as_a_digest(
     tmp_path: Path, line: str, name: str
 ) -> None:
-    """Seen in review: only the key was looked at, never the table it sits in, and only `?`, never `#`."""
+    """Regression: only the key was looked at, never the table it sits in, and only `?`, never `#`."""
     (tmp_path / "task.toml").write_text(
         f"{TASK_TOML}\n{line}\n"
         if line.startswith("[")
@@ -599,7 +599,7 @@ def test_a_secret_named_only_by_its_table_or_carried_after_a_hash_is_kept_as_a_d
 def test_no_setting_can_be_written_to_pass_for_the_record_of_another(
     tmp_path: Path, real: str, made_to_look_like_it: str
 ) -> None:
-    """Seen in review: a login was kept as `mirror_sha256`, and a task that set a key of that very name to
+    """Regression: a login was kept as `mirror_sha256`, and a task that set a key of that very name to
     the digest was recorded just the same, so taking the login away showed no change."""
     (tmp_path / "task.toml").write_text(TASK_TOML.replace("memory_mb = 256", f"memory_mb = 256\n{real}"))
     before = context.settings(tmp_path)

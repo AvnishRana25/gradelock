@@ -333,7 +333,7 @@ def test_the_actions_defaults_are_the_settings_the_written_out_workflow_has() ->
 
 @pytest.mark.parametrize("workflow", [WORKFLOW, BASIC], ids=[ADVANCED_FILE.name, BASIC_FILE.name])
 def test_the_replay_waits_on_no_other_job_so_none_can_be_broken_to_get_it_skipped(workflow: dict) -> None:
-    """Seen in review: a skipped job satisfies a required check, and a pull request can make an earlier job fail
+    """Regression: a skipped job satisfies a required check, and a pull request can make an earlier job fail
     (a file name too long to check out). There is no earlier job now: the gate decides for itself whether the
     change is relevant. Not executed here: this reads how the job is declared."""
     (job,) = workflow["jobs"].values()
@@ -344,7 +344,7 @@ def test_the_replay_waits_on_no_other_job_so_none_can_be_broken_to_get_it_skippe
 
 @pytest.mark.parametrize("steps", WRITTEN_OUT.values(), ids=WRITTEN_OUT)
 def test_the_pull_request_does_not_choose_the_version_of_uv(steps: list[dict]) -> None:
-    """Seen in review, and not executed here: with no version given, the action that installs uv looks for
+    """Not executed here: with no version given, the action that installs uv looks for
     one in the checkout's own `uv.toml` and `pyproject.toml` (its README, read on 26 Dec 2026)."""
     version = setup_uv(steps)["with"]["version"]
 
@@ -366,7 +366,7 @@ def test_the_action_that_installs_uv_keeps_its_cache_outside_the_checkout(steps:
 
 
 def test_installing_gradelock_reads_no_configuration_from_the_pull_request(tmp_path: Path, wheel: Path) -> None:
-    """Seen in review: uv read a `uv.toml` from the checkout, and one that names its own package index and
+    """Regression: uv read a `uv.toml` from the checkout, and one that names its own package index and
     build tools replaces Gradelock itself. The step is run here as written, beside a `uv.toml` that uv
     cannot even parse: it must never be opened."""
     checkout, runner = tmp_path / "checkout", tmp_path / "runner"
@@ -528,7 +528,7 @@ def test_a_lock_file_that_does_not_list_the_cases_stops_the_job_before_any_repla
 
 @pytest.mark.parametrize("name", ["ini-merge", "-n", "-e", "tâche"])
 def test_a_new_task_with_no_case_fails(benchmark: Callable, tmp_path: Path, name: str) -> None:
-    """Whatever it is called. Seen in review: a task folder named -n was swallowed by `echo` and needed no case."""
+    """Whatever it is called. Regression: a task folder named -n was swallowed by `echo` and needed no case."""
     repo = benchmark()
     new_task = demo.EXAMPLES / "tasks" / "ini-merge"
     pull_request(repo, lambda repo: shutil.copytree(new_task, repo / "tasks" / name))
@@ -542,7 +542,7 @@ def test_a_new_task_with_no_case_fails(benchmark: Callable, tmp_path: Path, name
 
 
 def test_a_task_that_is_renamed_is_a_new_task_and_needs_a_case(benchmark: Callable, tmp_path: Path) -> None:
-    """Seen in review: git reports a moved folder as a rename, and nothing was 'added'."""
+    """Regression: git reports a moved folder as a rename, and nothing was 'added'."""
     uncovered = demo.EXAMPLES / "tasks" / "ini-merge"
     repo = benchmark(prepare=lambda repo: shutil.copytree(uncovered, repo / "tasks" / "old-name"))
     pull_request(repo, lambda repo: shutil.move(repo / "tasks" / "old-name", repo / "tasks" / "new-name"))
@@ -705,7 +705,7 @@ def test_a_pull_request_that_touches_no_task_and_no_case_skips_the_replay(benchm
 def test_a_task_folder_named_across_two_lines_cannot_pass_for_two_tasks_that_have_cases(
     benchmark: Callable, tmp_path: Path
 ) -> None:
-    """Seen in review: the names are written one to a line, so a folder called `csv-dedupe<line break>csv-dedupe`
+    """Regression: the names are written one to a line, so a folder called `csv-dedupe<line break>csv-dedupe`
     read as a task that already has cases, and the new task needed none."""
     repo = benchmark()
     new_task = demo.EXAMPLES / "tasks" / "ini-merge"
@@ -718,7 +718,7 @@ def test_a_task_folder_named_across_two_lines_cannot_pass_for_two_tasks_that_hav
 
 
 def test_a_folder_that_takes_the_place_of_a_file_is_a_new_task(benchmark: Callable, tmp_path: Path) -> None:
-    """Seen in review: the base branch had something of that name, which was all that was asked."""
+    """Regression: the base branch had something of that name, which was all that was asked."""
     repo = benchmark(prepare=lambda repo: (repo / "tasks" / "later").write_text("soon\n"))
 
     def replace(repo: Path) -> None:
@@ -744,7 +744,7 @@ def test_a_file_added_beside_the_task_folders_is_not_a_task(benchmark: Callable,
 
 
 def test_a_task_brought_in_as_a_link_is_a_new_task(benchmark: Callable, tmp_path: Path) -> None:
-    """Seen in review: git lists a link as one name under tasks/, which had just been ruled 'a file, not a task'."""
+    """Regression: git lists a link as one name under tasks/, which had just been ruled 'a file, not a task'."""
     repo = benchmark()
 
     def link(repo: Path) -> None:

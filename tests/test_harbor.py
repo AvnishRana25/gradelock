@@ -470,7 +470,7 @@ def test_a_failure_in_a_test_the_reference_never_ran_is_not_a_rejection() -> Non
 
 
 def test_a_test_reported_as_both_failed_and_passed_is_evidence_of_neither_verdict() -> None:
-    """Seen in review: the failure was believed, and a rejection rested on it; the same test skipped showed nothing.
+    """Regression: the failure was believed, and a rejection rested on it; the same test skipped showed nothing.
 
     A report that contradicts itself is never worth more than one that says a test did not run.
     """
@@ -862,7 +862,7 @@ def test_a_task_that_can_reach_the_host_is_pointed_out(make_task: Callable) -> N
 def test_harbor_is_started_in_an_empty_folder_and_never_where_gradelock_was_run(
     make_task: Callable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Seen in review: Harbor loads `.env.local` from the folder it is started in. In a CI job that folder is
+    """Regression: Harbor loads `.env.local` from the folder it is started in. In a CI job that folder is
     the pull request's checkout, and a DOCKER_CONFIG set there points Docker at the pull request's own plugins."""
     task_dir = make_task() / "tasks" / TASK_NAME
     stand_in = tmp_path / "where.py"

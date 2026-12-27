@@ -1001,7 +1001,7 @@ def test_cases_new_says_which_of_its_two_files_is_missing(
 def test_cases_lock_check_notices_a_lock_that_no_longer_matches_the_cases(
     make_task: Callable, make_case: Callable, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Seen in review: one change empties the lock, the next deletes the cases, and both checks pass."""
+    """Regression: one change empties the lock, the next deletes the cases, and both checks pass."""
     taskset = make_task()
     cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset)
     lock = cases_dir / "gradelock.lock.json"
@@ -1187,7 +1187,7 @@ def test_a_results_file_someone_emptied_is_refused_by_compare(
 def test_an_error_message_never_starts_a_line_of_its_own_making(
     make_task: Callable, make_case: Callable, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Seen in review: a key in a case file was printed raw, and a CI runner obeys a line that starts with ::error::"""
+    """Regression: a key in a case file was printed raw, and a CI runner obeys a line that starts with ::error::"""
     cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, make_task())
     case_file = cases_dir / TASK_NAME / "only-a" / "case.toml"
     case_file.write_text(case_file.read_text() + '\n[context]\n"x\\n::error::forged\\u001b[2J" = 1\n')
@@ -1201,7 +1201,7 @@ def test_an_error_message_never_starts_a_line_of_its_own_making(
 def test_a_review_shows_every_test_it_signs_for_and_the_run_settings_it_records(
     make_task: Callable, make_case: Callable, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Seen in review: a long list of test names was cut without a mark, and the run settings were not shown."""
+    """Regression: a long list of test names was cut without a mark, and the run settings were not shown."""
     taskset = make_task()
     cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset, status="proposed")
     case_file = cases_dir / TASK_NAME / "only-a" / "case.toml"

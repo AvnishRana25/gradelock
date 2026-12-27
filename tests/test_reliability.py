@@ -228,7 +228,7 @@ def test_an_interrupt_during_a_trial_stops_harbor_and_says_what_it_left(
 def test_a_second_interrupt_while_containers_are_being_removed_says_they_may_still_be_running(
     make_task: Callable, tmp_path: Path, docker: Callable, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Seen in review: the second interrupt carried no words, and the record then said that no Harbor run was
+    """Regression: the second interrupt carried no words, and the record then said that no Harbor run was
     being made, with the first run's containers still up."""
     docker({PROJECT: ["c1"]})
     task_dir = make_task() / "tasks" / TASK_NAME

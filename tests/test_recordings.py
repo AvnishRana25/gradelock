@@ -92,7 +92,7 @@ def test_a_recording_gives_no_verdict_and_nothing_is_judged_behind_a_recorded_co
 
 
 def test_three_fresh_rejections_behind_a_control_that_was_only_played_back_are_no_finding(replayed: Callable) -> None:
-    """Seen in review: the control was a recording, three trials run now rejected the case, and the run exited 1."""
+    """Regression: the control was a recording, three trials run now rejected the case, and the run exited 1."""
     _, (reference, result) = replayed("valid", [REJECTED] * 3, reference_runs=(PLAYED_ACCEPT,))
 
     assert (reference.outcome, result.status) == (replay.INCONCLUSIVE, replay.UNDETERMINED)
@@ -131,7 +131,7 @@ def test_fresh_trials_are_counted_one_each_and_confirm_what_they_agree_on(replay
 
 
 def test_a_fix_needs_two_fresh_trials_for_replay_and_for_resolve_alike(replayed: Callable) -> None:
-    """Seen in review: one fresh trial and one recording made `fixed`, confirmed, and `cases resolve` said no."""
+    """Regression: one fresh trial and one recording made `fixed`, confirmed, and `cases resolve` said no."""
     for rules, status in ((evidence.DEFAULT, replay.UNDETERMINED), (SIMULATION, replay.FIXED)):
         loaded, (_, result) = replayed(
             "invalid", [REJECTED, PLAYED_REJECT], confirm=1, rules=rules, known_defect=DEFECT
@@ -265,7 +265,7 @@ def test_a_simulation_says_so_on_its_first_line_and_in_its_record(
 def test_a_simulation_in_which_every_trial_was_run_now_is_not_called_one(
     make_task: Callable, make_case: Callable, replay_args: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Seen in review: with no recording played, the report still said nothing below was evidence."""
+    """Regression: with no recording played, the report still said nothing below was evidence."""
     taskset = make_task()
     cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset)
 
@@ -283,7 +283,7 @@ def test_a_simulation_in_which_every_trial_was_run_now_is_not_called_one(
 def test_compare_refuses_two_simulations_unless_it_is_asked_for_one(
     simulated: list[Path], capsys: pytest.CaptureFixture[str], flags: list[str]
 ) -> None:
-    """Seen in review: `compare --ci` exited 1, "4 regressions", on records with no trial in them."""
+    """Regression: `compare --ci` exited 1, "4 regressions", on records with no trial in them."""
     base, head = simulated
 
     code = main(["compare", "--base-results", str(base), "--head-results", str(head), *flags])
@@ -342,7 +342,7 @@ def test_a_record_from_before_runs_said_what_they_were_is_not_vouched_for(capsys
 def test_compare_of_saved_records_refuses_an_option_that_only_a_replay_can_obey(
     simulated: list[Path], capsys: pytest.CaptureFixture[str], flag: str
 ) -> None:
-    """Seen in review: every replay option was accepted with saved records, and ignored."""
+    """Regression: every replay option was accepted with saved records, and ignored."""
     base, head = simulated
 
     code = main(["compare", "--base-results", str(base), "--head-results", str(head), "--simulation", flag])
@@ -403,7 +403,7 @@ def _a_row_whose_counts_are_not_numbers(record: dict) -> None:
 
 
 def _no_runs_listed(record: dict) -> None:
-    """Seen in review: with `runs` gone from every row, nothing was left to count, and no count was checked."""
+    """Regression: with `runs` gone from every row, nothing was left to count, and no count was checked."""
     for row in record["results"]:
         del row["runs"]
 
@@ -427,7 +427,7 @@ EDITS = [
 def test_a_record_edited_to_hide_its_recordings_is_refused(
     simulated: list[Path], tmp_path: Path, capsys: pytest.CaptureFixture[str], edit: Callable[[dict], None]
 ) -> None:
-    """Seen in review: with `recorded_runs` set to 0 and nothing else changed, `compare --ci` exited 0, "fixed 4"."""
+    """Regression: with `recorded_runs` set to 0 and nothing else changed, `compare --ci` exited 0, "fixed 4"."""
     record = json.loads(simulated[1].read_text())
     assert records.check(record) is record
     edit(record)
@@ -446,7 +446,7 @@ def test_a_record_edited_to_hide_its_recordings_is_refused(
 def test_a_defect_is_never_closed_on_runs_that_do_not_say_they_were_trials(
     make_task: Callable, make_case: Callable, plays_back: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Seen in review: with the mark deleted from a simulated record's runs, `cases resolve` exited 0."""
+    """Regression: with the mark deleted from a simulated record's runs, `cases resolve` exited 0."""
     taskset = make_task(grader=GRADE_ONLY_A)
     cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset, known_defect=DEFECT)
     (taskset / "tasks" / TASK_NAME / "tests" / "test.sh").write_text(GRADE_BOTH_FILES)  # the grader is fixed
@@ -510,7 +510,7 @@ def test_a_bare_reward_is_believed_only_where_that_was_asked_for_and_never_as_a_
     code: int,
     outcome: str,
 ) -> None:
-    """Seen in review: with complete reports required, no report at all passed where one skipped test did not."""
+    """Regression: with complete reports required, no report at all passed where one skipped test did not."""
     taskset = make_task()
     cases_dir = make_case("good", "valid", SOLVE_BOTH_FILES, taskset)
     runs = tmp_path / "runs"

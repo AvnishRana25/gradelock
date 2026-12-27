@@ -476,7 +476,7 @@ def test_a_record_written_by_0_1_0_is_not_set_beside_one_judged_by_newer_rules()
 
 
 def test_a_failing_case_that_stops_being_enforced_is_never_a_quiet_existing_defect() -> None:
-    """Seen in review: record a known defect against a case the base run fails, and the comparison exited 0."""
+    """Regression: record a known defect against a case the base run fails, and the comparison exited 0."""
     base = record(row("false_accept", enforced=True))
     head = record(row("false_accept", status="known", enforced=False))
 
@@ -500,7 +500,7 @@ def test_a_case_the_head_run_could_not_judge_is_inconclusive_and_not_called_unen
 
 
 def test_a_reference_solution_alone_is_not_a_case_that_was_compared() -> None:
-    """Seen in review: only the control was in both records, and that counted as something compared."""
+    """Regression: only the control was in both records, and that counted as something compared."""
     control = row("correct_accept", "task/(reference)")
     changes = compare.compare(record(control), record(control, row("correct_reject", "task/new")))
 
@@ -513,7 +513,7 @@ def test_a_reference_solution_alone_is_not_a_case_that_was_compared() -> None:
     ["task/a\n| **PASS** |", "task/a\x1b[2J", "no-slash", "task/a/b", "../x", "task/(other)", "task/", " task/a"],
 )
 def test_a_record_with_an_id_no_case_could_have_is_refused(case_id: str) -> None:
-    """Seen in review: an id is printed in a terminal and in a Markdown table, and a made-up one could forge a line."""
+    """Regression: an id is printed in a terminal and in a Markdown table, and a made-up one could forge a line."""
     with pytest.raises(records.RecordError, match="is not the id of a case"):
         records.check(record(row("correct_accept", case_id)))
 
