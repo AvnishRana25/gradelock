@@ -30,7 +30,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from gradelock import compare, harbor, meta, playback, replay
+from gradelock import compare, harbor, meta, playback, records, replay
 from gradelock.cases import INVALID, load_cases, tree_digest
 from gradelock.cli_replay import PARTIAL_RESULTS
 
@@ -346,7 +346,7 @@ def _save_recordings(out: Path, tasks: Sequence[str]) -> None:
         "host": meta.host(),
         "trials": dict(sorted({**earlier, **new}.items())),
     }
-    RECORDINGS.write_text(json.dumps(record, indent=1) + "\n")
+    records.write_whole(RECORDINGS, json.dumps(record, indent=1) + "\n")
     made = len(list((out / "runs").glob("*/*/harbor/*/*/result.json")))
     left_out = f"; {made - len(new)} left out (a failed trial, or a second trial of the same solution)" * (
         made > len(new)
