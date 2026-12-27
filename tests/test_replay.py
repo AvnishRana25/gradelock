@@ -481,27 +481,12 @@ def test_full_marks_with_no_test_report_are_no_verdict_unless_a_bare_reward_is_a
 
 PLAYED_ACCEPT = dataclasses.replace(ACCEPTED, recorded=True)  # what a stand-in for Harbor plays back
 PLAYED_REJECT = dataclasses.replace(REJECTED, recorded=True)
-FRESH_ONLY = EvidencePolicy(recordings=evidence.REFUSED)
 SIMULATION = EvidencePolicy(recordings=evidence.SIMULATED)
 
 
-def test_a_recording_is_one_observation_however_often_it_is_played_back(replayed: Callable) -> None:
+def test_a_recording_played_back_is_no_verdict_and_says_how_to_demonstrate_with_one(replayed: Callable) -> None:
     """The audited hole: a wrong verdict was 'confirmed' by playing the one recording of it a second time."""
-    (reference, result), calls = replayed("valid", [PLAYED_REJECT], reference_runs=(PLAYED_ACCEPT,))
-
-    assert (reference.outcome, reference.independent, reference.confirmed) == (replay.CORRECT_ACCEPT, 1, True)
-    assert calls.count("the-case") == 1 + CONFIRM
-    assert (result.outcome, result.status) == (replay.INCONCLUSIVE, replay.UNDETERMINED)
-    assert [run.verdict for run in result.runs] == [harbor.REJECT, harbor.UNDETERMINED, harbor.UNDETERMINED]
-    assert [run.evidence for run in result.runs[1:]] == [harbor.PLAYED_AGAIN] * 2
-    assert "1 of the 2 runs needed gave a verdict (reject)" in result.reason
-    assert "the same recording played back again" in result.reason
-    assert (result.independent, result.confirmed) == (0, False)
-    assert replay.exit_code([reference, result]) == replay.EXIT_UNDETERMINED
-
-
-def test_where_fresh_trials_are_required_a_recording_is_no_verdict_at_all(replayed: Callable) -> None:
-    (reference, result), calls = replayed("invalid", [PLAYED_REJECT], reference_runs=(PLAYED_ACCEPT,), rules=FRESH_ONLY)
+    (reference, result), calls = replayed("invalid", [PLAYED_REJECT], reference_runs=(PLAYED_ACCEPT,))
 
     assert (reference.outcome, reference.status) == (replay.INCONCLUSIVE, replay.UNDETERMINED)
     assert {run.evidence for run in reference.runs} == {harbor.RECORDING_REFUSED}
@@ -516,30 +501,23 @@ def test_a_declared_simulation_counts_each_playback_and_never_calls_the_result_c
 
     assert (result.outcome, result.status) == (replay.FALSE_REJECT, replay.FAIL)  # what the demo shows
     assert calls.count("the-case") == 1 + CONFIRM
-    assert (result.independent, result.confirmed) == (1, False)  # three playbacks of one trial
-    assert (reference.independent, reference.confirmed) == (1, True)
+    assert (result.independent, result.confirmed) == (0, False)  # three playbacks, and no trial among them
+    assert (reference.independent, reference.confirmed) == (0, False)
     assert replay.distribution(result.runs)["recorded"] == 3 and replay.distribution(result.runs)["fresh"] == 0
 
 
 def test_a_wrong_verdict_shown_by_fresh_trials_is_confirmed_by_them(replayed: Callable) -> None:
-    (reference, result), _ = replayed("valid", [REJECTED], rules=FRESH_ONLY)
+    (reference, result), _ = replayed("valid", [REJECTED])
 
     assert (result.outcome, result.status) == (replay.FALSE_REJECT, replay.FAIL)
     assert (result.independent, result.confirmed) == (3, True)
     assert (reference.independent, reference.confirmed) == (1, True)
 
 
-def test_one_fresh_trial_and_one_recording_that_agree_are_two_observations(replayed: Callable) -> None:
-    (_, result), _ = replayed("valid", [REJECTED, PLAYED_REJECT, PLAYED_REJECT])
-
-    assert [run.verdict for run in result.runs] == [harbor.REJECT, harbor.REJECT, harbor.UNDETERMINED]
-    assert (result.outcome, result.independent, result.confirmed) == (replay.FALSE_REJECT, 2, True)
-
-
 def test_a_run_that_gave_no_verdict_is_not_rewritten_because_it_was_played_back(replayed: Callable) -> None:
     played_failure = dataclasses.replace(BROKEN, recorded=True)
 
-    (reference, _), _ = replayed("valid", [ACCEPTED], reference_runs=(played_failure,), rules=FRESH_ONLY)
+    (reference, _), _ = replayed("valid", [ACCEPTED], reference_runs=(played_failure,))
 
     assert reference.outcome == replay.INFRA_FAILURE
     assert {run.evidence for run in reference.runs} == {harbor.INFRASTRUCTURE_FAILURE}

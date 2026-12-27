@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from gradelock import context, expectation, harbor, records, replay
+from gradelock import context, expectation, records, replay
 from gradelock.cases import CURRENT, INVALID, PROPOSED, RETIRED, REVIEWED, SYNTHETIC, VALID, Case
 
 LOCK_SCHEMA_VERSION = 1
@@ -130,7 +130,7 @@ def _reviewed(case: Case) -> bool:
 
 
 def _unconfirmed_finding(result: replay.CaseResult) -> bool:
-    """A verdict against the case's claim was seen, and separate observations did not confirm it."""
+    """A verdict against the claim was seen, and trials run now did not confirm it. The reference counts too."""
     against = replay.OPPOSITE.get(result.expected)
     seen = any(run.verdict == against for run in result.runs)
     return seen and not (result.outcome in replay.WRONG and result.confirmed)
@@ -165,10 +165,10 @@ def coverage(
         ),
         "fresh_runs": sum(not run.observation.recorded for run in runs),
         "recorded_runs": sum(run.observation.recorded for run in runs),
-        "infrastructure_failures": sum(run.evidence == harbor.INFRASTRUCTURE_FAILURE for run in runs),
-        # Verdicts that as many separate observations stand behind as they needed. See replay.CaseResult.
+        "infrastructure_failures": sum(replay.infrastructure_failed(run) for run in runs),
+        # Verdicts that as many trials run now stand behind as they needed. See replay.CaseResult.
         "independent_confirmations": sum(result.confirmed for result in results),
-        "unconfirmed_findings": sum(_unconfirmed_finding(result) for result in judged),
+        "unconfirmed_findings": sum(_unconfirmed_finding(result) for result in results),
     }
 
 
@@ -278,7 +278,7 @@ def problems(
         made = counts["recorded_runs"] + counts["fresh_runs"]
         found.append(
             f"fresh trials are required, and {counts['recorded_runs']} of the {made} runs were recordings played "
-            "back: a recording shows what a grader did once, not what it does now"
+            "back: a recording shows what a grader did once, not what it does now (a demonstration says --simulation)"
         )
     unreviewed = [case.id for case in active if not _reviewed(case)]
     if policy.require_reviewed and unreviewed:

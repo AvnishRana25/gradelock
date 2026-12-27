@@ -169,8 +169,16 @@ def _evidence_scenario(out: Path, tasks: Sequence[str], run_options: Sequence[st
 
 
 def _comparison(
-    out: Path, base: str, head: str, title: str, shows: str, changes: Mapping[str, str], expected_exit: int
+    out: Path,
+    base: str,
+    head: str,
+    title: str,
+    shows: str,
+    changes: Mapping[str, str],
+    expected_exit: int,
+    simulation: Sequence[str],
 ) -> Scenario:
+    """Two records set side by side. `simulation` is `--simulation` when they were made from recordings."""
     output = out / f"comparison-{base}-to-{head}.json"
     arguments = (
         "compare",
@@ -180,11 +188,12 @@ def _comparison(
         str(_results_file(out / "runs" / head)),
         "--output",
         str(output),
+        *simulation,
     )
     return Scenario(title, shows, arguments, expected_exit, changes, output)
 
 
-def _comparison_scenario(out: Path, tasks: Sequence[str], base: str, head: str) -> Scenario:
+def _comparison_scenario(out: Path, tasks: Sequence[str], base: str, head: str, simulation: Sequence[str]) -> Scenario:
     expected_exit, shows = COMPARISONS[base, head]
     # A grader only one task has was replayed on that task alone. The other tasks' cases are new to the head record.
     compared = tasks_with(base, tasks)[:1] if base in EXTRA_VARIANTS else tasks
@@ -192,18 +201,18 @@ def _comparison_scenario(out: Path, tasks: Sequence[str], base: str, head: str) 
         **dict.fromkeys(expected_outcomes(head, tasks), compare.ADDED),
         **_written_down(compared, "changes", f"{base}-to-{head}"),
     }
-    return _comparison(out, base, head, f"{base} grader against {head} grader", shows, changes, expected_exit)
+    title = f"{base} grader against {head} grader"
+    return _comparison(out, base, head, title, shows, changes, expected_exit, simulation)
 
 
-def _incompatible_scenario(out: Path, tasks: Sequence[str]) -> Scenario:
+def _incompatible_scenario(out: Path, tasks: Sequence[str], simulation: Sequence[str]) -> Scenario:
     changes = dict.fromkeys(expected_outcomes(SOUND, tasks), compare.INCOMPATIBLE)
     shows = (
         "Two runs of the same grader, judged under different evidence rules. No pair of verdicts is set side by "
         "side, and a comparison that compared nothing is never a pass."
     )
-    return _comparison(
-        out, SOUND, STRICT_EVIDENCE, "two runs that cannot be compared", shows, changes, EXIT_NOTHING_COMPARED
-    )
+    title = "two runs that cannot be compared"
+    return _comparison(out, SOUND, STRICT_EVIDENCE, title, shows, changes, EXIT_NOTHING_COMPARED, simulation)
 
 
 def _edited_scenario(out: Path, tasks: Sequence[str], run_options: Sequence[str]) -> Scenario:
@@ -377,17 +386,18 @@ def _scenarios(
     out: Path, chosen: Sequence[str], run_options: Sequence[str], docker: bool
 ) -> list[Callable[[], Scenario]]:
     """The scenarios in order. Later ones read what earlier ones wrote, so each is made only when its turn comes."""
+    simulation = () if docker else (SIMULATION,)  # a comparison of records made from recordings has to say so too
     graders = [*VARIANTS, *(variant for variant in EXTRA_VARIANTS if tasks_with(variant, chosen))]
     makers: list[Callable[[], Scenario]] = [
         *(lambda variant=variant: _replay_scenario(out, chosen, variant, run_options) for variant in graders),
-        lambda: _comparison_scenario(out, chosen, SOUND, WEAK),
-        lambda: _comparison_scenario(out, chosen, WEAK, SOUND),
-        *([lambda: _comparison_scenario(out, chosen, FORMER, SOUND)] if FORMER in graders else []),
+        lambda: _comparison_scenario(out, chosen, SOUND, WEAK, simulation),
+        lambda: _comparison_scenario(out, chosen, WEAK, SOUND, simulation),
+        *([lambda: _comparison_scenario(out, chosen, FORMER, SOUND, simulation)] if FORMER in graders else []),
     ]
     if not docker:  # these are about records, case files and requirements, not about Harbor
         makers += [
             lambda: _evidence_scenario(out, chosen, run_options),
-            lambda: _incompatible_scenario(out, chosen),
+            lambda: _incompatible_scenario(out, chosen, simulation),
             lambda: _edited_scenario(out, chosen, run_options),
             lambda: _unreviewed_scenario(out, chosen, run_options),
             lambda: _refused_scenario(out, chosen, run_options),

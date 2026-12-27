@@ -143,6 +143,21 @@ def played_back(run: dict) -> dict:
     return {**run, "observation": {**run["observation"], "recorded": True}}
 
 
+def recounted(record: dict) -> dict:
+    """The record with every count of its runs set to what it lists, so that only what a test spoiled is wrong."""
+
+    def recounted_row(row: dict) -> dict:
+        marks = [run["observation"]["recorded"] for run in row["runs"]]
+        spread = {**row["distribution"], "runs": len(marks), "recorded": marks.count(True), "fresh": marks.count(False)}
+        independent = min(row["independent"], marks.count(False))
+        return {**row, "distribution": spread, "independent": independent, "confirmed": bool(independent)}
+
+    rows = [recounted_row(row) for row in record["results"]]
+    marks = [run["observation"]["recorded"] for row in rows for run in row["runs"]]
+    counts = {"runs_made": len(marks), "recorded_runs": marks.count(True), "fresh_runs": marks.count(False)}
+    return {**record, "results": rows, "execution": {**record["execution"], **counts}}
+
+
 def spoiled(record: dict, **row_changes: object) -> dict:
     rows = [{**row, **row_changes} if row["case_id"] == CASE_ID else row for row in record["results"]]
     return {**record, "results": rows}
@@ -206,10 +221,8 @@ def test_evidence_that_is_not_about_this_case_as_it_is_now_is_refused(
     fix_the_grader(taskset)
     main(replay_args(cases_dir, taskset))
     good = saved_results(tmp_path)
-    bad = spoil(good)
-    listed = sum(len(row["runs"]) for row in bad["results"])
     doctored = tmp_path / "doctored.json"
-    doctored.write_text(json.dumps({**bad, "execution": {**bad["execution"], "runs_made": listed}}))
+    doctored.write_text(json.dumps(recounted(spoil(good))))
     capsys.readouterr()
 
     assert main([*resolve, "--results", str(doctored)]) == 2

@@ -70,10 +70,9 @@ REFERENCE = "(reference)"
 CONTROL = "control"  # the review state shown for a task's own reference solution
 RUNS_NEEDED_FOR_A_SURPRISE = 2
 NOT_A_TRIAL = (
-    "a recording played back, not a trial run now, and this run requires fresh trials (--require-fresh-trials, "
-    "which --ci implies); to demonstrate with recordings, say so with --simulation"
+    "a recording played back, not a trial run now: it shows what a grader did once, not what it does now. "
+    "To demonstrate with recordings, say so with --simulation"
 )
-SEEN_BEFORE = "the same recording played back again: one trial seen twice, never a second observation"
 OUT_OF_RUNS = "the limit on runs (--max-runs) or on time (--max-seconds) was used up before this could be run"
 AGAINST_THE_TASK = "judge it against the task as it is now, then run `gradelock cases review` with --taskset"
 
@@ -105,8 +104,8 @@ class CaseResult:
     review_status: str
     runs: tuple[Run, ...]
     enforced: bool = False  # a trusted case with no exemption: a wrong verdict on it fails the run
-    # The separate observations that agree with the verdict the runs settled on: each fresh trial, and at most
-    # one recording however often it was played. 0 when the runs settled on no verdict.
+    # The trials run now that agree with the verdict the result rests on. A recording played back is never
+    # one, in a simulation either. 0 when there is no verdict.
     independent: int = 0
     confirmed: bool = False  # whether that is as many as the verdict needed: 1 if it was anticipated, 2 if not
     target_evidence: str = ""  # what the runs are evidence of, apart from the verdict; see `expectation`
@@ -138,20 +137,23 @@ def distribution(runs: Sequence[Run]) -> dict[str, int]:
         "accepted": sum(run.verdict == ACCEPT for run in runs),
         "rejected": sum(run.verdict == REJECT for run in runs),
         "undetermined": sum(run.verdict == UNDETERMINED for run in runs),
-        "infrastructure_failures": sum(run.evidence == harbor.INFRASTRUCTURE_FAILURE for run in runs),
-        # Recordings played back, not trials run now. However many, they are one trial seen that many times.
+        "infrastructure_failures": sum(infrastructure_failed(run) for run in runs),
+        # Recordings played back, not trials run now.
         "recorded": sum(run.observation.recorded for run in runs),
         "fresh": sum(not run.observation.recorded for run in runs),
     }
 
 
-def _as_a_recording(judged: harbor.Judgement, played_before: bool, rules: EvidencePolicy) -> harbor.Judgement:
-    """What a verdict read from a recording is worth under the run's policy. A run with no verdict stays as it is."""
+def infrastructure_failed(run: Run) -> bool:
+    """Whether the harness or the trial failed in a trial run now. A recording of a failure is not a failure now."""
+    return run.evidence == harbor.INFRASTRUCTURE_FAILURE and not run.observation.recorded
+
+
+def _as_a_recording(judged: harbor.Judgement, rules: EvidencePolicy) -> harbor.Judgement:
+    """What a verdict read from a recording is worth: nothing, outside a simulation. No verdict stays no verdict."""
     if judged.verdict == UNDETERMINED or rules.recordings == evidence.SIMULATED:
         return judged
-    if rules.recordings == evidence.REFUSED:
-        return harbor.Judgement(UNDETERMINED, NOT_A_TRIAL, harbor.RECORDING_REFUSED)
-    return harbor.Judgement(UNDETERMINED, SEEN_BEFORE, harbor.PLAYED_AGAIN) if played_before else judged
+    return harbor.Judgement(UNDETERMINED, NOT_A_TRIAL, harbor.RECORDING_REFUSED)
 
 
 def observe(
@@ -171,20 +173,20 @@ def observe(
     counted as `rules` says. Runs stop early, with what there is, once the limit on runs is used up.
     """
 
-    def once(index: int, earlier: Sequence[Run]) -> Run:
+    def once(index: int) -> Run:
         observation = run(solution_dir, f"{label}-{index}")
         judged = harbor.judge(observation, reference_tests, solution_may_fail, rules)
         if observation.recorded:
-            judged = _as_a_recording(judged, any(seen.observation.recorded for seen in earlier), rules)
+            judged = _as_a_recording(judged, rules)
         return Run(verdict=judged.verdict, reason=judged.reason, observation=observation, evidence=judged.evidence)
 
     runs: tuple[Run, ...] = ()
     try:
         for index in range(1, repeat + 1):
-            runs = (*runs, once(index, runs))
+            runs = (*runs, once(index))
         if any(seen.verdict != anticipated for seen in runs):
             for index in range(repeat + 1, repeat + confirm + 1):
-                runs = (*runs, once(index, runs))
+                runs = (*runs, once(index))
     except BudgetExhausted:
         pass
     return runs
@@ -206,12 +208,10 @@ def settle(runs: Sequence[Run], anticipated: str, repeat: int = 1) -> str:
 
 
 def _independent(runs: Sequence[Run], settled: str) -> int:
-    """How many separate observations agree with the settled verdict. Playbacks of a recording are one between them."""
+    """How many trials run now agree with the settled verdict. A recording played back is never one of them."""
     if settled not in (ACCEPT, REJECT):
         return 0
-    agreeing = [run for run in runs if run.verdict == settled]
-    fresh = sum(not run.observation.recorded for run in agreeing)
-    return fresh + min(1, len(agreeing) - fresh)
+    return sum(run.verdict == settled and not run.observation.recorded for run in runs)
 
 
 def _outcome(claim: str, settled: str, runs: Sequence[Run]) -> str:
@@ -349,7 +349,7 @@ def _judge_case(
     # The grader agreed with the claim, but not through the tests the case names. That is no evidence that it
     # checks what the case is about, and it is not a wrong verdict either.
     if case.expectation and result.outcome in CORRECT and target != expectation.REQUIREMENT_VERIFIED:
-        result = dataclasses.replace(result, outcome=INCONCLUSIVE, status=UNDETERMINED, confirmed=False)
+        result = dataclasses.replace(result, outcome=INCONCLUSIVE, status=UNDETERMINED, independent=0, confirmed=False)
     return dataclasses.replace(
         result,
         reason="; ".join(part for part in (told, history + result.reason) if part),

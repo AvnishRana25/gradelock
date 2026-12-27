@@ -469,11 +469,32 @@ def test_a_failure_in_a_test_the_reference_never_ran_is_not_a_rejection() -> Non
     assert "pytest::collect" in reason
 
 
-def test_a_test_reported_as_both_failed_and_passed_counts_as_failed() -> None:
-    twice = (("test.sh::a", "failed"), ("test.sh::a", "passed"), ("test.sh::b", "passed"))
+def test_a_test_reported_as_both_failed_and_passed_is_evidence_of_neither_verdict() -> None:
+    """Seen in review: the failure was believed, and a rejection rested on it; the same test skipped showed nothing.
 
-    assert harbor.judge(observation(1.0, twice), reference_tests=None)[0] == harbor.UNDETERMINED
-    assert harbor.judge(observation(0.0, twice), dict(PASSED_BOTH))[0] == harbor.REJECT
+    A report that contradicts itself is never worth more than one that says a test did not run.
+    """
+    twice = (("test.sh::a", "failed"), ("test.sh::a", "passed"), ("test.sh::b", "passed"))
+    skipped = (("test.sh::a", "skipped"), ("test.sh::b", "passed"))
+
+    assert harbor.judge(observation(1.0, twice), reference_tests=None)[::2] == (
+        harbor.UNDETERMINED,
+        harbor.INCONSISTENT,
+    )
+    for reference in (None, dict(PASSED_BOTH)):
+        verdict, reason, evidence = harbor.judge(observation(0.0, twice), reference)
+        assert (verdict, evidence) == (harbor.UNDETERMINED, harbor.INCONSISTENT)
+        assert "listed with another status too: test.sh::a" in reason
+        assert harbor.judge(observation(0.0, skipped), reference)[0] == harbor.UNDETERMINED
+
+
+def test_a_test_that_did_fail_is_still_a_rejection_beside_one_reported_both_ways() -> None:
+    tests = (("test.sh::a", "failed"), ("test.sh::a", "passed"), ("test.sh::b", "failed"))
+
+    verdict, reason, evidence = harbor.judge(observation(0.0, tests), dict(PASSED_BOTH))
+
+    assert (verdict, evidence) == (harbor.REJECT, harbor.PARTIAL)  # partial: an id is listed more than once
+    assert "failed tests: test.sh::b;" in reason and "listed more than once: test.sh::a" in reason
 
 
 def test_a_partial_reward_is_no_verdict_either_way() -> None:

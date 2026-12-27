@@ -39,10 +39,12 @@ def _task_problem(case: Case, record: Mapping[str, object], row: Mapping[str, ob
 def _quality_problem(case: Case, row: Mapping[str, object]) -> str:
     """Why the runs behind the row are too weak to close a defect on; empty when they are not."""
     runs = row.get("runs") or []
-    # A recording played back twice is one trial seen twice, and confirms nothing.
-    fresh = [run for run in runs if not (run.get("observation") or {}).get("recorded")]
+    # Only a run that says it was a trial run then counts: a recording confirms nothing, and neither does a
+    # run that does not say which it was.
+    marks = [(run.get("observation") or {}).get("recorded") for run in runs]
+    fresh, recorded = [mark for mark in marks if mark is False], [mark for mark in marks if mark is True]
     if len(fresh) < replay.RUNS_NEEDED_FOR_A_SURPRISE:
-        played = f" ({len(runs) - len(fresh)} were recordings played back)" if len(fresh) < len(runs) else ""
+        played = f" ({len(recorded)} were recordings played back)" if recorded else ""
         return f"that run holds fewer than {replay.RUNS_NEEDED_FOR_A_SURPRISE} runs of the case made afresh{played}"
     weak = sorted({str(run.get("evidence")) for run in runs} - {harbor.VERIFIED})
     if weak:

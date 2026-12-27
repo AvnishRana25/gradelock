@@ -125,10 +125,13 @@ def _get(record: Mapping[str, object], table: str, key: str) -> object:
     return value.get(key) if isinstance(value, Mapping) else None
 
 
-def _recorded_runs(record: Mapping[str, object]) -> int:
-    """How many of a record's runs were recordings played back. A record from before 0.2.0 does not say: 0."""
-    recorded = _get(record, "execution", "recorded_runs")
-    return recorded if isinstance(recorded, int) and not isinstance(recorded, bool) and recorded > 0 else 0
+def _run_marks(record: Mapping[str, object]) -> list[tuple[object, object]]:
+    """Of every run a record lists: whether it says it was a recording played back, and its verdict.
+
+    Read from the runs themselves. `records.check` has already refused a record whose counts disagree with them.
+    """
+    runs = [run for row in record["results"] for run in row.get("runs") or []]
+    return [((run.get("observation") or {}).get("recorded"), run.get("verdict")) for run in runs]
 
 
 def _always(record: Mapping[str, object]) -> dict[str, object]:
@@ -140,8 +143,6 @@ def _always(record: Mapping[str, object]) -> dict[str, object]:
         "verdict rules (Gradelock's verdict engine)": records.engine(record),
         "whether full marks need a test report": bool(_get(record, "execution", "require_test_evidence")),
         "--require-complete-reports": bool(_get(record, "execution", "require_complete_reports")),
-        # Only where there were any: with no recording among the runs, the policy on them decided nothing.
-        "how recordings were counted": _get(record, "execution", "recordings") if _recorded_runs(record) else None,
     }
 
 
@@ -171,17 +172,27 @@ def notes(base: Mapping[str, object], head: Mapping[str, object]) -> tuple[str, 
     return (f"the two runs differ in: {'; '.join(found)}",) if found else ()
 
 
-def played_back(base: Mapping[str, object], head: Mapping[str, object]) -> tuple[str, ...]:
-    """What to say when a record holds recordings played back. A regression or a fix can never rest on one."""
+def simulations(base: Mapping[str, object], head: Mapping[str, object]) -> tuple[str, ...]:
+    """Which of the two records rest a verdict on a recording played back. Such a record is a simulation.
+
+    What changed between two of them is a demonstration, and no evidence of a regression or of a fix.
+    """
     found = []
     for name, record in (("base", base), ("head", head)):
-        recorded = _recorded_runs(record)
-        if recorded:
-            found.append(
-                f"the {name} record holds {recorded} runs that were recordings played back, not trials run then: "
-                "what changed between the two is a demonstration, and no evidence of a regression or of a fix"
-            )
+        marks = _run_marks(record)
+        counted = sum(recorded is True and verdict != harbor.UNDETERMINED for recorded, verdict in marks)
+        if counted:
+            found.append(f"the {name} record gives a verdict to {counted} recordings played back, of {len(marks)} runs")
     return tuple(found)
+
+
+def unsaid(base: Mapping[str, object], head: Mapping[str, object]) -> tuple[str, ...]:
+    """Which records do not say, run by run, what a run was. 0.1.0 wrote no such mark: not known is not "none"."""
+    return tuple(
+        f"the {name} record does not say whether its runs were trials run then or recordings played back"
+        for name, record in (("base", base), ("head", head))
+        if any(not isinstance(recorded, bool) for recorded, _ in _run_marks(record))
+    )
 
 
 def _run_mismatch(base: Mapping[str, object], head: Mapping[str, object], strict: bool) -> str:

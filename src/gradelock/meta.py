@@ -14,6 +14,9 @@ from collections.abc import Mapping, Sequence
 from importlib import metadata
 from pathlib import Path
 
+from gradelock.evidence import RECORDINGS
+from gradelock.harbor import ACCEPT, EVIDENCE, REJECT, UNDETERMINED
+
 REDACTED = "<redacted>"
 SENSITIVE_NAME = re.compile(r"token|secret|password|passwd|credential|auth|api[_-]?key|private[_-]?key", re.IGNORECASE)
 # The login in front of a host. After `name:` everything up to the last @ is the password, which may hold a
@@ -40,7 +43,8 @@ SHARED_RESULT_LATER = {
     + ("unrelated_failure", "incomplete_evidence", "inconsistent_evidence", "infrastructure_failure"),
     "context": ("same", "changed", "unrecorded", "unknown"),
 }
-SHARED_COUNTS = ("independent", "confirmed")
+SHARED_COUNTS = {"independent": int, "confirmed": bool}
+SHARED_VERDICTS = (ACCEPT, REJECT, UNDETERMINED)
 # Of a task, only these are shared, and only as digests. Its run settings by name and value are not.
 DIGESTS_OF_A_TASK = ("instruction_sha256", "environment_sha256", "tests_sha256", "solution_sha256")
 DIGESTS_OF_A_TASK += ("task_toml_sha256", "settings_sha256", "context_sha256", "docker_image_digest")
@@ -148,11 +152,14 @@ def _without_folders(word: str) -> str:
 def _shared_run(run: Mapping[str, object]) -> dict[str, object]:
     seen = run["observation"]
     statuses = [status if status in SHARED_TEST_STATUSES else "other" for _, status in seen["tests"]]
+    recorded = seen.get("recorded")
     return {
-        "verdict": run["verdict"],
-        "evidence": run["evidence"],
+        # One of a few words each. In a file someone edited, anything else is not copied.
+        "verdict": run["verdict"] if run["verdict"] in SHARED_VERDICTS else None,
+        "evidence": run["evidence"] if run["evidence"] in EVIDENCE else None,
         **{key: seen[key] for key in SHARED_OBSERVATION},
-        "recorded": seen.get("recorded"),  # a recording played back; a record from before 0.2.0 does not say
+        # A recording played back; a record from before 0.2.0 does not say.
+        "recorded": recorded if isinstance(recorded, bool) else None,
         "tests": {status: statuses.count(status) for status in sorted(set(statuses))},
     }
 
@@ -178,6 +185,17 @@ def _is_digest_or_unset(value: object) -> bool:
     return value is None or (isinstance(value, str) and bool(SHA256.fullmatch(value)))
 
 
+def _counts(table: object) -> dict[str, int]:
+    """The whole numbers of a table of counts. In a file someone edited, anything else is not copied."""
+    return {key: value for key, value in table.items() if type(value) is int} if isinstance(table, Mapping) else {}
+
+
+def _shared_execution(execution: Mapping[str, object]) -> dict[str, object]:
+    recordings = execution.get("recordings")
+    said = {"recordings": recordings if recordings in RECORDINGS else None} if "recordings" in execution else {}
+    return {**execution, **said}
+
+
 def export(record: Mapping[str, object]) -> dict[str, object]:
     """A copy of a results record that can be published.
 
@@ -190,6 +208,8 @@ def export(record: Mapping[str, object]) -> dict[str, object]:
     harbor = record["harbor"]
     shared = {
         **{key: record[key] for key in SHARED_TOP},
+        "execution": _shared_execution(record["execution"]),
+        "coverage": _counts(record["coverage"]),
         "sanitized": True,
         # A command or an argument can name a file anywhere on this machine. Only the file's own name is kept.
         "harbor": {
@@ -204,10 +224,10 @@ def export(record: Mapping[str, object]) -> dict[str, object]:
                 **{key: row[key] for key in SHARED_RESULT},
                 # One of a few words each. In a file someone edited, anything else is not copied.
                 **{key: row.get(key) if row.get(key) in words else None for key, words in SHARED_RESULT_LATER.items()},
-                # Counts, from schema 4 on. In a file someone edited, anything that is not a number is not copied.
-                **{key: row.get(key) if isinstance(row.get(key), int) else None for key in SHARED_COUNTS},
+                # From schema 4 on. In a file someone edited, a count that is not one is not copied.
+                **{key: row.get(key) if type(row.get(key)) is kind else None for key, kind in SHARED_COUNTS.items()},
                 "review": {key: row["review"].get(key) for key in SHARED_REVIEW},
-                "distribution": row["distribution"],
+                "distribution": _counts(row["distribution"]),
                 "runs": [_shared_run(run) for run in row["runs"]],
             }
             for row in record["results"]

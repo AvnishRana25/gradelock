@@ -78,9 +78,10 @@ MISSING = "missing"  # no reward
 SOLUTION_FAILED = "solution_failed"  # the solution script itself exited with an error
 UNSUPPORTED_REWARD = "unsupported_reward"  # partial credit: only graders that give 0 or 1 are judged
 INFRASTRUCTURE_FAILURE = "infrastructure_failure"  # the harness or the trial failed
-# Set by `replay.observe`, which knows the run's policy on recordings and what was already played back.
-RECORDING_REFUSED = "recording_refused"  # a recording played back in a run that requires fresh trials
-PLAYED_AGAIN = "played_again"  # a recording that was already counted once, played back again
+# Set by `replay.observe`, which knows the run's policy on recordings.
+RECORDING_REFUSED = "recording_refused"  # a recording played back where only a trial run now gives a verdict
+EVIDENCE = (VERIFIED, PARTIAL, REWARD_ONLY, INCONSISTENT, MISSING, SOLUTION_FAILED, UNSUPPORTED_REWARD)
+EVIDENCE += (INFRASTRUCTURE_FAILURE, RECORDING_REFUSED)
 
 
 @dataclass(frozen=True)
@@ -98,8 +99,8 @@ class Observation:
     never_started: bool = False  # Harbor left no trial folder at all: the harness's trouble, not the task's
     error_kind: str = ""  # which kind of failure `error` describes; empty when there is a reward
     started_at: str = ""  # when the trial was started, in UTC; empty for a trial that was not run here
-    # Written by a stand-in that plays a recorded trial back (gradelock.playback), not run now. Playing one
-    # recording twice is one trial seen twice: it is never an independent confirmation.
+    # Written by a stand-in that plays a recorded trial back (gradelock.playback), not run now. It shows what
+    # a grader did once, and is never an observation of what it does now.
     recorded: bool = False
 
 
@@ -407,6 +408,12 @@ def statuses(tests: Sequence[tuple[str, str]]) -> dict[str, str]:
     return worst
 
 
+def contradicted(tests: Sequence[tuple[str, str]]) -> frozenset[str]:
+    """The ids a report lists with two different statuses. How such a test ended is not known."""
+    first: dict[str, str] = {}
+    return frozenset(name for name, status in tests if first.setdefault(name, status) != status)
+
+
 def repeated(tests: Sequence[tuple[str, str]]) -> tuple[str, ...]:
     """The ids a report lists more than once, in order."""
     return tuple(sorted(name for name, count in Counter(name for name, _ in tests).items() if count > 1))
@@ -468,6 +475,9 @@ def _judge_full_marks(
             "for a grader that only ever writes a reward, pass --allow-reward-only"
         )
         return Judgement(UNDETERMINED, problem, REWARD_ONLY)
+    if rules.require_complete:  # no report at all is never more than a report with one gap
+        problem = f"{reward}, but the grader wrote no test report, and a complete test report is required"
+        return Judgement(UNDETERMINED, problem, REWARD_ONLY)
     return Judgement(ACCEPT, f"{reward}, the grader writes no report", REWARD_ONLY)
 
 
@@ -475,12 +485,18 @@ def _judge_no_marks(
     reward: str, tests: Sequence[tuple[str, str]], reference_tests: Mapping[str, str] | None, rules: EvidencePolicy
 ) -> Judgement:
     worst = statuses(tests)
-    failed = [name for name, status in worst.items() if status == FAILED]
+    either_way = contradicted(tests)
+    # A test the report lists as failed and as something else does not show that it failed. Believing the
+    # failure would rest a rejection on it, where the same test marked skipped is believed for nothing.
+    failed = [name for name, status in worst.items() if status == FAILED and name not in either_way]
     # For the reference solution itself any failed test counts. For a case, only one the reference passed.
     counted = failed if reference_tests is None else [name for name in failed if reference_tests.get(name) == PASSED]
     if counted:
         gaps = _gaps(tests, worst, reference_tests)
         return _believed(REJECT, f"{reward}, failed tests: {_listed(counted)}", gaps, rules)
+    if either_way and not failed:
+        problem = f"{reward}, but the only tests listed as failed are listed with another status too"
+        return Judgement(UNDETERMINED, f"{problem}: {_listed(sorted(either_way))}", INCONSISTENT)
     if failed:
         problem = f"{reward}, but the only failures are in tests the reference did not pass: {_listed(failed)}"
         return Judgement(UNDETERMINED, problem, INCONSISTENT)

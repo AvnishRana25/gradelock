@@ -49,12 +49,20 @@ NO_POLICY = {
 }
 PARTIAL_RESULTS = "results.partial.json"  # never `results.json`: nothing that looks for a result finds it
 INTERRUPTED = "the run was interrupted before this case was judged"
+# What only a replay can obey, and what each is when nobody gave it. With two saved records the replays are over.
+REPLAY_ONLY = {
+    "allow_reward_only": False,
+    "require_test_evidence": False,
+    "require_complete_reports": False,
+    "enforce_all": False,
+    "repeat": 1,
+    "only": "*",
+    "max_runs": 0,
+    "max_seconds": 0,
+    "max_memory_mb": 0,
+    "build": False,
+}
 CONTRADICTIONS = (
-    (
-        "simulation",
-        "require_fresh_trials",
-        "--simulation counts recordings as trials and --require-fresh-trials refuses them",
-    ),
     (
         "allow_reward_only",
         "require_test_evidence",
@@ -116,12 +124,8 @@ def _task_digests(task_dir: Path) -> dict[str, object]:
 
 
 def _evidence_policy(args: argparse.Namespace) -> EvidencePolicy:
-    """The run's evidence policy, from its flags. --ci, on `replay` or on `compare`, asks for fresh trials."""
-    strict = args.ci or getattr(args, "strict", False)
-    if args.simulation:
-        recordings = evidence.SIMULATED
-    else:
-        recordings = evidence.REFUSED if strict or args.require_fresh_trials else evidence.ONCE
+    """The run's evidence policy, from its flags. Only --simulation gives a recording played back a status."""
+    recordings = evidence.SIMULATED if args.simulation else evidence.REFUSED
     return EvidencePolicy(
         require_tests=not args.allow_reward_only, require_complete=args.require_complete_reports, recordings=recordings
     )
@@ -364,6 +368,11 @@ def _records_to_compare(args: argparse.Namespace) -> tuple[object, object] | int
     if args.base_results or args.head_results:
         if not (args.base_results and args.head_results):
             return fail("give both --base-results and --head-results")
+        ignored = [f"--{name.replace('_', '-')}" for name, unset in REPLAY_ONLY.items() if getattr(args, name) != unset]
+        if ignored:
+            return fail(
+                f"{ignored[0]} changes how a replay is made, and these two records are made already: leave it out"
+            )
         try:
             return records.load(args.base_results, "the base"), records.load(args.head_results, "the head")
         except records.RecordError as error:
@@ -388,20 +397,27 @@ def _compare(args: argparse.Namespace) -> int:
     base, head = found
     strict = args.strict or args.require_comparable_cases
     head_must_pass = args.strict or args.require_head_pass
+    simulated = compare.simulations(base, head)
+    if simulated and not args.simulation:
+        return fail(
+            f"{'; '.join(simulated)}. That makes it a simulation: what changed between the two is no evidence of a "
+            "regression or of a fix. To compare them as a demonstration, pass --simulation"
+        )
     try:
         changes = compare.compare(base, head, strict)
     except compare.CompareError as error:
         return fail(str(error))
-    played = compare.played_back(base, head)  # under --ci a requirement not met; otherwise a note nobody can miss
-    unmet = (*compare.violations(changes, strict), *(played if strict else ()))
+    unsaid = compare.unsaid(base, head)  # under --ci a requirement not met; otherwise a note
+    unmet = (*compare.violations(changes, strict), *(unsaid if strict else ()))
     code = compare.exit_code(changes, unmet, head_must_pass)
-    remarks = () if strict else (*played, *compare.notes(base, head))
+    remarks = () if strict else (*unsaid, *compare.notes(base, head))
     counts = compare.summary(changes, unmet)
     output = args.output or new_run_dir(args.runs_dir, "-compare") / "comparison.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     comparison = {
         "schema_version": RESULTS_SCHEMA_VERSION,
         "exit_code": code,
+        "simulation": bool(simulated),  # a verdict in one of the records rests on a recording played back
         "policy": {"require_comparable_cases": strict, "require_head_pass": head_must_pass},
         "summary": counts,
         "notes": list(remarks),
@@ -410,9 +426,15 @@ def _compare(args: argparse.Namespace) -> int:
         "changes": [dataclasses.asdict(change) for change in changes],
     }
     write_whole(output, json.dumps(comparison, indent=1))
-    print("\n" + report.render_comparison(changes, counts, remarks, unmet))
+    print(
+        "\n"
+        + (f"{report.SIMULATION}\n\n" if simulated else "")
+        + report.render_comparison(changes, counts, remarks, unmet)
+    )
     print(f"comparison: {output}")
-    title = "Gradelock: base against head"
+    title = "Gradelock: base against head" + (
+        " (SIMULATION: no evidence about a grader as it is now)" if simulated else ""
+    )
     return append(args.summary, report.markdown_comparison(title, changes, code, counts, remarks, unmet), code)
 
 
@@ -470,15 +492,12 @@ def _add_replay_options(command: argparse.ArgumentParser) -> None:
         "lists and the reference's does not. Not for a grader that stops at its first failure",
     )
     command.add_argument(
-        "--require-fresh-trials",
-        action="store_true",
-        help="believe no verdict from a recording played back by a stand-in for Harbor. --ci implies it",
-    )
-    command.add_argument(
         "--simulation",
         action="store_true",
-        help="count every recording played back as if it were a trial run now. For demonstrations and for testing "
-        "Gradelock itself: the report and the record say so, and `compare --ci` refuses such a record",
+        help="for demonstrations and for testing Gradelock itself: give a recording played back by a stand-in for "
+        "Harbor a status, as if it were a trial run now. Without this a recording is never a verdict. With it, it "
+        "still confirms nothing: the report and the record say so, `compare` reads such a record only with "
+        "--simulation, and `cases resolve` refuses it",
     )
     command.add_argument("--summary", type=Path, help="append a Markdown report to this file ($GITHUB_STEP_SUMMARY)")
 
@@ -487,8 +506,8 @@ def _add_policy_options(command: argparse.ArgumentParser) -> None:
     command.add_argument(
         "--ci",
         action="store_true",
-        help="strict, for a job that gates a merge: exit 2 unless at least one case was enforced, when a known "
-        "defect is seen fixed but not resolved, and when any run was a recording played back and not a fresh trial",
+        help="strict, for a job that gates a merge: exit 2 unless at least one case was enforced, and when a known "
+        "defect is seen fixed but not resolved. A recording played back is no verdict with or without this option",
     )
     command.add_argument("--min-enforced", type=not_negative, default=0, help="exit 2 with fewer enforced cases")
     command.add_argument(
@@ -555,8 +574,8 @@ def add_commands(commands: argparse._SubParsersAction) -> None:
         "--ci",
         dest="strict",
         action="store_true",
-        help="strict: the same as --require-comparable-cases with --require-head-pass, and no record may hold "
-        "a recording played back",
+        help="strict: the same as --require-comparable-cases with --require-head-pass, and both records must say "
+        "of every run that it was a trial and not a recording played back",
     )
     command.add_argument(
         "--require-comparable-cases",

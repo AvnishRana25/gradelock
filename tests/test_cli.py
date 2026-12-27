@@ -521,13 +521,15 @@ def test_the_limit_on_runs_is_kept_and_reported(
     assert "--max-runs" in capsys.readouterr().out
 
 
-def test_repeat_and_the_evidence_policy_reach_the_run_and_the_record(
+def test_repeat_and_every_evidence_option_reach_the_run_and_the_record(
     make_task: Callable, make_case: Callable, replay_args: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     taskset = make_task()
     cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset)
 
-    assert main(replay_args(cases_dir, taskset, "--repeat", "3", "--require-test-evidence")) == replay.EXIT_OK
+    options = ("--repeat", "3", "--allow-reward-only", "--require-complete-reports", "--simulation")
+
+    assert main(replay_args(cases_dir, taskset, *options)) == replay.EXIT_OK
 
     saved = saved_results(tmp_path)
     assert saved["execution"] == {
@@ -540,9 +542,9 @@ def test_repeat_and_the_evidence_policy_reach_the_run_and_the_record(
         "runs_made": 6,
         "recorded_runs": 0,
         "fresh_runs": 6,
-        "require_test_evidence": True,  # the default since 0.3.0; the flag is accepted and changes nothing
-        "require_complete_reports": False,
-        "recordings": "once",
+        "require_test_evidence": False,  # each of the three is the opposite of what a plain replay records
+        "require_complete_reports": True,
+        "recordings": "simulated",
         "require_target_evidence": False,
         "require_context": False,
         "enforce_all": False,

@@ -82,7 +82,7 @@ def test_the_recorded_demo_shows_every_kind_of_result(tmp_path: Path, capsys: py
     every_row = len(expected_outcomes("sound"))
     assert (apart["summary"]["comparable"], apart["summary"]["incompatible"], apart["exit_code"]) == (0, every_row, 2)
     # Every comparison here is between simulated runs, and says so where nobody can miss it.
-    assert all("recordings played back" in " ".join(file["notes"]) for file in (changes, fixed, corrected))
+    assert all(file["simulation"] is True for file in (changes, fixed, corrected))  # each comparison says what it is
     # The last thing on the screen is one line for each scenario.
     recap = report[report.index("what each scenario's command did") :]
     assert "   2  a weak grader" in recap and "exit 1  as expected" in recap and "NOT AS EXPECTED" not in recap
@@ -112,16 +112,14 @@ def test_a_recording_played_back_is_never_passed_off_as_a_trial_run_now(
 
     failed = next(row for row in record["results"] if row["status"] == replay.FAIL)
     assert (failed["distribution"]["runs"], failed["distribution"]["recorded"]) == (2, 2)
-    assert (failed["independent"], failed["confirmed"]) == (1, False)  # one trial seen twice confirms nothing
+    assert (failed["independent"], failed["confirmed"]) == (0, False)  # no trial was run: nothing is confirmed
     assert all(run["observation"]["recorded"] for row in record["results"] for run in row["runs"])
     made = record["execution"]["runs_made"]
     assert record["execution"]["recorded_runs"] == made > 0 and record["execution"]["fresh_runs"] == 0
     assert record["execution"]["recordings"] == "simulated" and record["coverage"]["unconfirmed_findings"] == 1
     told = capsys.readouterr().out
-    assert (
-        f"({made} runs, {made} of them recordings played back and not trials run now; a recording played again" in told
-    )
-    assert "SIMULATION: recordings are counted as if they were trials (--simulation)" in told
+    assert f"({made} runs, {made} of them recordings played back and not trials run now; a recording shows what" in told
+    assert "SIMULATION: recordings played back are given a status as if they were trials (--simulation)" in told
     capsys.readouterr()
     assert main(["export", str(results_file)]) == 0
     assert '"recorded": true' in capsys.readouterr().out  # and an export still says so
@@ -419,9 +417,7 @@ def test_a_gate_never_goes_green_on_recordings(
     assert record["coverage"]["independent_confirmations"] == 0
 
 
-def test_without_ci_a_recording_counts_once_and_a_wrong_verdict_shown_only_by_one_is_never_a_failure(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_without_ci_a_recording_is_no_verdict_either(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     demo.build(tmp_path / "laid-out", ["ledger-replay"])
     stand_in = f"{sys.executable} -P -m gradelock.playback {demo.RECORDINGS}"
     weak = str(tmp_path / "laid-out" / "tasksets" / "weak")
@@ -431,14 +427,11 @@ def test_without_ci_a_recording_counts_once_and_a_wrong_verdict_shown_only_by_on
 
     record = record_of(tmp_path / "runs")
     by_case = {row["case_id"].split("/")[1]: row for row in record["results"]}
-    assert code == replay.EXIT_UNDETERMINED  # not 1: nothing was confirmed
-    assert (by_case["adds-a-total-row"]["outcome"], by_case["adds-a-total-row"]["status"]) == (
-        replay.INCONCLUSIVE,
-        replay.UNDETERMINED,
-    )
-    assert by_case["counts-everything"]["outcome"] == replay.CORRECT_REJECT  # one observation is enough for that
-    assert record["coverage"]["unconfirmed_findings"] == 2 and record["execution"]["recordings"] == "once"
-    assert "the same recording played back again" in capsys.readouterr().out
+    assert code == replay.EXIT_UNDETERMINED  # not 1 and not 0: the weak grader's recordings show nothing now
+    assert {row["outcome"] for row in by_case.values()} == {replay.INCONCLUSIVE}
+    assert by_case["(reference)"]["runs"][0]["evidence"] == harbor.RECORDING_REFUSED
+    assert record["coverage"]["independent_confirmations"] == 0 and record["execution"]["recordings"] == "refused"
+    assert "a recording played back, not a trial run now" in capsys.readouterr().out
 
 
 def test_a_declared_simulation_is_marked_in_the_report_the_record_the_summary_and_every_comparison(
@@ -452,30 +445,28 @@ def test_a_declared_simulation_is_marked_in_the_report_the_record_the_summary_an
     record = record_of(tmp_path / "head")
     results = [str(next((tmp_path / side).glob("*/results.json"))) for side in ("base", "head")]
 
-    loose = main(["compare", "--base-results", results[0], "--head-results", results[1]])
-    said_loosely = capsys.readouterr().out
-    strict = main(["compare", "--base-results", results[0], "--head-results", results[1], "--ci"])
-    said_strictly = capsys.readouterr().out
+    saved = ["--base-results", results[0], "--head-results", results[1], "--summary", str(summary)]
+    unasked = main(["compare", *saved, "--ci"])
+    refusal = capsys.readouterr().err
+    asked = main(["compare", *saved, "--ci", "--simulation"])
+    compared = capsys.readouterr().out
 
-    assert told.count("SIMULATION: recordings are counted as if they were trials") == 2
-    assert "**SIMULATION: recordings are counted as if they were trials" in summary.read_text()
+    assert told.count("SIMULATION: recordings played back are given a status as if they were trials") == 2
+    assert summary.read_text().count("**SIMULATION: recordings played back are given a status") == 2
     assert record["execution"]["recordings"] == "simulated" and record["policy"]["require_fresh_trials"] is False
     assert (record["execution"]["fresh_runs"], record["execution"]["recorded_runs"]) == (0, 9)
-    assert loose == replay.EXIT_OK and "notes:" in said_loosely and "recordings played back" in said_loosely
-    assert strict == replay.EXIT_UNDETERMINED and "requirements not met:" in said_strictly
-    assert "the head record holds 9 runs that were recordings played back" in said_strictly
+    assert record["coverage"]["independent_confirmations"] == 0
+    assert unasked == replay.EXIT_UNDETERMINED
+    assert "the head record gives a verdict to 9 recordings played back, of 9 runs" in refusal
+    assert asked == replay.EXIT_OK and compared.lstrip().startswith("SIMULATION:")
+    assert "base against head (SIMULATION: no evidence about a grader as it is now)" in summary.read_text()
 
 
-@pytest.mark.parametrize(
-    ("flags", "words"),
-    [
-        (["--simulation", "--require-fresh-trials"], "--simulation counts recordings as trials"),
-        (["--allow-reward-only", "--require-test-evidence"], "ask for opposite things"),
-    ],
-)
-def test_flags_that_contradict_each_other_are_refused_before_anything_runs(
-    played_back: list[str], tmp_path: Path, capsys: pytest.CaptureFixture[str], flags: list[str], words: str
+def test_two_options_that_contradict_each_other_are_refused_before_anything_runs(
+    played_back: list[str], tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    flags = ["--allow-reward-only", "--require-test-evidence"]
+
     assert main([*played_back, *flags, "--runs-dir", str(tmp_path / "runs")]) == replay.EXIT_UNDETERMINED
 
-    assert words in capsys.readouterr().err and not (tmp_path / "runs").exists()
+    assert "ask for opposite things" in capsys.readouterr().err and not (tmp_path / "runs").exists()

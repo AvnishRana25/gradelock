@@ -20,10 +20,10 @@ CHANGE_HEADERS = ("case", "base", "head", "change")
 COVERAGE_ORDER = ("reviewed", "synthetic", "proposed", "retired", "known_defects", "stale", "skipped", "inconclusive")
 MAX_NOTE_CHARS = 2000
 NAMES_SHOWN = 8
-PLAYED_BACK = "a recording played again is the same trial, so a repeat of one confirms nothing"
+PLAYED_BACK = "a recording shows what a grader did once, and confirms nothing about what it does now"
 SIMULATION = (
-    "SIMULATION: recordings are counted as if they were trials (--simulation). Nothing below is evidence about "
-    "a grader as it is now."
+    "SIMULATION: recordings played back are given a status as if they were trials (--simulation). Nothing below "
+    "is evidence about a grader as it is now."
 )
 NO_CONTEXT = ("case records no execution context", "cases record no execution context")
 NO_CONTEXT_MEANS = " (a change to the task's run settings would not show; not recorded is not the same as changed)"
@@ -149,14 +149,16 @@ def evidence_lines(coverage: Mapping[str, int], rules: EvidencePolicy | None) ->
         lines.append(
             f"trials: {coverage['fresh_runs']} fresh, {coverage['recorded_runs']} recordings played back, "
             f"{coverage['infrastructure_failures']} infrastructure failures; "
-            f"{coverage['independent_confirmations']} verdicts confirmed by separate observations, "
+            f"{coverage['independent_confirmations']} verdicts confirmed by trials run now, "
             f"{coverage['unconfirmed_findings']} findings not confirmed"
         )
     return [*lines, *([f"evidence policy: {evidence.describe(rules)}"] if rules is not None else [])]
 
 
-def _is_simulation(rules: EvidencePolicy | None) -> bool:
-    return rules is not None and rules.recordings == evidence.SIMULATED
+def _is_simulation(rules: EvidencePolicy | None, results: Sequence[replay.CaseResult]) -> bool:
+    """Whether a recording was given a status here. A simulation in which every trial was run now is not one."""
+    played = any(run.observation.recorded for result in results for run in result.runs)
+    return rules is not None and rules.recordings == evidence.SIMULATED and played
 
 
 def render(
@@ -167,7 +169,7 @@ def render(
 ) -> str:
     """A table of results, the reason for every row that is not a plain pass, and what the run protected."""
     notes = [f"  {note}" for note in _notes(results)]
-    lines = [SIMULATION, ""] if _is_simulation(rules) else []
+    lines = [SIMULATION, ""] if _is_simulation(rules, results) else []
     lines += [*_aligned(RESULT_HEADERS, _result_rows(results)), *(["", "details:", *notes] if notes else [])]
     settings = [f"  {note}" for note in context_notes(results)]
     lines += ["", "execution context:", *settings] if settings else []
@@ -188,7 +190,7 @@ def markdown(
     rules: EvidencePolicy | None = None,
 ) -> str:
     """The same report as Markdown, for a GitHub job summary."""
-    lines = [f"### {title}", "", *([f"**{SIMULATION}**", ""] if _is_simulation(rules) else [])]
+    lines = [f"### {title}", "", *([f"**{SIMULATION}**", ""] if _is_simulation(rules, results) else [])]
     lines += [f"Exit code **{code}**. {_summary(results)}", ""]
     lines += [*(f"- {line}" for line in (*evidence_lines(coverage, rules), coverage_line(coverage))), ""]
     lines += _markdown_table(RESULT_HEADERS, _result_rows(results))
