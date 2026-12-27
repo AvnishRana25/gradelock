@@ -906,3 +906,24 @@ def test_only_what_pytest_would_collect_is_a_test_function_of_the_grader(tmp_pat
     missing = harbor.unexecuted_tests(tmp_path, ["test_outputs.py::test_ran"])
 
     assert missing == ("test_outputs.py::test_left_out", "test_outputs.py::test_in_a_class")
+
+
+@pytest.mark.parametrize(
+    ("result", "recorded"),
+    [
+        ('{"recorded_trial": true}', True),
+        ('{"recorded_trial": "true"}', True),  # before: read as a trial run now
+        ('{"recorded_trial": 1}', True),  # before: read as a trial run now
+        ('{"recorded_trial": false}', False),
+        ('{"recorded_trial": null}', False),
+        ("{}", False),
+    ],
+)
+def test_a_trial_that_says_in_any_way_that_it_is_a_recording_is_one(
+    tmp_path: Path, result: str, recorded: bool
+) -> None:
+    """The mark is a stand-in's word about itself. One written as text or as a number must not read as "fresh"."""
+    (tmp_path / "trial").mkdir()
+    (tmp_path / "trial" / "result.json").write_text(result)
+
+    assert harbor._played_back(tmp_path) is recorded

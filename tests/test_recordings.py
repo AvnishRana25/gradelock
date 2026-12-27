@@ -521,3 +521,25 @@ def test_a_bare_reward_is_believed_only_where_that_was_asked_for_and_never_as_a_
     record = json.loads(newest(runs).read_text())
     assert record["results"][0]["outcome"] == outcome
     assert record["execution"]["require_test_evidence"] is ("--allow-reward-only" not in flags)
+
+
+def test_a_simulation_passed_off_as_an_older_record_with_no_runs_is_refused_where_fresh_trials_are_required(
+    simulated: list[Path], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Regression: a simulated record with its schema set to 3, its runs deleted and the counts only schema 4
+    has removed. `compare --ci` exited 0, "stable correct": with no run listed, nothing said a run was a recording."""
+    record = json.loads(simulated[0].read_text())
+    record["schema_version"] = 3
+    for key in ("fresh_runs", "recorded_runs"):
+        del record["execution"][key]
+    for row in record["results"]:
+        del row["runs"], row["independent"], row["confirmed"]
+        del row["distribution"]["fresh"], row["distribution"]["recorded"]
+    edited = tmp_path / "edited.json"
+    edited.write_text(json.dumps(record))
+    saved = ["--base-results", str(edited), "--head-results", str(edited)]
+
+    under_ci, plain = main(["compare", *saved, "--ci"]), main(["compare", *saved])
+
+    assert (under_ci, plain) == (replay.EXIT_UNDETERMINED, replay.EXIT_OK)  # before: 0 under --ci as well
+    assert "does not say whether its runs were trials" in capsys.readouterr().out

@@ -274,9 +274,13 @@ def _read_exit_code(path: Path, solution_failed: bool) -> int:
 
 
 def _played_back(job_dir: Path) -> bool:
-    """Whether the trial under `job_dir` says of itself that it is a recording played back."""
+    """Whether the trial under `job_dir` says of itself that it is a recording played back.
+
+    Any mark but none and false says so: one written as "true" or as 1 is not a trial run now.
+    """
     try:
-        return any(json.loads(path.read_text()).get(RECORDED_MARK) is True for path in job_dir.glob("*/result.json"))
+        marks = [json.loads(path.read_text()).get(RECORDED_MARK) for path in job_dir.glob("*/result.json")]
+        return any(mark is not None and mark is not False for mark in marks)
     except (OSError, ValueError, AttributeError):
         return False
 

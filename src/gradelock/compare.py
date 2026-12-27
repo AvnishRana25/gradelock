@@ -19,8 +19,6 @@ from dataclasses import dataclass
 from gradelock import harbor, records, replay
 from gradelock.records import RecordError as CompareError  # noqa: F401  (the name this module has always raised)
 
-RECORD_SCHEMA_VERSION = records.SCHEMA_VERSION
-
 REGRESSION = "regression"  # graded correctly at base, wrongly at head
 FIXED = "fixed"  # graded wrongly at base, correctly at head
 STABLE_CORRECT = "stable_correct"
@@ -186,12 +184,25 @@ def simulations(base: Mapping[str, object], head: Mapping[str, object]) -> tuple
     return tuple(found)
 
 
+JUDGED = (replay.CORRECT_ACCEPT, replay.CORRECT_REJECT, replay.FALSE_ACCEPT, replay.FALSE_REJECT)
+
+
+def _says_what_its_runs_were(record: Mapping[str, object]) -> bool:
+    """Whether every run says it was a trial or a recording, and every verdict lists the runs it rests on.
+
+    A verdict with no run listed says nothing either way: "no run is marked a recording" must not read as
+    "every run was a trial".
+    """
+    silent = any(row.get("outcome") in JUDGED and not row.get("runs") for row in record["results"])
+    return not silent and all(isinstance(recorded, bool) for recorded, _ in _run_marks(record))
+
+
 def unsaid(base: Mapping[str, object], head: Mapping[str, object]) -> tuple[str, ...]:
     """Which records do not say, run by run, what a run was. 0.1.0 wrote no such mark: not known is not "none"."""
     return tuple(
         f"the {name} record does not say whether its runs were trials run then or recordings played back"
         for name, record in (("base", base), ("head", head))
-        if any(not isinstance(recorded, bool) for recorded, _ in _run_marks(record))
+        if not _says_what_its_runs_were(record)
     )
 
 
@@ -268,7 +279,7 @@ def compare(base: Mapping[str, object], head: Mapping[str, object], strict: bool
     """One change per case seen in either record, ordered by case id.
 
     `strict` also refuses to pair runs that differ in how often a solution was run, on what
-    machine, or in the reference solution: see the compatibility table in docs/REFERENCE.md.
+    machine, or in the reference solution: see the compatibility table in docs/RECORDS.md.
     """
     base, head = records.check(base, "the base"), records.check(head, "the head")
     run_mismatch = _run_mismatch(base, head, strict)
