@@ -792,7 +792,60 @@ def test_with_tasks_at_the_top_a_second_copy_under_tasks_stops_the_gate(
     code = run_gate("--tasks-dir", ".")
 
     assert (code, outcome(tmp_path)["head_results"]) == (2, None)  # before: 0, every case graded correctly
-    assert f"{TASK_NAME} is at the top of the task set and under tasks/ as well" in capsys.readouterr().err
+    assert f"the task {TASK_NAME} has cases and must be in one place" in capsys.readouterr().err
+
+
+def at_the_top(repository: Callable) -> Path:
+    """The repository with its task at the top of the task set, committed on `main`: the layout of `--tasks-dir .`."""
+    repo = repository()
+    git(repo, "mv", f"taskset/tasks/{TASK_NAME}", f"taskset/{TASK_NAME}")
+    (repo / "taskset" / "tasks" / "README.md").write_text("Tasks used to be here.\n")
+    git(repo, "add", "taskset")
+    git(repo, "commit", "--quiet", "--message", "The task at the top of the task set, on the base branch")
+    return repo
+
+
+def a_weak_task_behind_a_link_and_a_sound_copy_under_tasks(repo: Path) -> None:
+    taskset = repo / "taskset"
+    shutil.copytree(taskset / TASK_NAME, taskset / "tasks" / TASK_NAME)
+    (taskset / TASK_NAME).rename(taskset / "tasks" / "weak")
+    (taskset / "tasks" / "weak" / "tests" / "test.sh").write_text(GRADE_ONLY_A)
+    (taskset / TASK_NAME).symlink_to("tasks/weak")
+
+
+def a_sound_copy_behind_a_linked_tasks_folder(repo: Path) -> None:
+    taskset = repo / "taskset"
+    shutil.copytree(taskset / TASK_NAME, taskset / "decoy" / TASK_NAME)
+    shutil.rmtree(taskset / "tasks")
+    (taskset / "tasks").symlink_to("decoy")
+    (taskset / TASK_NAME / "tests" / "test.sh").write_text(GRADE_ONLY_A)
+    git(repo, "add", "taskset")
+
+
+@pytest.mark.parametrize(
+    "edit", [a_weak_task_behind_a_link_and_a_sound_copy_under_tasks, a_sound_copy_behind_a_linked_tasks_folder]
+)
+def test_a_task_the_replay_would_reach_through_a_link_stops_the_gate(
+    repository: Callable,
+    run_gate: Callable,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    edit: Callable[[Path], None],
+) -> None:
+    """Seen in review, a fourth time: git follows no link and the replay does. A task that was there for the
+    replay, through a link, was not there for the check, so a sound copy was replayed in place of a weakened task."""
+    repo = at_the_top(repository)
+    change(repo, edit)
+
+    code = run_gate("--tasks-dir", ".")
+
+    assert (code, outcome(tmp_path)["head_results"]) == (2, None)  # before: 0, every case graded correctly
+    assert f"the task {TASK_NAME}" in capsys.readouterr().err
+
+
+def test_the_gate_looks_for_a_task_where_a_replay_does_and_in_that_order() -> None:
+    """One rule, in one place, for both. They disagreed four times while each had its own."""
+    assert replay.task_places("two-files") == ("tasks/two-files", "two-files")
 
 
 def test_the_folder_of_tasks_is_tasks_or_the_top_of_the_task_set_and_nothing_else(

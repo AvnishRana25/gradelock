@@ -451,9 +451,17 @@ def exit_code(results: Sequence[CaseResult]) -> int:
     return EXIT_OK
 
 
+def task_places(task: str) -> tuple[str, str]:
+    """Where a task's folder is looked for in a task set, in this order: under `tasks/`, then at the top.
+
+    `gradelock gate` reads this too. What it watches must be what a replay runs, by one rule and not by two.
+    """
+    return f"tasks/{task}", task
+
+
 def task_at(taskset: Path, task: str, ref: str | None, dest: Path) -> Path | None:
     """Find a task's folder: in the working tree, or extracted from the git revision `ref` into `dest`."""
-    for relative in (f"tasks/{task}", task):
+    for relative in task_places(task):
         if ref is None:
             if (taskset / relative / "task.toml").is_file():
                 return taskset / relative

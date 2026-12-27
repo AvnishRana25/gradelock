@@ -241,10 +241,12 @@ def _must_be_reached_through_folders(taskset: Path) -> None:
 def _tasks_must_be_where_the_gate_watches(taskset: Path, tasks_dir: str, cases_dir: Path) -> None:
     """Every task that has a case must be replayed from the folder the gate watches, and from no other.
 
-    A replay takes a task from `tasks/<task>` when a task.toml is there, and otherwise from `<task>` at the
-    top of the task set (replay.task_at). Watching `tasks/`, the gate needs the task.toml there: a task found
-    at the top would be replayed and never watched. Watching the whole task set, it needs the task in one
-    place only: a second copy under `tasks/` would be replayed in place of the task at the top.
+    Where a replay finds a task is asked of the replay's own rule (replay.task_places) and of the files on
+    disk, links followed, as the replay follows them. Watching `tasks/`, the gate needs the task found there:
+    one found at the top would be replayed and never watched. Watching the whole task set, it needs the task
+    in one place only: a second copy would be replayed in place of the first, or be left unreplayed. In both,
+    the task.toml that was found must be a file of the commit, which git says only of a path that goes
+    through no link.
     """
     if tasks_dir not in (DEFAULT_TASKS_DIR, "."):
         raise GateError(
@@ -253,17 +255,25 @@ def _tasks_must_be_where_the_gate_watches(taskset: Path, tasks_dir: str, cases_d
         )
     for task in sorted({case.parent.name for case in case_dirs(cases_dir)}):
         shown = harbor.printable(task, SHOWN_CHARS)
-        nested = _mode(taskset, "HEAD", f"{DEFAULT_TASKS_DIR}/{task}/{TASK_FILE}")
-        if tasks_dir == DEFAULT_TASKS_DIR and not (nested or "").startswith(FILE_MODE):
+        nested, top = replay.task_places(task)
+        found = [place for place in (nested, top) if (taskset / place / TASK_FILE).is_file()]
+        if found[:1] != [nested] and tasks_dir == DEFAULT_TASKS_DIR:
             raise GateError(
-                f"the task {shown} has cases and is not a task under {tasks_dir}/ in the commit that is checked "
-                f"out: {tasks_dir}/{shown}/{TASK_FILE} is not a file there. A replay would look for it at the top "
-                f"of the task set, which the gate does not watch: move it under {tasks_dir}/, or pass --tasks-dir ."
+                f"the task {shown} has cases and is not a task under {tasks_dir}/: {tasks_dir}/{shown}/{TASK_FILE} "
+                "is not a file there. A replay would look for it at the top of the task set, which the gate does "
+                f"not watch: move it under {tasks_dir}/, or pass --tasks-dir ."
             )
-        if tasks_dir == "." and nested and _mode(taskset, "HEAD", f"{task}/{TASK_FILE}"):
+        if len(found) != 1 and tasks_dir == ".":
             raise GateError(
-                f"the task {shown} is at the top of the task set and under {DEFAULT_TASKS_DIR}/ as well. A replay "
-                f"takes the one under {DEFAULT_TASKS_DIR}/, so the other would never be run: keep one"
+                f"the task {shown} has cases and must be in one place: at the top of the task set or under "
+                f"{DEFAULT_TASKS_DIR}/. A replay takes the one under {DEFAULT_TASKS_DIR}/ when it is in both, so "
+                "the other would never be run" + ("" if found else ". It is in neither")
+            )
+        if not (_mode(taskset, "HEAD", f"{found[0]}/{TASK_FILE}") or "").startswith(FILE_MODE):
+            raise GateError(
+                f"the task {shown} is found at {harbor.printable(found[0], SHOWN_CHARS)}, and its {TASK_FILE} is "
+                "not a file of the commit that is checked out: it is not tracked, or is reached through a link. "
+                "The gate watches what git tracks, and git follows no link"
             )
 
 
