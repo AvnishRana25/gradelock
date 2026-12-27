@@ -87,6 +87,8 @@ def _checked_counts(execution: Mapping[str, object], rows: list, whole: bool) ->
     for row in rows:
         if isinstance(row.get("runs"), list):
             _checked_runs(row["case_id"], row, row["runs"], whole)
+        elif whole:  # with no runs to count, no count could be checked, and a record would vouch for itself
+            raise RecordError(f"{row['case_id']}: it does not list its runs")
     if not all("runs" in row for row in rows):
         return
     runs = [run for row in rows for run in row["runs"] or []]

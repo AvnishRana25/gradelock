@@ -402,7 +402,14 @@ def _a_row_whose_counts_are_not_numbers(record: dict) -> None:
     record["results"][-1]["independent"], record["results"][-1]["confirmed"] = True, 7
 
 
+def _no_runs_listed(record: dict) -> None:
+    """Seen in review: with `runs` gone from every row, nothing was left to count, and no count was checked."""
+    for row in record["results"]:
+        del row["runs"]
+
+
 EDITS = [
+    _no_runs_listed,
     _no_recordings_in_the_header,
     _no_count_in_the_header,
     _a_count_that_is_text,
