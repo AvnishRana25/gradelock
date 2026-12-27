@@ -927,3 +927,97 @@ def test_a_trial_that_says_in_any_way_that_it_is_a_recording_is_one(
     (tmp_path / "trial" / "result.json").write_text(result)
 
     assert harbor._played_back(tmp_path) is recorded
+
+
+# What pytest does and does not collect from a file by its default rules, and what a report calls a test.
+A_GRADER_PYTEST_COLLECTS_PART_OF = """\
+import unittest
+
+import pytest
+
+
+@pytest.fixture
+def test_data():
+    return 1
+
+
+def test_helper():
+    pass
+
+
+test_helper.__test__ = False
+
+
+def test_addresses(test_data):
+    pass
+
+
+class TestWithItsOwnStart:
+    def __init__(self):
+        pass
+
+    def test_never_collected(self):
+        pass
+
+
+class TestSwitchedOff:
+    __test__ = False
+
+    def test_never_collected_either(self):
+        pass
+"""
+A_GRADER_WITH_TESTS_IN_UNUSUAL_PLACES = """\
+import sys
+import unittest
+
+
+def test_ran():
+    pass
+
+
+class Checks(unittest.TestCase):
+    def test_in_a_test_case(self):
+        pass
+
+
+if sys.platform != "nowhere":
+
+    def test_under_a_condition():
+        pass
+
+
+class TestOuter:
+    class TestInner:
+        def test_in_a_class_in_a_class(self):
+            pass
+"""
+
+
+def test_a_healthy_report_is_never_called_incomplete_for_what_pytest_does_not_collect(tmp_path: Path) -> None:
+    """Regression: a fixture named test_data, a function or a class switched off with `__test__ = False`, and a
+    class with its own `__init__` were listed as tests that never ran. So was `test_addresses`, because the id of
+    its parameter holds "::". With a complete report required, each would have cost the reference its verdict."""
+    (tmp_path / "test_outputs.py").write_text(A_GRADER_PYTEST_COLLECTS_PART_OF)
+
+    assert harbor.unexecuted_tests(tmp_path, ["test_outputs.py::test_addresses[::1]"]) == ()
+
+
+def test_a_test_pytest_collects_is_listed_wherever_in_the_file_it_is_defined(tmp_path: Path) -> None:
+    """Regression: only the top of a file and `Test*` classes there were read, so these three were never missed."""
+    (tmp_path / "test_outputs.py").write_text(A_GRADER_WITH_TESTS_IN_UNUSUAL_PLACES)
+
+    assert harbor.unexecuted_tests(tmp_path, ["test_outputs.py::test_ran"]) == (
+        "test_outputs.py::test_in_a_test_case",
+        "test_outputs.py::test_under_a_condition",
+        "test_outputs.py::test_in_a_class_in_a_class",
+    )
+
+
+def test_a_report_that_names_its_files_from_above_the_grader_folder_is_still_read(tmp_path: Path) -> None:
+    """Regression: pytest started one folder up reports `tests/test_outputs.py::...`. No such file is in the
+    grader's folder, so the file was skipped and nothing in it could be missed."""
+    (tmp_path / "test_outputs.py").write_text("def test_ran():\n    pass\n\n\ndef test_left_out():\n    pass\n")
+
+    assert harbor.unexecuted_tests(tmp_path, ["tests/test_outputs.py::test_ran"]) == (
+        "tests/test_outputs.py::test_left_out",
+    )

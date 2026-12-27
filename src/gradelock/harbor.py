@@ -566,16 +566,17 @@ def unexecuted_tests(tests_dir: Path, reported: Sequence[str]) -> tuple[str, ...
 
     This is the one check that does not rely on anything the container wrote: the names come
     from reading the test files. Only files the report itself names are checked, and only what
-    pytest collects by default: a `test_*` function at the top of a file, and a `test_*` method
-    of a `Test*` class there. A function inside another is a helper, and is never run by itself.
+    pytest collects from them by its default rules (`_collected`). A grader that collects by
+    rules of its own, or leaves tests out with `-k`, has tests listed here that it never meant
+    to run: its report is then one with a gap, and says which.
     """
-    names = [_without_report_name(name) for name in reported]
-    ran = {(name.split("::")[0], name.split("::")[-1].split("[")[0]) for name in names if "::" in name}
+    # The parameters first: an id in brackets may hold "::" or ": " itself (`test_x[::1]`).
+    names = [_without_report_name(name.split("[", 1)[0]) for name in reported]
+    ran = {(name.split("::")[0], name.split("::")[-1]) for name in names if "::" in name}
     missing: list[str] = []
     for file_name in sorted({file_name for file_name, _ in ran if file_name.endswith(".py")}):
-        source = tests_dir / file_name
-        # The file name came from the container. It must not lead to a file outside the grader's folder.
-        if not source.resolve().is_relative_to(tests_dir.resolve()):
+        source = _grader_file(tests_dir, file_name)
+        if source is None:
             continue
         try:
             with warnings.catch_warnings():
@@ -583,12 +584,73 @@ def unexecuted_tests(tests_dir: Path, reported: Sequence[str]) -> tuple[str, ...
                 tree = ast.parse(source.read_text())
         except (OSError, SyntaxError, ValueError):
             continue
-        groups = [node.body for node in tree.body if isinstance(node, ast.ClassDef) and node.name.startswith("Test")]
-        collected = [node for body in (tree.body, *groups) for node in body]
-        functions = [node for node in collected if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
-        missing += [
-            f"{file_name}::{node.name}"
-            for node in functions
-            if node.name.startswith("test_") and (file_name, node.name) not in ran
-        ]
+        missing += [f"{file_name}::{name}" for name in _collected(tree.body) if (file_name, name) not in ran]
     return tuple(missing)
+
+
+def _grader_file(tests_dir: Path, named: str) -> Path | None:
+    """The file of the grader a report's file name stands for, or None.
+
+    pytest names a file from the folder it was started in, which may be above the grader's: `tests/test_x.py`.
+    So the leading folders are dropped one by one. The name came from the container, and must never lead to
+    a file outside the grader's folder.
+    """
+    parts = Path(named).parts
+    for start in range(len(parts)):
+        source = tests_dir.joinpath(*parts[start:])
+        if source.resolve().is_relative_to(tests_dir.resolve()) and source.is_file():
+            return source
+    return None
+
+
+def _switched_off(body: Sequence[ast.stmt]) -> set[str]:
+    """What these statements tell pytest not to collect: `name.__test__ = False`. A bare `__test__ = False`
+    switches off the class or the file the statements are the body of, and is given as ""."""
+    off: set[str] = set()
+    for node in body:
+        if not (isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant) and node.value.value is False):
+            continue
+        for target in node.targets:
+            if isinstance(target, ast.Name) and target.id == "__test__":
+                off.add("")
+            elif isinstance(target, ast.Attribute) and target.attr == "__test__" and isinstance(target.value, ast.Name):
+                off.add(target.value.id)
+    return off
+
+
+def _is_a_fixture(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    decorators = [mark.func if isinstance(mark, ast.Call) else mark for mark in node.decorator_list]
+    return any(ast.unparse(mark).endswith("fixture") for mark in decorators)
+
+
+def _is_a_test_class(node: ast.ClassDef) -> bool:
+    """`Test*` with no `__init__` of its own, or a subclass of a `TestCase`, whatever it is called."""
+    if any(ast.unparse(base).endswith("TestCase") for base in node.bases):
+        return True
+    own_start = any(isinstance(item, ast.FunctionDef) and item.name == "__init__" for item in node.body)
+    return node.name.startswith("Test") and not own_start
+
+
+def _collected(body: Sequence[ast.stmt]) -> list[str]:
+    """The test functions pytest collects from these statements by its default rules, in the order written.
+
+    `test*` functions that are not fixtures, at the top of a file and in its test classes, wherever there they
+    are defined but inside another function, and nothing switched off with `__test__ = False`. Reading a file
+    cannot tell whether an `if` was taken: what is defined under one counts as defined.
+    """
+    off = _switched_off(body)
+    if "" in off:
+        return []
+    found: list[str] = []
+    for node in body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if node.name.startswith("test") and node.name not in off and not _is_a_fixture(node):
+                found.append(node.name)
+        elif isinstance(node, ast.ClassDef):
+            if node.name not in off and _is_a_test_class(node):
+                found += _collected(node.body)
+        else:  # an `if`, a `try`, a `with`: what they hold is defined at the same level
+            blocks = [getattr(node, part, []) for part in ("body", "orelse", "finalbody")]
+            blocks += [handler.body for handler in getattr(node, "handlers", [])]
+            found += [name for block in blocks for name in _collected(block)]
+    return found
