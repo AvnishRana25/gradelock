@@ -118,7 +118,10 @@ def _add_other_commands(commands: argparse._SubParsersAction) -> None:
     command = commands.add_parser(
         "discover",
         help="experimental: remove one step at a time from the reference solution and see what the grader notices",
-        description="Proposes suspects for a person to review. Name tasks, or let --sample and --seed choose them.",
+        description="Proposes suspects for a person to review. Name tasks, or let --sample and --seed choose them. "
+        "Measured on six Terminal-Bench 2.1 tasks: 27 suspects from 69 shortened solutions, none judged a grader "
+        "defect (an AI-assisted reading no person has checked), and none of the five wrong verdicts already "
+        "documented on those tasks was among them. See docs/PLAN.md.",
     )
     command.add_argument("tasks", nargs="*", help="task names; leave out to sample from the eligible tasks")
     command.add_argument("--sample", type=int, default=0, help="how many tasks to probe when none are named")

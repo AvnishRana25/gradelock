@@ -22,7 +22,7 @@ SENSITIVE_NAME = re.compile(r"token|secret|password|passwd|credential|auth|api[_
 # The login in front of a host. After `name:` everything up to the last @ is the password, which may hold a
 # slash or an @ of its own, as the name may. `host:port/...@...` is a path and not a login, or `harbor@v0.31.0`
 # in a git URL would be hidden and two harnesses would read as one. Without a colon, the login ends at the
-# first slash, ? or #. ponytail: missed are a password that starts with digits followed by a slash, ? or #,
+# first slash, ? or #. Not caught: a password that starts with digits followed by a slash, ? or #,
 # and one that holds a slash and is longer than the limit, which keeps a hostile argument from costing
 # seconds. Still hidden though it is no login: text after `host:port` that is not a path, up to a later @.
 URL_LOGIN = re.compile(r"://(?:[^/\s:\[]*:(?!\d+(?:[/\s?#]|$))\S{0,512}@|[^/\s?#]*@)")
