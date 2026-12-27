@@ -32,6 +32,7 @@ from pathlib import Path
 
 from gradelock import compare, harbor, meta, playback, replay
 from gradelock.cases import INVALID, load_cases, tree_digest
+from gradelock.cli_replay import PARTIAL_RESULTS
 
 EXAMPLES = Path(__file__).parent / "examples"
 RECORDINGS = EXAMPLES / "recordings.json"
@@ -272,6 +273,15 @@ def _refused_scenario(out: Path, tasks: Sequence[str], run_options: Sequence[str
     )
 
 
+def _was_interrupted(scenario: Scenario) -> bool:
+    """An interrupted replay exits 2, as some scenarios should, and leaves a partial record, as none should.
+
+    An interrupt that lands between two commands, or before a replay has loaded its cases, leaves no such
+    record and stops only that command: the demo goes on, and the next interrupt stops it.
+    """
+    return scenario.artifact.is_dir() and any(scenario.artifact.glob(f"*/{PARTIAL_RESULTS}"))
+
+
 def _results_file(runs: Path) -> Path:
     found = sorted(runs.glob("*/results.json"))
     return found[-1] if found else runs / "missing" / "results.json"
@@ -452,6 +462,9 @@ def run(
         print(f"\n=== {number} of {len(makers)}: {scenario.title} ===\n{scenario.shows}")
         print("$ gradelock " + " ".join(shlex.quote(argument) for argument in scenario.arguments) + "\n", flush=True)
         code = _quietly(invoke, list(scenario.arguments)) if brief else invoke(list(scenario.arguments))
+        if _was_interrupted(scenario):
+            print("gradelock: the demo was interrupted. It stops here, and records nothing", file=sys.stderr)
+            return EXIT_COULD_NOT_RUN
         found = differences(scenario, code)
         shown.append((scenario, code, not found))
         verdict = (

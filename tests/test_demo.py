@@ -232,6 +232,30 @@ def test_the_real_demo_runs_the_same_commands_with_real_harbor(
     ]
 
 
+def test_an_interrupted_demo_stops_there_and_records_nothing(
+    examples: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An interrupted replay exits 2 and leaves a partial record. Seen with real Harbor: the demo took the 2 for
+    one scenario's result and started the next grader, so stopping it took one interrupt per grader."""
+    monkeypatch.setattr(demo, "_docker_is_running", lambda: True)
+    recordings = (examples / "recordings.json").read_bytes()
+    seen: list[list[str]] = []
+
+    def interrupted(arguments: list[str]) -> int:
+        seen.append(arguments)
+        run_dir = Path(arguments[arguments.index("--runs-dir") + 1]) / "20261227T000000-abcdef"
+        run_dir.mkdir(parents=True)
+        (run_dir / "results.partial.json").write_text("{}")
+        return replay.EXIT_UNDETERMINED
+
+    code = demo.run(interrupted, docker=True, tasks=["csv-dedupe"], out=tmp_path / "demo", record=True)
+
+    assert code == demo.EXIT_COULD_NOT_RUN
+    assert len(seen) == 1  # no second grader was started
+    assert "interrupted" in capsys.readouterr().err
+    assert (examples / "recordings.json").read_bytes() == recordings  # half a task's trials replace nothing
+
+
 def needed_digests(tmp_path: Path) -> set[str]:
     """The digest of every task-with-solution folder the full demo hands to Harbor."""
     demo.build(tmp_path / "built", TASKS)
