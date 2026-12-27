@@ -87,10 +87,18 @@ def redact(arguments: Sequence[str]) -> list[str]:
     return safe
 
 
+# How every git command against a task set starts. The files of a git repository (HEAD, config, objects,
+# refs) can be committed into a folder like any others. A git started in that folder would take them for
+# the repository: its history would be whatever the commit's author wrote, and its config can name programs
+# for git to run. With this setting git refuses such a folder outright. git before 2.38 does not know the
+# setting and ignores it without a word, which is why `gradelock gate` refuses to run with an older git.
+GIT = ("git", "-c", "safe.bareRepository=explicit")
+
+
 def _git(folder: Path, *arguments: str) -> str | None:
     try:
         done = subprocess.run(
-            ["git", "-C", str(folder), *arguments], capture_output=True, text=True, timeout=GIT_TIMEOUT_SEC
+            [*GIT, "-C", str(folder), *arguments], capture_output=True, text=True, timeout=GIT_TIMEOUT_SEC
         )
     except (OSError, subprocess.TimeoutExpired):
         return None

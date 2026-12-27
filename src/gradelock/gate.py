@@ -17,13 +17,14 @@ import dataclasses
 import hashlib
 import json
 import os
+import re
 import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from gradelock import cli_cases, cli_replay, harbor, policy, records, replay
-from gradelock.cases import CaseError
+from gradelock import cli_cases, cli_replay, harbor, meta, policy, records, replay
+from gradelock.cases import CaseError, case_dirs
 from gradelock.cli_common import SHOWN_CHARS, add_run_options, append, fail
 
 GATE_SCHEMA_VERSION = 1
@@ -36,6 +37,8 @@ APPROVAL_PREFIX = "gradelock-baseline:"
 APPROVAL_DIGEST_CHARS = 24  # of the lock file's SHA-256: enough to name one file, short enough for a label
 FILE_MODE = "100"  # how git's modes for a plain file start; a link is 120000 and a submodule 160000
 FOLDER_MODE = "040000"
+MINIMUM_GIT = (2, 38)  # the first git that knows `safe.bareRepository`: see meta.GIT
+ATTRIBUTES = ":(top,glob)**/.gitattributes"  # every .gitattributes of the repository, at its top and below
 TASK_FILE = "task.toml"  # what makes a folder a Harbor task
 
 # Where the baseline came from, as gate.json says it.
@@ -150,7 +153,23 @@ def choose_baseline(own: bytes, base: bytes | None, labels: Sequence[str]) -> Ba
 
 def _git(taskset: Path, *arguments: str) -> subprocess.CompletedProcess[bytes]:
     """Run git in the task set's folder. A path given to it is that path, never a pattern."""
-    return subprocess.run(["git", "--literal-pathspecs", "-C", str(taskset), *arguments], capture_output=True)
+    return subprocess.run([*meta.GIT, "--literal-pathspecs", "-C", str(taskset), *arguments], capture_output=True)
+
+
+def git_is_too_old(said: str) -> bool:
+    """Whether the git that answers `git version` with `said` would ignore meta.GIT's setting."""
+    found = re.search(r"\bgit version (\d+)\.(\d+)", said)
+    return found is None or (int(found[1]), int(found[2])) < MINIMUM_GIT
+
+
+def _must_have_a_git_that_refuses_a_planted_repository() -> None:
+    said = subprocess.run(["git", "version"], capture_output=True, text=True).stdout.strip()
+    if git_is_too_old(said):
+        needed = ".".join(str(part) for part in MINIMUM_GIT)
+        raise GateError(
+            f"git {needed} or newer is needed, and this one says {said!r}. An older git would take the files "
+            "of a repository that a pull request committed into a folder for the repository itself"
+        )
 
 
 def _said(done: subprocess.CompletedProcess[bytes]) -> str:
@@ -183,19 +202,127 @@ def _base_commit(taskset: Path, named: str) -> str:
     return found.stdout.decode().strip()
 
 
+def _mode(taskset: Path, revision: str, path: str) -> str | None:
+    """git's mode for what `revision` holds at `path`, or None when it holds nothing there.
+
+    git follows no link. A path that goes through one holds nothing, whatever the link leads to.
+    """
+    listed = _git(taskset, "ls-tree", revision, "--", path)
+    if listed.returncode != 0:
+        raise GateError(f"{path} could not be looked up in the commit {revision}: {_said(listed)}")
+    return listed.stdout.split(None, 1)[0].decode() if listed.stdout.strip() else None
+
+
+def _must_be_reached_through_folders(taskset: Path) -> None:
+    """The task set's folder must be, name for name, the folders git finds between the repository's top and it.
+
+    git is started in that folder and follows a link there, while the paths it is asked about are worked out
+    from the names on the command line. With a link on the way, git would compare one folder and the replay
+    would run another.
+    """
+    shown = _git(taskset, "rev-parse", "--show-toplevel", "--show-prefix")
+    if shown.returncode != 0:
+        raise GateError(f"where {taskset} lies in its repository could not be read: {_said(shown)}")
+    top, prefix = (os.fsdecode(line) for line in shown.stdout.split(b"\n")[:2])
+    folder = os.path.abspath(taskset)
+    for name in reversed([part for part in prefix.split("/") if part]):
+        if os.path.basename(folder) != name or os.path.islink(folder):
+            break
+        folder = os.path.dirname(folder)
+    else:
+        if os.path.samefile(folder, top):
+            return
+    raise GateError(
+        f"the task set ({taskset}) is reached through a link, or under another name than git has for it: git "
+        f"finds {prefix or '.'} of {top} there. The gate must be given the folder itself"
+    )
+
+
+def _tasks_must_be_where_the_gate_watches(taskset: Path, tasks_dir: str, cases_dir: Path) -> None:
+    """Every task that has a case must be a folder under `tasks/` in the commit, unless the whole task set is watched.
+
+    A replay looks for a task in `tasks/<task>` and then in `<task>`, at the top of the task set. The gate
+    watches `tasks/`: a task found at the top would be replayed and never watched.
+    """
+    if tasks_dir == ".":
+        return
+    if tasks_dir != DEFAULT_TASKS_DIR:
+        raise GateError(
+            f"--tasks-dir is `{DEFAULT_TASKS_DIR}` or `.`: a replay looks for a task in {DEFAULT_TASKS_DIR}/<task> "
+            "and then at the top of the task set, and nowhere else"
+        )
+    for task in sorted({case.parent.name for case in case_dirs(cases_dir)}):
+        if _mode(taskset, "HEAD", f"{tasks_dir}/{task}") != FOLDER_MODE:
+            raise GateError(
+                f"the task {harbor.printable(task, SHOWN_CHARS)} has cases and is not a folder under {tasks_dir}/ "
+                "in the commit that is checked out. A replay would look for it at the top of the task set, which "
+                f"the gate does not watch: move it under {tasks_dir}/, or pass --tasks-dir ."
+            )
+
+
+def _must_be_in_the_commit(taskset: Path, tasks_dir: str, cases: str, lock: str) -> None:
+    """The task folders, the cases and the lock file must be in the commit that is checked out, each reached
+    through folders only.
+
+    git compares what a commit holds. Cases it does not track never differ from the base. Of a link it holds
+    the link, not what the link leads to: a pull request could change every case behind it and change nothing
+    the gate asks git about.
+    """
+    folders = [(cases, "the folder of cases"), *([(tasks_dir, "the folder of tasks")] if tasks_dir != "." else [])]
+    for path, name in folders:
+        if _mode(taskset, "HEAD", path) != FOLDER_MODE:
+            raise GateError(
+                f"{name} ({path}) is not a folder of the commit that is checked out: it is missing from it, or "
+                "is reached through a link. The gate watches what git tracks, and git follows no link"
+            )
+    if not (_mode(taskset, "HEAD", lock) or "").startswith(FILE_MODE):
+        raise GateError(
+            f"the lock file ({lock}) is not a file of the commit that is checked out: it is missing from it, or "
+            "is reached through a link. Write it with `gradelock cases lock` and commit it"
+        )
+
+
 def _differs(taskset: Path, base: str, paths: Sequence[str]) -> bool:
-    """Whether anything under `paths` differs between the base and HEAD. No answer is an error, never a no."""
-    done = _git(taskset, "diff", "--quiet", base, "HEAD", "--", *paths)
+    """Whether anything under `paths` differs between the base and HEAD. No answer is an error, never a no.
+
+    A submodule counts whatever a .gitmodules says: that file is the pull request's to write.
+    """
+    done = _git(taskset, "diff", "--quiet", "--ignore-submodules=none", base, "HEAD", "--", *paths)
     if done.returncode not in (0, 1):
         raise GateError(f"what differs from the base commit could not be read: {_said(done)}")
+    return done.returncode == 1 or _attributes_differ(taskset, base)
+
+
+def _attributes_differ(taskset: Path, base: str) -> bool:
+    """Whether a .gitattributes anywhere in the repository differs. Such a file changes what git writes into a
+    checkout (line endings, encodings, `ident`), the graders among it, without a change to one in a commit."""
+    command = [*meta.GIT, "-C", str(taskset), "diff", "--quiet", base, "HEAD", "--", ATTRIBUTES]
+    done = subprocess.run(command, capture_output=True)  # not _git: this one path is a pattern
+    if done.returncode not in (0, 1):
+        raise GateError(f"whether a .gitattributes differs from the base commit could not be read: {_said(done)}")
     return done.returncode == 1
 
 
 def _lock_at(taskset: Path, base: str, lock: str) -> bytes | None:
-    """The lock file as the base revision has it, or None when it has none."""
+    """The lock file as the base revision has it, or None when it has none.
+
+    It has none when a folder on the way to it, or the file itself, is not in that commit. Anything else
+    there that is not a folder, or not a file, stops the gate: git answers for a link as it does for nothing,
+    and "the base has no lock file" makes the pull request's own lock file the baseline.
+    """
+    parts = Path(lock).parts
+    below = next(index for index, part in enumerate(parts) if part != os.pardir)  # `..` names no entry
+    for depth in range(below + 1, len(parts) + 1):
+        mode = _mode(taskset, base, os.path.join(*parts[:depth]))
+        if mode is None:
+            return None
+        if not (mode.startswith(FILE_MODE) if depth == len(parts) else mode == FOLDER_MODE):
+            raise GateError(
+                f"the base revision reaches its lock file through a link, or has something other than a file "
+                f"there ({os.path.join(*parts[:depth])}): its inventory of cases cannot be read, so nothing can "
+                "be held to it. Make the path real folders and a real file on the base branch first"
+            )
     name = f"{base}:./{lock}"
-    if _git(taskset, "cat-file", "-e", name).returncode != 0:
-        return None
     blob = _git(taskset, "cat-file", "blob", name)
     if blob.returncode != 0:
         raise GateError(f"the base revision's lock file could not be read: {_said(blob)}")
@@ -242,9 +369,10 @@ def new_tasks(taskset: Path, base: str, tasks_dir: str = DEFAULT_TASKS_DIR) -> t
         "diff",
         "--relative",
         "--no-renames",
+        "--ignore-submodules=none",  # whatever a .gitmodules of the pull request's says
         "-z",
         "--name-only",
-        "--diff-filter=A",
+        "--diff-filter=AT",  # added, or changed in kind: a file that became a link or a submodule
         base,
         "HEAD",
         "--",
@@ -288,13 +416,14 @@ def _lock_lists_the_cases(cases_dir: Path, lock: Path) -> None:
         raise GateError("the lock file must list exactly the cases before a baseline can be trusted")
 
 
-def _replayed(args: argparse.Namespace, side: str, **rules: object) -> tuple[int, Path | None]:
+def _replayed(args: argparse.Namespace, side: str, **rules: object) -> tuple[int, Path | None, bool]:
     """Replay every case into `<out>/<side>` under the gate's evidence rules and `rules`.
 
-    Returns the exit code, and the record when one was written: an interrupted replay leaves none.
+    Returns the exit code, the record when one was written, and whether the replay was interrupted. A replay
+    hears an interrupt itself: it ends with exit code 2 and leaves a partial record, never a whole one.
     """
     runs_dir = args.out / side
-    before = set(runs_dir.glob("*/results.json"))
+    before = set(runs_dir.glob("*/*.json"))
     asked = _parsed(
         ["replay", str(args.cases_dir), "--taskset", str(args.taskset)],
         **{name: getattr(args, name) for name in RUN_OPTIONS},
@@ -305,14 +434,16 @@ def _replayed(args: argparse.Namespace, side: str, **rules: object) -> tuple[int
         **rules,
     )
     code = _run(asked)
-    written = sorted(set(runs_dir.glob("*/results.json")) - before)
-    return code, written[0] if written else None
+    written = {file.name: file for file in sorted(set(runs_dir.glob("*/*.json")) - before, reverse=True)}
+    return code, written.get("results.json"), cli_replay.PARTIAL_RESULTS in written
 
 
 def _compared(args: argparse.Namespace, base: str, head_results: Path) -> tuple[Path | None, Path | None]:
     """Replay the same cases against the base revision's graders, and report what changed between the two."""
     print(f"\nbase: the graders at {base}")
-    _, base_results = _replayed(args, "base", ref=base)
+    _, base_results, interrupted = _replayed(args, "base", ref=base)
+    if interrupted:  # heard by the replay, which ended with a 2 of its own: the gate must end the same way
+        raise KeyboardInterrupt
     if base_results is None:  # nothing to set the head against
         return None, None
     comparison = args.out / COMPARISON_FILE
@@ -333,11 +464,12 @@ def _compared(args: argparse.Namespace, base: str, head_results: Path) -> tuple[
 def _judged(args: argparse.Namespace, known: Outcome, chosen: Baseline) -> Outcome:
     """Replay the head strictly against the chosen baseline. This is the gate, and its exit code is the gate's."""
     trusted = args.out / TRUSTED_LOCK
+    trusted.unlink(missing_ok=True)  # a link left there would be followed, to a file that is not the gate's
     trusted.write_bytes(chosen.lock)
     note = BASELINE_NOTES[chosen.source].format(label=chosen.label)
     noted = append(args.summary, note, replay.EXIT_OK) if note else replay.EXIT_OK
     print("\nhead: the graders in this checkout")
-    code, head_results = _replayed(
+    code, head_results, _ = _replayed(
         args,
         "head",
         ci=True,
@@ -403,9 +535,13 @@ def _gate(args: argparse.Namespace) -> int:
         labels = labels_from(args.labels_json)
         _must_be_a_folder(args.cases_dir, "name the folder of cases")
         _must_be_a_folder(args.taskset / tasks_dir, "name the folder that holds the task folders with --tasks-dir")
+        _must_have_a_git_that_refuses_a_planted_repository()
         base = _base_commit(args.taskset, args.base)
         print(f"gate: judged against the base commit {base}")
+        _must_be_reached_through_folders(args.taskset)
         paths = (tasks_dir, _from(args.taskset, args.cases_dir), _from(args.taskset, lock))
+        _must_be_in_the_commit(args.taskset, *paths)
+        _tasks_must_be_where_the_gate_watches(args.taskset, tasks_dir, args.cases_dir)
         known = dataclasses.replace(known, base=base, relevant=_differs(args.taskset, base, paths))
         if not known.relevant:
             print(NOT_RELEVANT)

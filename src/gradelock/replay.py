@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
-from gradelock import context, evidence, expectation, harbor
+from gradelock import context, evidence, expectation, harbor, meta
 from gradelock.cases import RETIRED, VALID, Case, file_digest, tree_digest
 from gradelock.evidence import DEFAULT, EvidencePolicy
 from gradelock.harbor import ACCEPT, REJECT, UNDETERMINED, Observation
@@ -460,7 +460,7 @@ def task_at(taskset: Path, task: str, ref: str | None, dest: Path) -> Path | Non
             continue
         # "--" ends git's options, so a task name can never be read as one.
         archive = subprocess.run(
-            ["git", "-C", str(taskset), "archive", "--format=tar", ref, "--", relative], capture_output=True
+            [*meta.GIT, "-C", str(taskset), "archive", "--format=tar", ref, "--", relative], capture_output=True
         )
         if archive.returncode == 0:
             with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:

@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 from conftest import GRADE_BOTH_FILES, GRADE_ONLY_A, SOLVE_NO_NEWLINE, SOLVE_ONLY_A, TASK_NAME
 
-from gradelock import cli, demo, gate
+from gradelock import cli, demo, gate, harbor, meta, replay
 from gradelock.cli import main
 
 GIT_ENVIRONMENT = {
@@ -224,6 +224,82 @@ def test_at_the_top_of_a_task_set_a_new_folder_is_a_task_only_if_it_holds_a_task
 
     assert gate.new_tasks(repo / "tasks", base, ".") == ("linked", "new")
     assert gate.new_tasks(repo, base) == (".github", "docs", "linked", "new")  # under `tasks`, every folder is one
+
+
+@pytest.mark.parametrize(
+    ("said", "too_old"),
+    [
+        ("git version 2.50.1 (Apple Git-155)", False),
+        ("git version 2.38.0", False),
+        ("git version 2.37.9", True),
+        ("git version 1.9.1", True),
+        ("no such program", True),
+    ],
+)
+def test_a_git_that_does_not_know_how_to_refuse_a_planted_repository_is_too_old(said: str, too_old: bool) -> None:
+    """git 2.38 is the first with `safe.bareRepository`. An older one ignores the setting without a word."""
+    assert gate.git_is_too_old(said) is too_old
+
+
+@pytest.fixture
+def planted(tmp_path: Path) -> tuple[Path, str]:
+    """A task set in the folder `bench` of a repository, with the files of another repository committed into it.
+
+    HEAD, config, objects and refs are ordinary files to the commit that holds them. To a git started in that
+    folder they are a repository: its history is whatever the pull request wrote, and its config can name
+    programs for git to run. Returns the task set, and the commit of the real repository.
+    """
+    other = tmp_path / "other"
+    (other / "tasks" / "note").mkdir(parents=True)
+    (other / "tasks" / "note" / "task.toml").write_text("not this benchmark's\n")
+    git(other, "init", "--quiet", "--initial-branch", "main")
+    commit(other, "Another history")
+    bench = tmp_path / "repo" / "bench"
+    (bench / "tasks" / "old").mkdir(parents=True)
+    (bench / "tasks" / "old" / "task.toml").write_text("old\n")
+    git(bench.parent, "init", "--quiet", "--initial-branch", "main")
+    base = commit(bench.parent, "The tasks as they stand")
+    (bench / "tasks" / "old" / "task.toml").write_text("changed\n")
+    for name in ("HEAD", "config"):
+        shutil.copy(other / ".git" / name, bench / name)
+    for name in ("objects", "refs"):
+        shutil.copytree(other / ".git" / name, bench / name)
+    commit(bench.parent, "A change, and a repository's files beside it")
+    return bench, base
+
+
+def test_the_files_of_a_repository_committed_into_the_task_set_are_never_taken_for_its_history(
+    planted: tuple[Path, str], tmp_path: Path
+) -> None:
+    """Seen in review: the gate read the planted history, found that nothing differed in it, and exited 0."""
+    bench, _ = planted
+
+    with pytest.raises(gate.GateError, match="bare repository"):
+        gate._base_commit(bench, "main")  # `main` of the planted history, were it read
+    assert meta.taskset(bench, "main")["commit"] is None
+    assert replay.task_at(bench, "note", "main", tmp_path / "extracted") is None
+
+
+def test_a_file_that_becomes_a_link_is_a_new_task(tasks: Callable) -> None:
+    """Seen in review: git calls this a change of type, not an addition, and the list of added paths left it out."""
+    repo, base = tasks()
+    (repo / "tasks" / "later").unlink()
+    (repo / "tasks" / "later").symlink_to("../elsewhere")
+    commit(repo, "A link where a file was")
+
+    assert gate.new_tasks(repo, base) == ("later",)
+
+
+def test_a_submodule_the_pull_request_tells_git_to_ignore_is_still_a_new_task_and_a_difference(tasks: Callable) -> None:
+    """Seen in review: `ignore = all` in a .gitmodules the pull request wrote hid the submodule from `git diff`."""
+    repo, base = tasks()
+    (repo / ".gitmodules").write_text('[submodule "sub"]\n\tpath = tasks/sub\n\turl = ./sub\n\tignore = all\n')
+    git(repo, "update-index", "--add", "--cacheinfo", f"160000,{base},tasks/sub")
+    git(repo, "add", ".gitmodules")
+    git(repo, "commit", "--quiet", "--message", "A submodule, and a word to git to overlook it")
+
+    assert gate.new_tasks(repo, base) == ("sub",)
+    assert gate._differs(repo, base, ("tasks",)) is True
 
 
 # The command, on a small repository.
@@ -585,6 +661,194 @@ def test_a_comparison_that_cannot_be_made_leaves_the_head_replays_exit_code(
     found = outcome(tmp_path)
     assert (code, found["exit_code"], found["comparison"]) == (1, 1, None)  # a 1 is never hidden behind a 2
     assert "the comparison with the base was not made" in capsys.readouterr().err
+
+
+def move_the_cases_behind_a_link(repo: Path) -> None:
+    (repo / "cases").rename(repo / "store")
+    (repo / "cases").symlink_to("store")
+    git(repo, "add", "store")
+
+
+def move_the_lock_file_behind_a_link(repo: Path) -> None:
+    (repo / "cases" / "gradelock.lock.json").rename(repo / "the-lock.json")
+    (repo / "cases" / "gradelock.lock.json").symlink_to("../the-lock.json")
+    git(repo, "add", "the-lock.json")
+
+
+@pytest.mark.parametrize("move", [move_the_cases_behind_a_link, move_the_lock_file_behind_a_link])
+def test_cases_or_a_lock_file_reached_through_a_link_stop_the_gate(
+    repository: Callable,
+    run_gate: Callable,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    move: Callable[[Path], None],
+) -> None:
+    """Seen in review: git watches the link, not what it leads to. Once `cases` was a link, a pull request that
+    removed a case behind it changed nothing git was asked about, and one that removed a case and weakened a
+    grader found no lock file at the base, and was held to its own."""
+    repo = repository()
+    change(repo, move)
+
+    code = run_gate()
+
+    found = outcome(tmp_path)
+    assert (code, found["exit_code"], found["baseline"], found["head_results"]) == (2, 2, None, None)
+    assert "reached through a link" in capsys.readouterr().err
+
+
+def test_a_base_that_reached_its_cases_through_a_link_is_never_read_as_a_base_with_no_lock_file(
+    repository: Callable, run_gate: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = repository()
+    move_the_cases_behind_a_link(repo)
+    git(repo, "add", "--all", "--", "cases")
+    git(repo, "commit", "--quiet", "--message", "The cases behind a link, on the base branch")
+
+    def a_folder_again_with_a_case_removed(repo: Path) -> None:
+        (repo / "cases").unlink()
+        (repo / "store").rename(repo / "cases")
+        git(repo, "rm", "--quiet", "-r", "--cached", "store")
+        remove_a_case(repo)
+
+    change(repo, a_folder_again_with_a_case_removed)
+
+    code = run_gate()
+
+    assert (code, outcome(tmp_path)["baseline"]) == (2, None)  # before: 0, "own (no lock on base)"
+    assert "the base revision reaches its lock file through a link" in capsys.readouterr().err
+
+
+def test_cases_the_commit_does_not_hold_stop_the_gate(
+    repository: Callable, run_gate: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Cases git does not track never differ from the base, whatever is done to them: nothing would be watched."""
+    repo = repository()
+    git(repo, "rm", "--quiet", "-r", "--cached", "cases")
+    git(repo, "commit", "--quiet", "--message", "The cases, no longer tracked")
+    git(repo, "checkout", "--quiet", "-b", "change", "main")
+    grade_with(GRADE_BOTH_FILES + "# reworded\n")(repo)
+    git(repo, "commit", "--quiet", "--all", "--message", "A grader reworded")
+
+    code = run_gate()
+
+    assert (code, outcome(tmp_path)["baseline"]) == (2, None)  # before: 0, "own (no lock on base)"
+    assert "is not a folder of the commit" in capsys.readouterr().err
+
+
+def test_a_task_that_has_cases_and_is_not_under_the_watched_folder_stops_the_gate(
+    repository: Callable, run_gate: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Seen in review: a replay finds a task at the top of the task set when `tasks/` has none of that name, and
+    the gate watches `tasks/`. Moved there by one pull request, its grader was weakened by the next, which
+    changed nothing the gate asked git about."""
+    repo = repository()
+    (repo / "taskset" / "tasks" / "another").mkdir()
+    (repo / "taskset" / "tasks" / "another" / "task.toml").write_text("another\n")
+    git(repo, "mv", f"taskset/tasks/{TASK_NAME}", f"taskset/{TASK_NAME}")
+    git(repo, "add", "taskset")
+    git(repo, "commit", "--quiet", "--message", "The task at the top of the task set, on the base branch")
+    change(repo, lambda repo: (repo / "taskset" / TASK_NAME / "tests" / "test.sh").write_text(GRADE_ONLY_A))
+
+    code = run_gate()
+
+    assert (code, outcome(tmp_path)["relevant"]) == (2, None)  # before: 0, "no task and no case differs"
+    assert f"{TASK_NAME} has cases and is not a folder under tasks/" in capsys.readouterr().err
+
+
+def test_the_folder_of_tasks_is_tasks_or_the_top_of_the_task_set_and_nothing_else(
+    repository: Callable, run_gate: Callable, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A replay looks for a task in two places. Told to watch a third, the gate would watch what is not replayed."""
+    repo = repository()
+
+    def add_a_folder_of_graders(repo: Path) -> None:
+        (repo / "taskset" / "graders").mkdir()
+        (repo / "taskset" / "graders" / "one.sh").write_text(GRADE_ONLY_A)
+
+    change(repo, add_a_folder_of_graders)
+
+    assert run_gate("--tasks-dir", "graders") == 2
+    assert "--tasks-dir is `tasks` or `.`" in capsys.readouterr().err
+
+
+def test_a_task_set_reached_through_a_link_stops_the_gate(
+    repository: Callable, run_gate: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Seen in review: git is started in the task set's folder and follows a link there, to a folder nobody
+    watches, while the files replayed are the ones the link leads to."""
+    repo = repository()
+    shutil.copytree(repo / "taskset", repo / "unwatched")
+    (repo / "unwatched" / "tasks" / TASK_NAME / "tests" / "test.sh").write_text(GRADE_ONLY_A)
+    git(repo, "add", "unwatched")
+    git(repo, "commit", "--quiet", "--message", "A copy of the task set with a weak grader, where nothing looks")
+
+    def link_the_task_set_to_it(repo: Path) -> None:
+        shutil.rmtree(repo / "taskset")
+        (repo / "taskset").symlink_to("unwatched")
+
+    change(repo, link_the_task_set_to_it)
+
+    code = run_gate()
+
+    assert (code, outcome(tmp_path)["relevant"]) == (2, None)  # before: 0, "no task and no case differs"
+    assert "reached through a link" in capsys.readouterr().err
+
+
+def test_a_change_to_gitattributes_alone_is_a_relevant_change(
+    repository: Callable, run_gate: Callable, tmp_path: Path
+) -> None:
+    """It changes the files git writes into a checkout, the graders among them, without changing one in a commit."""
+    repo = repository()
+    change(repo, lambda repo: (repo / "taskset" / ".gitattributes").write_text("* text eol=crlf\n"))
+
+    code = run_gate()
+
+    assert (code, outcome(tmp_path)["relevant"]) == (0, True)  # before: not relevant, and nothing replayed
+
+
+def test_a_link_left_where_the_gate_writes_the_trusted_lock_is_replaced_and_not_followed(
+    repository: Callable, run_gate: Callable, tmp_path: Path
+) -> None:
+    """Seen in review: with the default --out, inside the checkout, a committed link there named a file to overwrite."""
+    repo = repository()
+    change(repo, grade_with(GRADE_BOTH_FILES + "# reworded\n"))
+    (tmp_path / "elsewhere").write_text("the owner's file\n")
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out" / "trusted.lock.json").symlink_to(tmp_path / "elsewhere")
+
+    code = run_gate()
+
+    assert code == 0
+    assert (tmp_path / "elsewhere").read_text() == "the owner's file\n"
+    assert not (tmp_path / "out" / "trusted.lock.json").is_symlink()
+
+
+def test_a_gate_interrupted_while_it_replays_the_base_never_exits_0(
+    repository: Callable,
+    run_gate: Callable,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Seen in review: the replay hears the interrupt itself and ends with exit code 2, which the comparison
+    threw away. The head replay had passed, so the gate exited 0. Here the interrupt lands in a Harbor run."""
+    repo = repository()
+    change(repo, grade_with(GRADE_BOTH_FILES + "# reworded\n"))
+    run_as_it_is = harbor.run_solution
+
+    def interrupted_once_the_head_is_judged(*arguments: object, **options: object) -> harbor.Observation:
+        if any((tmp_path / "out" / "head").glob("*/results.json")):
+            raise KeyboardInterrupt("interrupted")
+        return run_as_it_is(*arguments, **options)
+
+    monkeypatch.setattr(harbor, "run_solution", interrupted_once_the_head_is_judged)
+
+    code = run_gate("--compare-base")
+
+    found = outcome(tmp_path)
+    assert (code, found["exit_code"], found["base_results"], found["comparison"]) == (2, 2, None, None)
+    assert found["head_results"] is not None  # what the head replay found is still there to read
+    assert "interrupted: the comparison with the base was not made" in capsys.readouterr().err
 
 
 def test_an_earlier_runs_files_are_not_left_to_be_read_as_this_runs(
