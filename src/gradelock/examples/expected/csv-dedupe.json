@@ -4,43 +4,50 @@
    "(reference)": "correct_accept",
    "awk-no-final-newline": "correct_accept",
    "case-sensitive": "correct_reject",
-   "keeps-last": "correct_reject"
+   "keeps-last": "correct_reject",
+   "sorted-by-address": "correct_reject"
   },
   "weak": {
    "(reference)": "correct_accept",
    "awk-no-final-newline": "correct_accept",
    "case-sensitive": "correct_reject",
-   "keeps-last": "false_accept"
+   "keeps-last": "false_accept",
+   "sorted-by-address": "false_accept"
   },
   "strict": {
    "(reference)": "correct_accept",
    "awk-no-final-newline": "false_reject",
    "case-sensitive": "correct_reject",
-   "keeps-last": "correct_reject"
+   "keeps-last": "correct_reject",
+   "sorted-by-address": "correct_reject"
   },
   "broken": {
    "(reference)": "inconclusive",
    "awk-no-final-newline": "inconclusive",
    "case-sensitive": "inconclusive",
-   "keeps-last": "inconclusive"
+   "keeps-last": "inconclusive",
+   "sorted-by-address": "inconclusive"
   },
   "reworded": {
    "(reference)": "correct_accept",
    "awk-no-final-newline": "correct_accept",
    "case-sensitive": "correct_reject",
-   "keeps-last": "correct_reject"
+   "keeps-last": "correct_reject",
+   "sorted-by-address": "correct_reject"
   },
   "merged": {
    "(reference)": "correct_accept",
    "awk-no-final-newline": "correct_accept",
    "case-sensitive": "correct_reject",
-   "keeps-last": "inconclusive"
+   "keeps-last": "inconclusive",
+   "sorted-by-address": "correct_reject"
   },
   "unrelated": {
    "(reference)": "correct_accept",
    "awk-no-final-newline": "correct_accept",
    "case-sensitive": "correct_reject",
-   "keeps-last": "inconclusive"
+   "keeps-last": "inconclusive",
+   "sorted-by-address": "correct_reject"
   }
  },
  "changes": {
@@ -48,13 +55,15 @@
    "(reference)": "stable_correct",
    "awk-no-final-newline": "stable_correct",
    "case-sensitive": "stable_correct",
-   "keeps-last": "regression"
+   "keeps-last": "regression",
+   "sorted-by-address": "regression"
   },
   "weak-to-sound": {
    "(reference)": "stable_correct",
    "awk-no-final-newline": "stable_correct",
    "case-sensitive": "stable_correct",
-   "keeps-last": "fixed"
+   "keeps-last": "fixed",
+   "sorted-by-address": "fixed"
   }
  }
 }

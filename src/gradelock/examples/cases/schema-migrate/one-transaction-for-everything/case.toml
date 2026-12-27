@@ -1,0 +1,25 @@
+schema_version = 2
+validity = "invalid"
+requirement = "The migrations applied before it stay applied: the database is as it was just before the failed migration began."
+justification = "One transaction holds every migration, so the rollback made when migration 11 fails also undoes 2, 5, 9 and 10: orders still has the column amount, no address is lower-cased, nothing is archived and schema_migrations is empty, while the summary calls those four applied."
+
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_every_statement_of_an_applied_migration_took_effect"]
+
+[task]
+instruction_sha256 = "51bc17ead4780ffc24aeba95db346207cd1b24aba436349037c645770156a6ef"
+environment_sha256 = "7d148543bd7eba2a220c86571df662b2cc4b180ff11ce04e67bb19f6ac099be6"
+
+[context]
+agent_timeout_sec = "180.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "fa9d61bd714fb9bdd32b814786ee04e2ef424369b4fe2080c53e4ae4ab1ede80"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

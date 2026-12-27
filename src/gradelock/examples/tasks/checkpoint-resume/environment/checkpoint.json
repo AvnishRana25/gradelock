@@ -1,0 +1,9 @@
+{
+  "offset": 7,
+  "totals": {
+    "alice": 1450,
+    "bob": 450,
+    "dave": 300,
+    "erin": 700
+  }
+}

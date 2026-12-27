@@ -90,6 +90,7 @@ EXIT_STALE_CASE = 2
 EXIT_REVIEW_REQUIRED = 2
 EXIT_RECORDINGS_REFUSED = 2
 SIMULATION = "--simulation"
+DOCKER_TASK = "csv-dedupe"  # the one task `demo --docker` runs when none is named: it has every kind of grader
 
 Invoke = Callable[[list[str]], int]
 
@@ -437,8 +438,8 @@ def run(
     if problem:
         print(f"gradelock: {problem}", file=sys.stderr)
         return EXIT_COULD_NOT_RUN
-    # A real demo uses one task unless more are named: each task adds about fifteen Harbor trials.
-    chosen = list(tasks) or (task_names()[:1] if docker else task_names())
+    # A real demo uses one task unless more are named: each task adds a dozen Harbor trials or more.
+    chosen = list(tasks) or ([DOCKER_TASK] if docker else task_names())
     build(out, chosen)
     # -P: never import from the folder the demo happens to be run in.
     played_back = f"{shlex.quote(sys.executable)} -P -m gradelock.playback {shlex.quote(str(RECORDINGS))}"

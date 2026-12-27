@@ -9,12 +9,12 @@ required_fail = ["checks.py::test_one_row_for_each_address"]
 
 [task]
 instruction_sha256 = "1f45317c967e9cebfbff0d0564f04dcaa0eb35fb286770e2e4c7a44ab1ba4d51"
-environment_sha256 = "0a844e890a166ddf9e51d6bcf579be59ec39b268a7cb0aa2ab53506337451a37"
+environment_sha256 = "dd3fe45650083d1994f702a1f4c69eb274e795486cad83f0fb1b6119100ec693"
 
 [review]
 status = "synthetic"
-reviewed_at = "2026-12-26"
-content_sha256 = "856806b3389a0b8b428fef532e12793180356188c18746226cf6b2c8e8ff28c8"
+reviewed_at = "2026-12-27"
+content_sha256 = "c99c48525e8a22220bb214ea9f962a5f8cb069319be8495402a4a34a1367a7e3"
 notes = "Written together with the task, for the demo. Nobody had to judge this claim."
 
 [context]

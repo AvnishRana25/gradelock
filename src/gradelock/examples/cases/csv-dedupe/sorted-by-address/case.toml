@@ -1,0 +1,25 @@
+schema_version = 2
+validity = "invalid"
+requirement = "The kept rows in their original order, each written exactly as it is in the input."
+justification = "It keeps the first row for each address and writes them sorted by address: the rows with ids 1, 2, 5 and 7 (ana, ben, cy, dee). In the input they come in the order 2, 1, 5, 7: ben is met before ana."
+
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_kept_rows_are_unchanged_and_in_order"]
+
+[task]
+instruction_sha256 = "1f45317c967e9cebfbff0d0564f04dcaa0eb35fb286770e2e4c7a44ab1ba4d51"
+environment_sha256 = "dd3fe45650083d1994f702a1f4c69eb274e795486cad83f0fb1b6119100ec693"
+
+[context]
+agent_timeout_sec = "60.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "12c9d497c67ae122f5987fa42e5c548a8989c4091684050b746e6c9bc60e3688"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

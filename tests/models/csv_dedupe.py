@@ -10,6 +10,8 @@ import random
 from pathlib import Path
 
 ANSWER_FILE = "deduped.csv"
+PEOPLE = ["ana", "ben", "cy", "dee"]
+TWO_DIGIT_IDS = range(10, 100)  # all of one length, so that the order of the ids is the order of the lines too
 
 
 def contacts_model(contacts: str) -> list[str]:
@@ -21,12 +23,18 @@ def contacts_model(contacts: str) -> list[str]:
 
 
 def inputs(rng: random.Random) -> dict[str, str]:
-    def address() -> str:
-        name = rng.choice(["ana", "ben", "cy", "dee"])
-        written = rng.choice([name, name.upper(), name.capitalize()]) + "@example.test"
-        return rng.choice(["", " "]) + written + rng.choice(["", " ", "  "])
+    def written(person: str) -> str:
+        address = rng.choice([person, person.upper(), person.capitalize()]) + "@example.test"
+        return rng.choice(["", " "]) + address + rng.choice(["", " ", "  "])
 
-    rows = [f"{number},{address()},Name {number}" for number in range(1, rng.randint(3, 12))]
+    # The first two rows hold two different addresses: the later one in the alphabet comes first, under the
+    # higher id. So the rows to keep are never in sorted order, whether of address, of id or of the whole line,
+    # and a solution that sorts what it keeps gives another answer on every generated input.
+    late, early = sorted(rng.sample(PEOPLE, 2), reverse=True)
+    people = [late, early, *rng.choices(PEOPLE, k=rng.randint(1, 10))]
+    one, another, *others = rng.sample(TWO_DIGIT_IDS, len(people))
+    numbers = [max(one, another), min(one, another), *others]
+    rows = [f"{number},{written(person)},Name {number}" for number, person in zip(numbers, people, strict=True)]
     return {"contacts.csv": "\n".join(["id,email,name", *rows]) + "\n"}
 
 

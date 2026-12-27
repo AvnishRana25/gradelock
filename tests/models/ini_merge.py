@@ -11,6 +11,14 @@ import random
 from pathlib import Path
 
 ANSWER_FILE = "merged.json"
+FILES = ("base.ini", "override.ini")
+# Names and keys that are ordinary by the instruction, and that a parser with habits of its own may treat specially:
+# DEFAULT as a section, a colon in a key, an equals sign in a value.
+SECTIONS = ["server", "cache", "Cache", "Log", "log", "DEFAULT"]
+TWINS = [("Cache", "cache"), ("Log", "log")]  # section names that differ only in case
+KEYS = ["port", "Port", "host", "level", "size", "db:port"]
+VALUES = ["1", "on", "a b", "/var/x", "a=b"]
+GAPS = ["", " ", "  "]  # spaces around a section name, a key and a value, which are not part of them
 
 
 def _settings(text: str) -> dict[str, dict[str, str]]:
@@ -36,16 +44,37 @@ def settings_model(base: str, override: str) -> dict[str, dict[str, str]]:
 
 
 def inputs(rng: random.Random) -> dict[str, str]:
-    def one_file() -> str:
+    """Two files that always hold the hard parts of the task.
+
+    One section is in both files, its name padded inside the brackets in one of them only: it is one section.
+    Two sections have names that differ only in case: they are two sections. No name is in a file twice, since
+    the instruction does not say what that would mean.
+    """
+    first, second = rng.sample(rng.choice(TWINS), 2)
+    shared = rng.choice([name for name in SECTIONS if name not in (first, second)])
+    spare = [name for name in SECTIONS if name not in (first, second, shared)]
+    padded_in, second_in = rng.choice(FILES), rng.choice(FILES)
+
+    def header(name: str, file: str) -> str:
+        if name == shared:
+            return f"[ {name}  ]" if file == padded_in else f"[{name}]"
+        return f"[{rng.choice(GAPS)}{name}{rng.choice(GAPS)}]"
+
+    def setting(key: str) -> str:
+        written = f"{key}{rng.choice(GAPS)}={rng.choice(GAPS)}{rng.choice(VALUES)}"
+        return rng.choice(GAPS) + written + rng.choice(GAPS)
+
+    def one_file(file: str) -> str:
+        own = [first] if file == FILES[0] else []
+        names = [shared, *own, *([second] if file == second_in else []), *rng.sample(spare, rng.randint(0, 2))]
         lines = [rng.choice(["# a comment", "; another", ""])]
-        for name in rng.sample(["server", "cache", "Log", "log"], rng.randint(1, 3)):
-            lines.append(f"[{name}]")
-            for key in rng.sample(["port", "Port", "host", "level", "size"], rng.randint(1, 4)):
-                lines.append(f"{key}{rng.choice([' = ', '=', '  =  '])}{rng.choice(['1', 'on', 'a b', '/var/x'])}")
+        for name in rng.sample(names, len(names)):
+            lines.append(header(name, file))
+            lines += [setting(key) for key in rng.sample(KEYS, rng.randint(1, 4))]
             lines.append(rng.choice(["", "# between sections"]))
         return "\n".join(lines) + "\n"
 
-    return {"base.ini": one_file(), "override.ini": one_file()}
+    return {file: one_file(file) for file in FILES}
 
 
 def _as_json(path: Path) -> object:

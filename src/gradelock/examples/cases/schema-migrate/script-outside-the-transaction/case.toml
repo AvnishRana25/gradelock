@@ -1,0 +1,25 @@
+schema_version = 2
+validity = "invalid"
+requirement = "Whatever its earlier statements did to the rows is undone."
+justification = "executescript commits every statement as it runs, so the rollback made when migration 11 fails undoes nothing: the user Di, deleted by its third statement, stays deleted, and the table email_log stays with its one row. The version table and the summary are right."
+
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_a_failed_migration_changes_no_row"]
+
+[task]
+instruction_sha256 = "51bc17ead4780ffc24aeba95db346207cd1b24aba436349037c645770156a6ef"
+environment_sha256 = "7d148543bd7eba2a220c86571df662b2cc4b180ff11ce04e67bb19f6ac099be6"
+
+[context]
+agent_timeout_sec = "180.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "4fe67c279a18fcd5baa359a3ae28fd0f3cc2b96d48119ff45256d4c4c3671833"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

@@ -27,23 +27,22 @@ uv run pytest tests/test_workflow.py -v
 ```
 
 To try the replay by hand with real Harbor (this needs Docker, and exits 1 because the
-grader in `tasksets/weak` gives full marks to three wrong solutions):
+weak graders in `tasksets/weak` give full marks to ten wrong solutions, on six tasks):
 
 ```bash
 uv run gradelock demo --out /tmp/gradelock-demo          # leaves cases and one task set per grader
 uv run gradelock cases lock /tmp/gradelock-demo/cases
 uv run gradelock replay /tmp/gradelock-demo/cases --taskset /tmp/gradelock-demo/tasksets/weak \
-  --build --ci --require-both-claims --require-context \
-  --require-test-evidence --require-complete-reports \
+  --build --ci --require-both-claims --require-context --require-complete-reports \
   --baseline /tmp/gradelock-demo/cases/gradelock.lock.json
 ```
 
 ## What the repository holds
 
-One task, `csv-dedupe` (keep one row per email address, the first one), with three
-cases marked `synthetic`: a valid alternative solution and two invalid ones. Each invalid
-case names the test that must reject it. The base branch holds the sound grader and a
-lock file listing the three cases.
+One task, `csv-dedupe` (keep one row per email address, the first one), with four
+cases marked `synthetic`: a valid alternative solution and three invalid ones. Each
+invalid case names the test that must reject it. The base branch holds the sound grader
+and a lock file listing the four cases.
 
 Because the cases are synthetic, the tests set the workflow's `ALLOW_UNREVIEWED` to
 `"true"`, as the file says to do for a repository of examples. With the workflow's own
@@ -56,10 +55,10 @@ and whatever it finds, the exit code is the replay's.
 
 | A pull request that | `gradelock gate` | Job | What it is told |
 |---|---|---|---|
-| rewrites the grader without changing what it checks | exit 0 | passes | 4 stable correct |
+| rewrites the grader without changing what it checks | exit 0 | passes | 5 stable correct: the reference solution and the four cases |
 | weakens the grader, so a wrong solution gets full marks | exit 1 | fails | `REGRESSION`, the case and the test names |
 | makes the grader reject a valid alternative solution | exit 1 | fails | `false_reject` on the valid case |
-| fixes a grader that the base branch has wrong | exit 0 | passes | the comparison reports 1 fixed |
+| fixes a grader that the base branch has wrong | exit 0 | passes | the comparison reports 2 fixed |
 | removes an enforced case and writes the lock again | exit 2 | fails | "in the baseline and no longer among the cases", and the label that would approve it |
 | edits a reviewed solution without a new review | exit 2 | fails | the case is `stale` |
 | adds a case and does not write the lock again | exit 2, nothing replayed | fails | the lock does not list the cases |
@@ -72,7 +71,7 @@ and whatever it finds, the exit code is the replay's.
 | brings back a defect that was recorded as fixed | exit 1 | fails | "recorded as fixed … and it is back" |
 | changes a case on purpose and signs it again | exit 2, then exit 0 with the approval label, then exit 2 after a further change | fails, passes, fails | an approval names one lock file |
 | is interrupted while Harbor runs | exit 2 | fails | no results file is left |
-| swaps in a grader that runs no test | exit 2 | fails | no verdict; the comparison counts 4 inconclusive and no regression |
+| swaps in a grader that runs no test | exit 2 | fails | no verdict; the comparison counts 5 inconclusive and no regression |
 | folds away the test a case relies on | exit 2 | fails | `required_test_missing` |
 | makes a wrong solution fail for an unrelated reason | exit 2 | fails | `unrelated_failure` |
 | raises a memory limit and rewrites the record of it | exit 2 | fails | run settings changed since the baseline |
@@ -124,9 +123,9 @@ it would be, so that it can be run without further design:
    the rewritten grader (expected: passes), the weakened grader (expected: fails, exit
    1), the over-strict grader (fails, exit 1), the folded-away test (fails, exit 2), the
    removed case (fails, exit 2; then passes once the named label is added).
-3. Expected cost: each run builds one small image and makes 8 to 10 Harbor trials. The
-   first real run of this repository's own CI made 16 trials of these tasks in about 8
-   minutes on a GitHub runner.
+3. Expected cost: each run builds one small image and makes about ten Harbor trials.
+   The first real run of this repository's own CI, for 0.1.0, made 16 trials of the
+   example tasks of that time in about 8 minutes on a GitHub runner.
 4. What it would settle that nothing here does: whether the Actions syntax is right,
    whether a fork's pull request gets the labels and a read-only token as assumed, and
    whether Harbor 0.31.0 behaves on the runner as it did for 0.1.0.

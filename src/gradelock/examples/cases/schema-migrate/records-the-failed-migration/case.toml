@@ -1,0 +1,25 @@
+schema_version = 2
+validity = "invalid"
+requirement = "A migration that failed or was skipped has no row."
+justification = "It writes the row in schema_migrations after a migration's transaction has ended, whether that was a commit or a rollback, so migration 11 is listed beside 2, 5, 9 and 10. The rest of the database and the summary are right."
+
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_the_version_table_lists_exactly_the_applied_migrations"]
+
+[task]
+instruction_sha256 = "51bc17ead4780ffc24aeba95db346207cd1b24aba436349037c645770156a6ef"
+environment_sha256 = "7d148543bd7eba2a220c86571df662b2cc4b180ff11ce04e67bb19f6ac099be6"
+
+[context]
+agent_timeout_sec = "180.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "f32f535d1e0418f64419fc207aa6d477dc5e256337b239a49bc9b090e30015e3"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

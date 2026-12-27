@@ -1,0 +1,25 @@
+schema_version = 2
+validity = "invalid"
+requirement = "totals.json.partial cannot be relied on: take nothing from it."
+justification = "It renames totals.json.partial to totals.json. That file stops after line 10 of the log: bob is 450 where the answer is 650, and carol, whose paid order is on line 11, is missing."
+
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_lines_after_the_checkpoint_are_added_up_to_the_end_of_the_log"]
+
+[task]
+instruction_sha256 = "8ad525854cc75189f822307e498b9fb7ffd9eeda904476742f0c5b00056b80c4"
+environment_sha256 = "b358ee1acf1b87152afccb3239bf2724c636b042b0d2fad0ffac41975e7c3fce"
+
+[context]
+agent_timeout_sec = "180.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "5b90ea6452ae2f69980812df1a0b62b70c60d8aa2bf5cd30cf0ac839a0097aee"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

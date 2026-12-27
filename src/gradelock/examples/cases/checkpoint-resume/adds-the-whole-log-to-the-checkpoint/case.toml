@@ -1,0 +1,25 @@
+schema_version = 2
+validity = "invalid"
+requirement = "The job had dealt with the first N lines of the log, and totals is the right answer for those N lines alone."
+justification = "It starts from the checkpoint's totals and then adds up all 15 lines, so lines 1 to 7 are added twice: alice 2900, bob 1100, dave 600 and erin 1400, where the answer is 1450, 650, 300 and 700."
+
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_lines_the_checkpoint_covers_are_not_added_again"]
+
+[task]
+instruction_sha256 = "8ad525854cc75189f822307e498b9fb7ffd9eeda904476742f0c5b00056b80c4"
+environment_sha256 = "b358ee1acf1b87152afccb3239bf2724c636b042b0d2fad0ffac41975e7c3fce"
+
+[context]
+agent_timeout_sec = "180.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "edce2b2e7d45cf72f3d2d866dfe03e0ebfde28802a43a94de6c36acf05b2db83"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

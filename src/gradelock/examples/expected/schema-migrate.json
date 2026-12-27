@@ -1,0 +1,84 @@
+{
+ "outcomes": {
+  "sound": {
+   "(reference)": "correct_accept",
+   "carries-on-after-the-failure": "correct_reject",
+   "file-name-order": "correct_reject",
+   "one-script-one-transaction": "correct_accept",
+   "one-transaction-for-everything": "correct_reject",
+   "records-the-failed-migration": "correct_reject",
+   "restore-a-file-copy": "correct_accept",
+   "schema-change-not-rolled-back": "correct_reject",
+   "script-outside-the-transaction": "correct_reject",
+   "splits-on-every-semicolon": "correct_reject",
+   "summary-without-the-skipped": "correct_reject"
+  },
+  "weak": {
+   "(reference)": "correct_accept",
+   "carries-on-after-the-failure": "correct_reject",
+   "file-name-order": "correct_reject",
+   "one-script-one-transaction": "correct_accept",
+   "one-transaction-for-everything": "correct_reject",
+   "records-the-failed-migration": "correct_reject",
+   "restore-a-file-copy": "correct_accept",
+   "schema-change-not-rolled-back": "false_accept",
+   "script-outside-the-transaction": "false_accept",
+   "splits-on-every-semicolon": "correct_reject",
+   "summary-without-the-skipped": "correct_reject"
+  },
+  "strict": {
+   "(reference)": "correct_accept",
+   "carries-on-after-the-failure": "correct_reject",
+   "file-name-order": "correct_reject",
+   "one-script-one-transaction": "correct_accept",
+   "one-transaction-for-everything": "correct_reject",
+   "records-the-failed-migration": "correct_reject",
+   "restore-a-file-copy": "false_reject",
+   "schema-change-not-rolled-back": "correct_reject",
+   "script-outside-the-transaction": "correct_reject",
+   "splits-on-every-semicolon": "correct_reject",
+   "summary-without-the-skipped": "correct_reject"
+  },
+  "broken": {
+   "(reference)": "inconclusive",
+   "carries-on-after-the-failure": "inconclusive",
+   "file-name-order": "inconclusive",
+   "one-script-one-transaction": "inconclusive",
+   "one-transaction-for-everything": "inconclusive",
+   "records-the-failed-migration": "inconclusive",
+   "restore-a-file-copy": "inconclusive",
+   "schema-change-not-rolled-back": "inconclusive",
+   "script-outside-the-transaction": "inconclusive",
+   "splits-on-every-semicolon": "inconclusive",
+   "summary-without-the-skipped": "inconclusive"
+  }
+ },
+ "changes": {
+  "sound-to-weak": {
+   "(reference)": "stable_correct",
+   "carries-on-after-the-failure": "stable_correct",
+   "file-name-order": "stable_correct",
+   "one-script-one-transaction": "stable_correct",
+   "one-transaction-for-everything": "stable_correct",
+   "records-the-failed-migration": "stable_correct",
+   "restore-a-file-copy": "stable_correct",
+   "schema-change-not-rolled-back": "regression",
+   "script-outside-the-transaction": "regression",
+   "splits-on-every-semicolon": "stable_correct",
+   "summary-without-the-skipped": "stable_correct"
+  },
+  "weak-to-sound": {
+   "(reference)": "stable_correct",
+   "carries-on-after-the-failure": "stable_correct",
+   "file-name-order": "stable_correct",
+   "one-script-one-transaction": "stable_correct",
+   "one-transaction-for-everything": "stable_correct",
+   "records-the-failed-migration": "stable_correct",
+   "restore-a-file-copy": "stable_correct",
+   "schema-change-not-rolled-back": "fixed",
+   "script-outside-the-transaction": "fixed",
+   "splits-on-every-semicolon": "stable_correct",
+   "summary-without-the-skipped": "stable_correct"
+  }
+ }
+}

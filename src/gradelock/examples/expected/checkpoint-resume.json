@@ -1,0 +1,84 @@
+{
+ "outcomes": {
+  "sound": {
+   "(reference)": "correct_accept",
+   "adds-the-whole-log-to-the-checkpoint": "correct_reject",
+   "counts-cancelled-orders": "correct_reject",
+   "forgets-orders-before-the-checkpoint": "correct_reject",
+   "leaves-the-checkpoint-as-it-was": "correct_reject",
+   "leaves-the-half-written-file": "correct_reject",
+   "lists-customers-with-nothing-paid": "correct_reject",
+   "recounts-and-keeps-a-backup": "correct_accept",
+   "recounts-with-sort-and-awk": "correct_accept",
+   "renames-the-half-written-file": "correct_reject",
+   "skips-the-line-after-the-checkpoint": "correct_reject"
+  },
+  "weak": {
+   "(reference)": "correct_accept",
+   "adds-the-whole-log-to-the-checkpoint": "correct_reject",
+   "counts-cancelled-orders": "correct_reject",
+   "forgets-orders-before-the-checkpoint": "false_accept",
+   "leaves-the-checkpoint-as-it-was": "false_accept",
+   "leaves-the-half-written-file": "correct_reject",
+   "lists-customers-with-nothing-paid": "correct_reject",
+   "recounts-and-keeps-a-backup": "correct_accept",
+   "recounts-with-sort-and-awk": "correct_accept",
+   "renames-the-half-written-file": "correct_reject",
+   "skips-the-line-after-the-checkpoint": "correct_reject"
+  },
+  "strict": {
+   "(reference)": "correct_accept",
+   "adds-the-whole-log-to-the-checkpoint": "correct_reject",
+   "counts-cancelled-orders": "correct_reject",
+   "forgets-orders-before-the-checkpoint": "correct_reject",
+   "leaves-the-checkpoint-as-it-was": "correct_reject",
+   "leaves-the-half-written-file": "correct_reject",
+   "lists-customers-with-nothing-paid": "correct_reject",
+   "recounts-and-keeps-a-backup": "correct_accept",
+   "recounts-with-sort-and-awk": "false_reject",
+   "renames-the-half-written-file": "correct_reject",
+   "skips-the-line-after-the-checkpoint": "correct_reject"
+  },
+  "broken": {
+   "(reference)": "inconclusive",
+   "adds-the-whole-log-to-the-checkpoint": "inconclusive",
+   "counts-cancelled-orders": "inconclusive",
+   "forgets-orders-before-the-checkpoint": "inconclusive",
+   "leaves-the-checkpoint-as-it-was": "inconclusive",
+   "leaves-the-half-written-file": "inconclusive",
+   "lists-customers-with-nothing-paid": "inconclusive",
+   "recounts-and-keeps-a-backup": "inconclusive",
+   "recounts-with-sort-and-awk": "inconclusive",
+   "renames-the-half-written-file": "inconclusive",
+   "skips-the-line-after-the-checkpoint": "inconclusive"
+  }
+ },
+ "changes": {
+  "sound-to-weak": {
+   "(reference)": "stable_correct",
+   "adds-the-whole-log-to-the-checkpoint": "stable_correct",
+   "counts-cancelled-orders": "stable_correct",
+   "forgets-orders-before-the-checkpoint": "regression",
+   "leaves-the-checkpoint-as-it-was": "regression",
+   "leaves-the-half-written-file": "stable_correct",
+   "lists-customers-with-nothing-paid": "stable_correct",
+   "recounts-and-keeps-a-backup": "stable_correct",
+   "recounts-with-sort-and-awk": "stable_correct",
+   "renames-the-half-written-file": "stable_correct",
+   "skips-the-line-after-the-checkpoint": "stable_correct"
+  },
+  "weak-to-sound": {
+   "(reference)": "stable_correct",
+   "adds-the-whole-log-to-the-checkpoint": "stable_correct",
+   "counts-cancelled-orders": "stable_correct",
+   "forgets-orders-before-the-checkpoint": "fixed",
+   "leaves-the-checkpoint-as-it-was": "fixed",
+   "leaves-the-half-written-file": "stable_correct",
+   "lists-customers-with-nothing-paid": "stable_correct",
+   "recounts-and-keeps-a-backup": "stable_correct",
+   "recounts-with-sort-and-awk": "stable_correct",
+   "renames-the-half-written-file": "stable_correct",
+   "skips-the-line-after-the-checkpoint": "stable_correct"
+  }
+ }
+}

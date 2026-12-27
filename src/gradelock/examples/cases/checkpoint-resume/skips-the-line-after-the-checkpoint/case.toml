@@ -1,0 +1,25 @@
+schema_version = 2
+validity = "invalid"
+requirement = "The first line the job had not dealt with is line N + 1."
+justification = "It reads the offset 7 as the index, counted from 0, of the last line dealt with, and carries on from line 9. Line 8, frank's only order, is never added, so frank is missing."
+
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_adding_starts_at_the_line_after_the_checkpoint"]
+
+[task]
+instruction_sha256 = "8ad525854cc75189f822307e498b9fb7ffd9eeda904476742f0c5b00056b80c4"
+environment_sha256 = "b358ee1acf1b87152afccb3239bf2724c636b042b0d2fad0ffac41975e7c3fce"
+
+[context]
+agent_timeout_sec = "180.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "2643f914c7259742bbfd874b47fcc5ef85244be49df3fa55c9ac435b0ca47393"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

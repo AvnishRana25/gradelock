@@ -5,12 +5,12 @@ justification = "It writes the same sections, keys and values as the reference s
 
 [task]
 instruction_sha256 = "14212e4a34ef053cfaf0609db2f46a617197317f499ecde29e67f7621d6c8d87"
-environment_sha256 = "9e7c50fd1b303cc4e105fb615327b04c8bdb2f3203a7e0ff8a675c0de9f21f24"
+environment_sha256 = "6abf46904547ffc04ec79b7c3b242529adbd9a3290f28cb7e897f791e1afb272"
 
 [review]
 status = "synthetic"
-reviewed_at = "2026-12-25"
-content_sha256 = "7d5cd74c9a657bd2b6a0776d8c4ae71cdf741fd95c426836dc4d5543cb8ada57"
+reviewed_at = "2026-12-27"
+content_sha256 = "7e896538f1f7c47a9084c3f6b77df7bf571614f4278f4285c1e69d80ce46473c"
 notes = "Written together with the task, for the demo. Nobody had to judge this claim."
 
 [context]

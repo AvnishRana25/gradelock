@@ -1,0 +1,25 @@
+schema_version = 2
+validity = "invalid"
+requirement = "Devices number their events separately, so different devices use the same numbers."
+justification = "It keeps the first line of each seq and drops the rest as redeliveries, whichever device they are about. pump-2's only event has seq 1, which meter-9 used twelve lines earlier, so pump-2 is missing. meter-9 has no reading and pump-1 no limit for the same reason."
+
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_devices_number_their_events_separately"]
+
+[task]
+instruction_sha256 = "75d2598a5779381ecb17e26daf15d29096f5ac19e0b2fde54f618ec372ab5fc6"
+environment_sha256 = "467c19267dbe9f90628f45c3f902e6341e2359fd69c7c069c322a2eedaeafb2b"
+
+[context]
+agent_timeout_sec = "180.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "6412e89672384acdfac4facfd38c4c2873fa5f4deacf17e08640a8121dbea6af"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

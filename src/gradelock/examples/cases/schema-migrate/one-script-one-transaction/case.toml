@@ -1,0 +1,21 @@
+schema_version = 2
+validity = "valid"
+requirement = "A migration is applied when all of its statements have run; if one of them fails, whatever its earlier statements did is undone. The instruction does not say that a file has to be cut into statements."
+justification = "It hands each file to SQLite whole with a BEGIN written in front of it, so the statements run in one transaction, which is committed together with the migration's row in schema_migrations, or rolled back when the script stops part-way. Migrations 2, 5, 9 and 10 are applied, 11 leaves nothing behind and 12 is skipped."
+
+[task]
+instruction_sha256 = "51bc17ead4780ffc24aeba95db346207cd1b24aba436349037c645770156a6ef"
+environment_sha256 = "7d148543bd7eba2a220c86571df662b2cc4b180ff11ce04e67bb19f6ac099be6"
+
+[context]
+agent_timeout_sec = "180.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "4e4f372b4d84b84d0394e2c7f77f806d6a88606a26d3af8fbbe8962deb6c8567"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

@@ -1,0 +1,25 @@
+schema_version = 2
+validity = "invalid"
+requirement = "A device's events take effect in the order of their seq, lowest first, wherever their lines are in the file."
+justification = "It applies each event where its line is. pump-1's seq 1 line comes after its seq 3 line, so mode ends as auto where the answer is standby. valve-7's delete, seq 4, comes after its seq 6 line, so valve-7 is missing, and fan-3's seq 2 line comes after its delete, so fan-3 is listed with speed 1."
+
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_events_take_effect_in_the_order_of_seq"]
+
+[task]
+instruction_sha256 = "75d2598a5779381ecb17e26daf15d29096f5ac19e0b2fde54f618ec372ab5fc6"
+environment_sha256 = "467c19267dbe9f90628f45c3f902e6341e2359fd69c7c069c322a2eedaeafb2b"
+
+[context]
+agent_timeout_sec = "180.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "382aadaab974ad15374e5476579487adc2a062b7ebfef461e5bbeec6c0cac7aa"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

@@ -1,0 +1,21 @@
+schema_version = 2
+validity = "valid"
+requirement = "Each device maps to its fields as they are once all its events have taken effect, in the order of seq. Nothing in the instruction says how to get there."
+justification = "The table's primary key keeps one row for each id. The query leaves out every delete and every event that has a delete of its device above it, and returns the rest by device and seq. Applying those in turn leaves the same fields as applying everything. It writes the five devices of the answer and leaves events.jsonl as it was."
+
+[task]
+instruction_sha256 = "75d2598a5779381ecb17e26daf15d29096f5ac19e0b2fde54f618ec372ab5fc6"
+environment_sha256 = "467c19267dbe9f90628f45c3f902e6341e2359fd69c7c069c322a2eedaeafb2b"
+
+[context]
+agent_timeout_sec = "180.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "f045314acf1ad6ccdf321985ded6663042c3d91558fe264fd2bc302eaa335950"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

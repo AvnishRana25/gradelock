@@ -1,0 +1,21 @@
+schema_version = 2
+validity = "valid"
+requirement = "Whatever a failed migration's earlier statements did to the rows and to the schema is undone: the database is as it was just before the failed migration began. The instruction fixes neither how that is done, nor the order of the columns of schema_migrations, nor the layout of migration.json."
+justification = "It copies the database file before each migration, lets SQLite commit every statement as it runs, and puts the copy back when a statement fails. Migrations 2, 5, 9 and 10 are applied, the table email_log and the deleted user Di of migration 11 are gone again, and 12 is not run. schema_migrations is created as (filename, version) and the summary is one line with no line break at its end; the instruction leaves both open."
+
+[task]
+instruction_sha256 = "51bc17ead4780ffc24aeba95db346207cd1b24aba436349037c645770156a6ef"
+environment_sha256 = "7d148543bd7eba2a220c86571df662b2cc4b180ff11ce04e67bb19f6ac099be6"
+
+[context]
+agent_timeout_sec = "180.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "0e2ae8b69203467e126b500631da6fdddebbcc604472d1c2c6de9aef17396b97"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

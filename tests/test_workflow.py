@@ -419,9 +419,9 @@ def test_a_grader_rewritten_without_changing_what_it_checks_passes(benchmark: Ca
 
     assert (run.gate["relevant"], run.failed, run.code, run.comparison()["exit_code"]) == (True, False, 0, 0)
     assert set(run.outcomes().values()) == {"correct_accept", "correct_reject"}
-    assert run.comparison()["summary"]["stable_correct"] == 4
+    assert run.comparison()["summary"]["stable_correct"] == 5  # the reference solution and the four cases
     made = run.record("head")["execution"]
-    assert (made["fresh_runs"], made["recorded_runs"], made["recordings"]) == (4, 0, "refused")  # trials made now
+    assert (made["fresh_runs"], made["recorded_runs"], made["recordings"]) == (5, 0, "refused")  # trials made now
     assert run.gate["exit_code"] == 0 and run.gate["base"] == git(repo, "rev-parse", "main")
 
 
@@ -454,7 +454,8 @@ def test_a_fix_to_a_grader_passes_and_the_comparison_calls_it_fixed(benchmark: C
 
     assert (run.failed, run.code, run.comparison()["exit_code"]) == (False, 0, 0)
     assert run.outcomes("base")["keeps-last"] == "false_accept"
-    assert (run.comparison()["summary"]["fixed"], run.comparison()["summary"]["regressions"]) == (1, 0)
+    # The weak grader let two wrong solutions through: the last row kept, and the rows sorted.
+    assert (run.comparison()["summary"]["fixed"], run.comparison()["summary"]["regressions"]) == (2, 0)
 
 
 def test_the_comparison_with_the_base_is_left_off_unless_the_workflow_asks_for_it(
@@ -612,7 +613,7 @@ def test_a_grader_that_gives_no_evidence_is_neither_passed_nor_called_a_regressi
 
     assert (run.failed, run.code, run.comparison()["exit_code"]) == (True, 2, 2)
     counts = run.comparison()["summary"]
-    assert (counts["inconclusive"], counts["regressions"], counts["stable_correct"]) == (4, 0, 0)
+    assert (counts["inconclusive"], counts["regressions"], counts["stable_correct"]) == (5, 0, 0)
 
 
 @pytest.mark.parametrize(
