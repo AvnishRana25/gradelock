@@ -89,6 +89,7 @@ class Outcome:
     baseline: str | None = None  # BASE, or why the checkout's own lock file was trusted
     approval_label: str | None = None  # the label that approves the checkout's own lock file, given or not
     required_tasks: tuple[str, ...] = ()  # tasks the pull request adds: each must have an enforced case
+    complete_reports_required: bool = True  # False under --allow-incomplete-reports
     head_results: Path | None = None  # the record of the replay that is the gate; None when it left none
     base_results: Path | None = None
     comparison: Path | None = None
@@ -456,7 +457,7 @@ def _replayed(args: argparse.Namespace, side: str, **rules: object) -> tuple[int
         **{name: getattr(args, name) for name in RUN_OPTIONS},
         # Both replays are made under this, and must be: two runs judged under different evidence rules
         # cannot be compared. A simulation is one only when the gate itself was told so (RUN_OPTIONS).
-        require_complete_reports=True,
+        require_complete_reports=not args.allow_incomplete_reports,
         runs_dir=runs_dir,
         **rules,
     )
@@ -546,13 +547,15 @@ def _published(out: Path, outcome: Outcome) -> int:
 def _told(known: Outcome, chosen: Baseline) -> None:
     """Say on the terminal what the replay is about to be held to."""
     print(f"gate: baseline: {chosen.source}; the label that approves this checkout's lock file is {chosen.label}")
+    if not known.complete_reports_required:
+        print("gate: a verdict may rest on a test report with a gap (--allow-incomplete-reports)")
     if known.required_tasks:
         names = harbor.printable(", ".join(known.required_tasks), SHOWN_CHARS)
         print(f"gate: tasks this pull request adds, each of which must have an enforced case: {names}")
 
 
 def _gate(args: argparse.Namespace) -> int:
-    known = Outcome()
+    known = Outcome(complete_reports_required=not args.allow_incomplete_reports)
     lock = args.lock or args.cases_dir / cli_cases.LOCK_FILE
     tasks_dir = args.tasks_dir.rstrip("/") or "."
     try:
@@ -614,6 +617,21 @@ def _add_gate_options(command: argparse.ArgumentParser) -> None:
         f"{APPROVAL_DIGEST_CHARS} hex digits of the lock file's SHA-256>` approves the lock file in the checkout",
     )
     command.add_argument(
+        "--tasks-dir",
+        default=DEFAULT_TASKS_DIR,
+        metavar="NAME",
+        help=f"the folder of the task set that holds the task folders (default: {DEFAULT_TASKS_DIR}). "
+        "`.` when they are at the top of the task set: a folder added there is then a new task if it holds a task.toml",
+    )
+    command.add_argument(
+        "--lock", type=Path, metavar="FILE", help=f"the lock file (default: <cases_dir>/{cli_cases.LOCK_FILE})"
+    )
+    _add_what_a_repository_may_choose(command)
+
+
+def _add_what_a_repository_may_choose(command: argparse.ArgumentParser) -> None:
+    """A report on top of the gate, and the two requirements a repository may leave out."""
+    command.add_argument(
         "--compare-base",
         action="store_true",
         help="also replay the cases against the base commit's graders and report what changed. It doubles the "
@@ -625,14 +643,11 @@ def _add_gate_options(command: argparse.ArgumentParser) -> None:
         help="do not require a current review by a person of every case: for a repository of synthetic examples",
     )
     command.add_argument(
-        "--tasks-dir",
-        default=DEFAULT_TASKS_DIR,
-        metavar="NAME",
-        help=f"the folder of the task set that holds the task folders (default: {DEFAULT_TASKS_DIR}). "
-        "`.` when they are at the top of the task set: a folder added there is then a new task if it holds a task.toml",
-    )
-    command.add_argument(
-        "--lock", type=Path, metavar="FILE", help=f"the lock file (default: <cases_dir>/{cli_cases.LOCK_FILE})"
+        "--allow-incomplete-reports",
+        action="store_true",
+        help="leave out --require-complete-reports: for graders that stop at their first failed test, whose report "
+        "of a rejected solution then lacks the tests after it. A verdict may then rest on a report with a gap, and "
+        "the record marks its evidence `partial`",
     )
 
 
@@ -644,7 +659,8 @@ def add_commands(commands: argparse._SubParsersAction) -> None:
         "differs from the base commit. Otherwise it checks the lock file, takes the baseline from the base commit "
         "(or from the checkout when a maintainer's label approves exactly that lock file), requires an enforced "
         "case for every task the pull request adds, and replays every case with --ci --require-reviewed "
-        "--require-both-claims --require-context --require-complete-reports. Exit code: the replay's (0, 1 or 2), "
+        "--require-both-claims --require-context --require-complete-reports (--allow-unreviewed and "
+        "--allow-incomplete-reports each leave one of those out). Exit code: the replay's (0, 1 or 2), "
         "or 2 when an earlier step could not be done. What it found is written to <out>/gate.json.",
     )
     command.add_argument("cases_dir", type=Path, help="folder of cases: <cases_dir>/<task>/<case>/case.toml")

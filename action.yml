@@ -41,6 +41,17 @@ inputs:
     description: >-
       "true" to pass cases no person has reviewed: for a repository of synthetic examples.
     default: "false"
+  allow-incomplete-reports:
+    description: >-
+      "true" for graders that stop at their first failed test (`pytest -x`): a verdict may
+      then rest on a test report with a gap.
+    default: "false"
+  max-seconds:
+    description: >-
+      Each replay starts no Harbor run once this many seconds have gone by, exits 2 and
+      leaves its record. Keep it under the job's timeout-minutes, or GitHub stops the job
+      and nothing is uploaded. With compare-base there are two replays.
+    default: "3000"
   artifact-name:
     description: The name of the uploaded artifact.
     default: gradelock-results
@@ -86,14 +97,17 @@ runs:
         HARBOR_VERSION: ${{ inputs.harbor-version }}
         COMPARE_BASE: ${{ inputs.compare-base }}
         ALLOW_UNREVIEWED: ${{ inputs.allow-unreviewed }}
+        ALLOW_INCOMPLETE_REPORTS: ${{ inputs.allow-incomplete-reports }}
+        MAX_SECONDS: ${{ inputs.max-seconds }}
         PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
       run: |
         options=()
         if [ "$COMPARE_BASE" = "true" ]; then options+=(--compare-base); fi
         if [ "$ALLOW_UNREVIEWED" = "true" ]; then options+=(--allow-unreviewed); fi
+        if [ "$ALLOW_INCOMPLETE_REPORTS" = "true" ]; then options+=(--allow-incomplete-reports); fi
         gradelock gate "$CASES" --taskset "$TASKSET" --base "$BASE" --build \
           --harbor "uvx --from harbor==$HARBOR_VERSION harbor" \
-          --labels-json "$PR_LABELS" "${options[@]}" \
+          --max-seconds "$MAX_SECONDS" --labels-json "$PR_LABELS" "${options[@]}" \
           --out "$RUNNER_TEMP/gradelock" --summary "$GITHUB_STEP_SUMMARY"
 
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

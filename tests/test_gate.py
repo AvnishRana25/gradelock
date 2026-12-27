@@ -392,6 +392,7 @@ def test_a_change_to_no_task_and_no_case_exits_0_and_replays_nothing(
         "baseline": None,
         "approval_label": None,
         "required_tasks": [],
+        "complete_reports_required": True,
         "head_results": None,
         "base_results": None,
         "comparison": None,
@@ -843,6 +844,22 @@ def test_a_task_the_replay_would_reach_through_a_link_stops_the_gate(
     assert f"the task {TASK_NAME}" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize(("grader", "code"), [(GRADE_BOTH_FILES + "# reworded\n", 0), (GRADE_ONLY_A, 1)])
+def test_a_task_kept_at_the_top_of_the_task_set_is_still_replayed_and_judged(
+    repository: Callable, run_gate: Callable, tmp_path: Path, grader: str, code: int
+) -> None:
+    """The refusals above must cost nothing to a benchmark that keeps its tasks at the top of its task set: every
+    case is still replayed, a grader that gets them right passes, and one that does not fails."""
+    repo = at_the_top(repository)
+    change(repo, lambda repo: (repo / "taskset" / TASK_NAME / "tests" / "test.sh").write_text(grader))
+
+    assert run_gate("--tasks-dir", ".") == code
+
+    replayed = {row["case_id"] for row in record(tmp_path)["results"]}
+    assert outcome(tmp_path)["relevant"] is True
+    assert replayed >= {f"{TASK_NAME}/no-newline", f"{TASK_NAME}/only-a", f"{TASK_NAME}/nothing"}
+
+
 def test_the_gate_looks_for_a_task_where_a_replay_does_and_in_that_order() -> None:
     """One rule, in one place, for both. They disagreed four times while each had its own."""
     assert replay.task_places("two-files") == ("tasks/two-files", "two-files")
@@ -1179,3 +1196,36 @@ def test_a_simulation_is_never_the_default_and_once_declared_both_replays_and_th
     # In order: the lock check, which has no such option, the two replays and the comparison.
     told = [getattr(asked, "simulation", None) for asked in started]
     assert told == [None, False, False, False, None, True, True, True]
+
+
+# The stand-in for Harbor lists no test after the first failed one for a grader that holds this line, as a test
+# runner told to stop early does (`pytest -x`).
+GRADE_AND_STOP_AT_THE_FIRST_FAILURE = GRADE_BOTH_FILES + "# stop at the first failure\n"
+
+
+@pytest.mark.parametrize(
+    ("grader", "options", "code"),
+    [
+        (GRADE_AND_STOP_AT_THE_FIRST_FAILURE + "# reworded\n", [], 2),
+        (GRADE_AND_STOP_AT_THE_FIRST_FAILURE + "# reworded\n", ["--allow-incomplete-reports"], 0),
+        (GRADE_ONLY_A, ["--allow-incomplete-reports"], 1),
+    ],
+    ids=["a complete report required", "incomplete reports allowed", "allowed, and the grader weakened"],
+)
+def test_a_grader_that_stops_at_its_first_failure_passes_the_gate_only_where_the_repository_allows_it(
+    repository: Callable, run_gate: Callable, tmp_path: Path, grader: str, options: list[str], code: int
+) -> None:
+    """Regression: the gate required a complete report of every trial and had no way to say otherwise, so a
+    benchmark whose graders stop at the first failure could never pass it. Without the option nothing changes: a
+    rejection whose report has a gap is no verdict. With it the rejection counts, on evidence the record calls
+    `partial`, and a grader that gets a case wrong still fails."""
+    repo = repository(GRADE_AND_STOP_AT_THE_FIRST_FAILURE)
+    change(repo, grade_with(grader))
+
+    assert run_gate(*options) == code
+
+    rows = {row["case_id"].split("/")[1]: row for row in record(tmp_path)["results"]}
+    if grader != GRADE_ONLY_A:  # `nothing` writes neither file: the grader stops before its second check
+        judged = ("inconclusive", "partial") if code else ("correct_reject", "partial")
+        assert (rows["nothing"]["outcome"], rows["nothing"]["runs"][0]["evidence"]) == judged
+    assert outcome(tmp_path)["complete_reports_required"] is (not options)

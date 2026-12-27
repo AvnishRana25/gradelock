@@ -39,6 +39,8 @@ env:
   HARBOR_VERSION: "0.31.0"
   COMPARE_BASE: "false" # "true": also report what changed since the base. Doubles the Harbor runs
   ALLOW_UNREVIEWED: "false" # "true": for a repository of synthetic examples nobody had to judge
+  ALLOW_INCOMPLETE_REPORTS: "false" # "true": for graders that stop at their first failed test
+  MAX_SECONDS: "3000" # each replay stops itself, and leaves its record, before timeout-minutes does
   BASE: ${{ github.event.pull_request.base.sha }} # used only when the checkout is not GitHub's merge commit
   # A change to an enforced case fails against the base branch's lock file until a maintainer
   # adds the label the job summary names. The labels are passed as data, never pasted in.
@@ -72,9 +74,10 @@ jobs:
           options=()
           if [ "$COMPARE_BASE" = "true" ]; then options+=(--compare-base); fi
           if [ "$ALLOW_UNREVIEWED" = "true" ]; then options+=(--allow-unreviewed); fi
+          if [ "$ALLOW_INCOMPLETE_REPORTS" = "true" ]; then options+=(--allow-incomplete-reports); fi
           gradelock gate "$CASES" --taskset "$TASKSET" --base "$BASE" --build \
             --harbor "uvx --from harbor==$HARBOR_VERSION harbor" \
-            --labels-json "$PR_LABELS" "${options[@]}" \
+            --max-seconds "$MAX_SECONDS" --labels-json "$PR_LABELS" "${options[@]}" \
             --out "$RUNNER_TEMP/gradelock" --summary "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}

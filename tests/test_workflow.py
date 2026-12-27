@@ -326,6 +326,10 @@ def test_the_actions_defaults_are_the_settings_the_written_out_workflow_has() ->
     assert inputs["harbor-version"] == settings["HARBOR_VERSION"] == "0.31.0"
     assert inputs["compare-base"] == settings["COMPARE_BASE"] == "false"
     assert inputs["allow-unreviewed"] == settings["ALLOW_UNREVIEWED"] == "false"
+    assert inputs["allow-incomplete-reports"] == settings["ALLOW_INCOMPLETE_REPORTS"] == "false"
+    # The replay stops itself, and leaves its record, before GitHub stops the job and leaves none.
+    assert inputs["max-seconds"] == settings["MAX_SECONDS"] == "3000"
+    assert int(settings["MAX_SECONDS"]) < JOB["timeout-minutes"] * 60
     assert inputs["base"] == settings["BASE"] == "${{ github.event.pull_request.base.sha }}"
     assert inputs["uv-version"] == setup_uv(JOB["steps"])["with"]["version"]
     assert setup_uv(ACTION["runs"]["steps"])["with"]["version"] == "${{ inputs.uv-version }}"
