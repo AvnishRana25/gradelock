@@ -7,6 +7,7 @@ they are stopped is shown by the Docker tests, and only by them.
 
 import json
 import os
+import signal
 import stat
 import subprocess
 import sys
@@ -377,6 +378,41 @@ def test_an_interrupted_replay_leaves_a_record_marked_partial_that_nothing_will_
     with pytest.raises(records.RecordError, match="partial"):
         records.load(partial)
     assert main(["compare", "--base-results", str(partial), "--head-results", str(partial)]) == replay.EXIT_UNDETERMINED
+
+
+AS_A_PROGRAM = "import sys; from gradelock.cli import main; sys.exit(main())"
+
+
+@pytest.mark.parametrize("stop", [signal.SIGTERM, signal.SIGHUP], ids=["terminated", "hung-up"])
+def test_a_replay_that_is_terminated_stops_harbor_and_leaves_a_partial_record(
+    make_task: Callable, make_case: Callable, docker: Callable, tmp_path: Path, stop: int
+) -> None:
+    """`kill`, `timeout` and a cancelled CI job end a program with these, not with an interrupt.
+
+    Harbor runs in a session of its own, so it never hears them. Left alone, ending Gradelock would leave
+    Harbor and its containers running with nothing to say so.
+    """
+    docker({})
+    taskset = make_task()
+    cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset)
+    pid_file, runs = tmp_path / "harbor.pid", tmp_path / "runs"
+    stand_in = hanging_harbor(tmp_path, f"import os\nPath({str(pid_file)!r}).write_text(str(os.getpid()))")
+    arguments = ["replay", str(cases_dir), "--taskset", str(taskset), "--runs-dir", str(runs), "--harbor", stand_in]
+    gradelock = subprocess.Popen(
+        [sys.executable, "-c", AS_A_PROGRAM, *arguments], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+    )
+    while not pid_file.exists() and gradelock.poll() is None:
+        time.sleep(0.05)
+
+    time.sleep(0.2)  # the pid is written a moment before the stand-in sleeps
+    gradelock.send_signal(stop)
+    _, said = gradelock.communicate(timeout=60)
+
+    assert gradelock.returncode == replay.EXIT_UNDETERMINED, said
+    (partial,) = runs.glob("*/results.partial.json")
+    assert json.loads(partial.read_text())["partial"] is True and "interrupted" in said
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(pid_file.read_text()), 0)  # the stand-in is gone: nothing was orphaned
 
 
 SLEEPS = "#!/bin/bash\nsleep 600\n"  # a solution that never finishes by itself

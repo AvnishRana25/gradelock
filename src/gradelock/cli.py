@@ -6,13 +6,17 @@ import argparse
 import dataclasses
 import json
 import shlex
+import signal
 import sys
+import threading
 import time
 from pathlib import Path
 
 from gradelock import cli_cases, cli_replay, demo, discover, harbor, meta, policy, records, replay
 from gradelock.cases import CaseError
 from gradelock.cli_common import add_run_options, fail, harbor_args, new_run_dir
+
+STOP_SIGNALS = (signal.SIGTERM, signal.SIGHUP)
 
 
 def _export(args: argparse.Namespace) -> int:
@@ -140,8 +144,30 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _heard_as_interrupts() -> dict[int, object]:
+    """Have a `kill`, a `timeout` or a cancelled CI job stop a replay the way an interrupt does.
+
+    Those end a program with SIGTERM or SIGHUP. Harbor runs in a session of its own and never hears of either:
+    measured before this, Gradelock ended and Harbor went on with its containers, and no record said so. A
+    signal somebody chose to ignore (`nohup`) stays ignored. Returns what to put back afterwards.
+    """
+    if threading.current_thread() is not threading.main_thread():
+        return {}
+    unhandled = [stop for stop in STOP_SIGNALS if signal.getsignal(stop) is signal.SIG_DFL]
+    return {stop: signal.signal(stop, signal.default_int_handler) for stop in unhandled}
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    put_back = _heard_as_interrupts()
+    try:
+        return _handled(args)
+    finally:
+        for stop, handler in put_back.items():
+            signal.signal(stop, handler)
+
+
+def _handled(args: argparse.Namespace) -> int:
     try:
         return args.handler(args)
     except (CaseError, policy.PolicyError) as error:
