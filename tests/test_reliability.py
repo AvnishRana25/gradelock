@@ -225,6 +225,24 @@ def test_an_interrupt_during_a_trial_stops_harbor_and_says_what_it_left(
     assert json.loads(state.read_text())[PROJECT] == []
 
 
+def test_a_second_interrupt_while_containers_are_being_removed_says_they_may_still_be_running(
+    make_task: Callable, tmp_path: Path, docker: Callable, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Seen in review: the second interrupt carried no words, and the record then said that no Harbor run was
+    being made, with the first run's containers still up."""
+    docker({PROJECT: ["c1"]})
+    task_dir = make_task() / "tasks" / TASK_NAME
+    interrupts_us = hanging_harbor(tmp_path, "import os\nos.kill(os.getppid(), signal.SIGINT)")
+
+    def interrupted_again(*_: str) -> str:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(leftovers, "_docker", interrupted_again)
+
+    with pytest.raises(KeyboardInterrupt, match=f"may still be running.*label=com.docker.compose.project={PROJECT}"):
+        harbor.run_solution(task_dir, task_dir / "solution", tmp_path / "run", "x-1", interrupts_us, ())
+
+
 def test_a_hung_run_costs_its_deadline_and_the_replay_ends_with_no_verdict(
     make_task: Callable, make_case: Callable, tmp_path: Path, docker: Callable, capsys: pytest.CaptureFixture[str]
 ) -> None:

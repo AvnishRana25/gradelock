@@ -329,10 +329,22 @@ def _read_trial(job_dir: Path, seconds: float, harbor_output: str) -> Observatio
     )
 
 
+def _removed(job_dir: Path) -> str:
+    """What became of a stopped run's containers. An interrupt while they are being removed is passed on with
+    what a bare one would not say: that they may still be there, and how to look."""
+    try:
+        return leftovers.remove(job_dir)
+    except KeyboardInterrupt:
+        raise KeyboardInterrupt(
+            "interrupted while the containers of a stopped Harbor run were being removed: they may still be "
+            f"running; {leftovers.how_to_look(job_dir)}"
+        ) from None
+
+
 def _stopped(ended: process.Ended, job_dir: Path, deadline_sec: float) -> Observation:
     """What to say of a run that reached its deadline: how Harbor went, and what became of its containers."""
     how = "stopped when asked to" if ended.stopped == process.INTERRUPTED else "had to be killed"
-    left = leftovers.remove(job_dir)
+    left = _removed(job_dir)
     return _failed(f"Harbor did not finish within {deadline_sec:.0f}s and {how}; {left}", ended.seconds)
 
 
@@ -383,7 +395,7 @@ def run_solution(
         except (OSError, ValueError) as error:
             return _failed(f"Harbor could not be started: {error}", time.monotonic() - started, never_started=True)
         except KeyboardInterrupt:
-            raise KeyboardInterrupt(f"Harbor was stopped; {leftovers.remove(jobs / job)}") from None
+            raise KeyboardInterrupt(f"Harbor was stopped; {_removed(jobs / job)}") from None
         if ended.stopped:
             seen = _stopped(ended, jobs / job, deadline_sec)
             break

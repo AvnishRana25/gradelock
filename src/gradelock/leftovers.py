@@ -65,9 +65,20 @@ def _remove_project(project: str) -> str:
     return f"{count} it left {'were' if len(containers) != 1 else 'was'} removed (Compose project {project})"
 
 
+def _trials(job_dir: Path) -> list[str]:
+    return sorted(path.name for path in job_dir.iterdir() if path.is_dir()) if job_dir.is_dir() else []
+
+
 def remove(job_dir: Path) -> str:
     """Take down what the trials in this run's own job folder left running. Says what was found and done."""
-    trials = sorted(path.name for path in job_dir.iterdir() if path.is_dir()) if job_dir.is_dir() else []
+    trials = _trials(job_dir)
     if not trials:
         return "it had made no trial folder, so there is no container to look for"
     return "; ".join(_remove_project(compose_project(trial)) for trial in trials)
+
+
+def how_to_look(job_dir: Path) -> str:
+    """The commands that show what the trials in this job folder left running, for when nothing looked."""
+    return (
+        "; ".join(_how_to_look(compose_project(trial)) for trial in _trials(job_dir)) or "it had made no trial folder"
+    )
