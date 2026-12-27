@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from gradelock import cli_cases, cli_replay, harbor, meta, policy, records, replay
-from gradelock.cases import CaseError, case_dirs
+from gradelock.cases import RETIRED, CaseError, case_dirs, load_case
 from gradelock.cli_common import SHOWN_CHARS, add_run_options, append, fail
 
 GATE_SCHEMA_VERSION = 1
@@ -224,18 +224,28 @@ def _must_be_reached_through_folders(taskset: Path) -> None:
     if shown.returncode != 0:
         raise GateError(f"where {taskset} lies in its repository could not be read: {_said(shown)}")
     top, prefix = (os.fsdecode(line) for line in shown.stdout.split(b"\n")[:2])
-    folder = os.path.abspath(taskset)
-    for name in reversed([part for part in prefix.split("/") if part]):
-        if os.path.basename(folder) != name or os.path.islink(folder):
-            break
-        folder = os.path.dirname(folder)
-    else:
-        if os.path.samefile(folder, top):
+    parts = Path(os.path.abspath(taskset)).parts
+    # The first folder on the way down that is the repository. A link above it is none of the gate's business.
+    depth = next((depth for depth in range(1, len(parts) + 1) if os.path.samefile(Path(*parts[:depth]), top)), 0)
+    below = [Path(*parts[: end + 1]) for end in range(depth, len(parts))]
+    if depth and [folder.name for folder in below] == [part for part in prefix.split("/") if part]:
+        if not any(folder.is_symlink() for folder in below):
             return
     raise GateError(
         f"the task set ({taskset}) is reached through a link, or under another name than git has for it: git "
         f"finds {prefix or '.'} of {top} there. The gate must be given the folder itself"
     )
+
+
+def _is_retired(case_dir: Path) -> bool:
+    """Whether a replay would leave this case out: a retired case is never run, whatever happens to its task.
+
+    A case that cannot be read is not called retired here. It stops the gate where the cases are loaded.
+    """
+    try:
+        return load_case(case_dir).review_status == RETIRED
+    except CaseError:
+        return False
 
 
 def _tasks_must_be_where_the_gate_watches(taskset: Path, tasks_dir: str, cases_dir: Path) -> None:
@@ -253,7 +263,7 @@ def _tasks_must_be_where_the_gate_watches(taskset: Path, tasks_dir: str, cases_d
             f"--tasks-dir is `{DEFAULT_TASKS_DIR}` or `.`: a replay looks for a task in {DEFAULT_TASKS_DIR}/<task> "
             "and then at the top of the task set, and nowhere else"
         )
-    for task in sorted({case.parent.name for case in case_dirs(cases_dir)}):
+    for task in sorted({case.parent.name for case in case_dirs(cases_dir) if not _is_retired(case)}):
         shown = harbor.printable(task, SHOWN_CHARS)
         nested, top = replay.task_places(task)
         found = [place for place in (nested, top) if (taskset / place / TASK_FILE).is_file()]

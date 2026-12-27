@@ -358,8 +358,8 @@ def remove_a_case(repo: Path) -> None:
 def run_gate(tmp_path: Path, fake_harbor: str) -> Callable[..., int]:
     """Run `gradelock gate` on the repository, for cases no person reviewed unless a test says otherwise."""
 
-    def run(*extra: str, base: str = "main", unreviewed: bool = True) -> int:
-        arguments = ["gate", str(tmp_path / "cases"), "--taskset", str(tmp_path / "taskset"), "--base", base]
+    def run(*extra: str, base: str = "main", unreviewed: bool = True, cases: str = "cases") -> int:
+        arguments = ["gate", str(tmp_path / cases), "--taskset", str(tmp_path / "taskset"), "--base", base]
         arguments += ["--harbor", fake_harbor, "--out", str(tmp_path / "out"), "--summary", str(tmp_path / "summary")]
         return main([*arguments, *(["--allow-unreviewed"] if unreviewed else []), *extra])
 
@@ -885,6 +885,79 @@ def test_a_task_set_reached_through_a_link_stops_the_gate(
 
     assert (code, outcome(tmp_path)["relevant"]) == (2, None)  # before: 0, "no task and no case differs"
     assert "reached through a link" in capsys.readouterr().err
+
+
+def test_a_task_set_that_is_a_link_to_the_top_of_its_own_repository_stops_the_gate(
+    repository: Callable, run_gate: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Seen in code review: with the task set a link to the repository's top, git found no folder between the two
+    and the link itself was never looked at. Tasks and cases moved to the top were then all new to the gate, and
+    the base had no lock file where it looked, so the pull request's own lock became the baseline."""
+    repo = repository()
+    git(repo, "mv", "cases", "taskset/cases")
+    git(repo, "commit", "--quiet", "--message", "The cases inside the task set, on the base branch")
+
+    def move_everything_to_the_top_and_link_the_task_set_there(repo: Path) -> None:
+        (repo / "taskset" / "tasks").rename(repo / "tasks")
+        (repo / "taskset" / "cases").rename(repo / "cases")
+        (repo / "taskset").rmdir()
+        (repo / "taskset").symlink_to(".")
+        (repo / "tasks" / TASK_NAME / "tests" / "test.sh").write_text(GRADE_ONLY_A)
+        shutil.rmtree(repo / "cases" / TASK_NAME / "only-a")  # the case that would catch the weaker grader
+        relock(repo)
+        git(repo, "add", "tasks")
+
+    change(repo, move_everything_to_the_top_and_link_the_task_set_there)
+
+    code = run_gate(cases="taskset/cases")
+
+    assert (code, outcome(tmp_path)["relevant"]) == (2, None)  # before: 0, with the checkout's own lock trusted
+    assert "reached through a link" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("edit", "relevant"), [(reword_the_readme, False), (grade_with(GRADE_BOTH_FILES + "# reworded\n"), True)]
+)
+def test_retired_cases_of_a_task_that_is_gone_do_not_stop_the_gate(
+    repository: Callable,
+    run_gate: Callable,
+    make_case: Callable,
+    tmp_path: Path,
+    edit: Callable[[Path], None],
+    relevant: bool,
+) -> None:
+    """Seen in code review: a replay never runs a retired case, whatever happens to its task. The gate asked for
+    the task of every case folder, so a benchmark that kept the cases of a task it had removed could merge nothing."""
+    repo = repository()
+    make_case("old", "invalid", SOLVE_ONLY_A, repo / "taskset", status="retired")
+    (repo / "cases" / "a-task-long-gone").mkdir()
+    (repo / "cases" / TASK_NAME / "old").rename(repo / "cases" / "a-task-long-gone" / "old")
+    relock(repo)
+    git(repo, "add", "cases")
+    git(repo, "commit", "--quiet", "--message", "A retired case, kept after its task was removed")
+    change(repo, edit)
+
+    code = run_gate()
+
+    assert (code, outcome(tmp_path)["relevant"]) == (0, relevant)  # before: 2, "is not a task under tasks/"
+
+
+def test_a_git_too_old_to_refuse_a_planted_repository_stops_the_gate(
+    repository: Callable,
+    run_gate: Callable,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The check above is of no use unless the gate makes it. Nothing failed when the call was taken out."""
+    repo = repository()
+    change(repo, reword_the_readme)
+    monkeypatch.setattr(gate, "git_is_too_old", lambda said: True)
+
+    code = run_gate()
+
+    assert (code, outcome(tmp_path)["relevant"]) == (2, None)
+    assert "git 2.38 or newer is needed" in capsys.readouterr().err
 
 
 def test_a_change_to_gitattributes_alone_is_a_relevant_change(
