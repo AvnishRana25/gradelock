@@ -1,7 +1,7 @@
 # Gradelock 0.3.0: what was checked, and what was not
 
-0.3.0 came to `main` through pull request 4, on top of `43ad38f` (0.2.0). It is not
-tagged and not published. What changed for a user is in [CHANGELOG.md](../CHANGELOG.md); how to upgrade is in
+0.3.0 came to `main` through pull request 4, on top of `43ad38f` (0.2.0). It was released on
+GitHub on 28 Dec 2026 as the tag `0.3.0`, and is not on PyPI. What changed for a user is in [CHANGELOG.md](../CHANGELOG.md); how to upgrade is in
 [MIGRATION.md](MIGRATION.md). This page says what stands behind it. The notes for 0.2.0
 are in git: `git show 43ad38f:docs/RELEASE-0.2.0.md`.
 
@@ -93,7 +93,9 @@ first.
 | GitHub's limit on the length of a label | **Unverified.** GitHub accepted the approval label at its 43 characters |
 | A person's review of the code, the gate, the examples or the benchmark | **None** |
 
-## Before this could be a release
+## The release checklist
+
+The owner released it with two of these open.
 
 - [x] Version is 0.3.0 in `pyproject.toml` and `gradelock --version`
 - [x] Changelog, migration guide, install notes, contribution guide
@@ -106,7 +108,7 @@ first.
 - [x] At least one real case reviewed by a person and replayed with this version
 - [ ] A person's review of `gradelock gate`
 - [ ] An author in the package metadata, and a decision on PyPI
-- [ ] A tag and a GitHub release, by the owner
+- [x] A tag and a GitHub release, at the owner's word
 
 ## Limits that remain
 

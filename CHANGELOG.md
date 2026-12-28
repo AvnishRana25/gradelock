@@ -3,9 +3,10 @@
 What changed in each version, for someone who already uses Gradelock. Entries marked
 **changed** alter what a command prints, writes or exits with.
 
-## 0.3.0 (unreleased)
+## 0.3.0 (28 Dec 2026)
 
-Not tagged and not published. This version was prepared after an outside audit of 0.2.0.
+Released on GitHub as the tag `0.3.0`, the first release; not on PyPI. This version was
+prepared after an outside audit of 0.2.0.
 It found, and each of these was reproduced on `43ad38f` before anything was changed:
 
 - the example grader shipped as *sound* for `ledger-replay` gave full marks to an answer

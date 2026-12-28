@@ -204,14 +204,14 @@ time; cases come from published reports and from a person reading the instructio
 10. Done on 28 Dec 2026: the action and both example workflows ran on GitHub, in a private trial
     repository: [CI.md](CI.md#the-first-runs-on-github). A pull request from a fork needs a public
     one, and was not tried.
-11. **Whether to release**: a tag, a GitHub release, PyPI. The checklist is in
-    [RELEASE.md](RELEASE.md). The package metadata names no author yet.
+11. **Whether to publish on PyPI.** The checklist is in [RELEASE.md](RELEASE.md). The package
+    metadata names no author yet.
 12. **Leftovers on the development machine** from 25 Dec: two stopped containers and seven
     images (`docker images` on 26 Dec). Removing them is the owner's call.
 13. **Replays against two more open upstream pull requests** (terminal-bench-2-1 #263 and #3)
     were not made. Each is about an hour of Docker time.
-14. **Whether to release 0.3.0.** It came to `main` through pull request 4 on 28 Dec 2026 and
-    is not tagged. Its action has run in one private trial repository, which can be deleted.
+14. Done on 28 Dec 2026: 0.3.0 came to `main` through pull request 4 and was released on GitHub
+    as the tag `0.3.0`, at the owner's word. Its action has run in one private trial repository, which can be deleted.
     What it changes is in
     [CHANGELOG.md](../CHANGELOG.md); what was and was not checked is in
     [RELEASE.md](RELEASE.md).
