@@ -141,10 +141,15 @@ def meant(name: str) -> tuple[list, ...]:
 
 
 def names(kind: str) -> set[str]:
-    """The tables, or the indexes, in lower case: SQLite takes a name in either. SQLite's own are left out, and
-    schema_migrations, whose layout is the solution's."""
+    """The tables, or the indexes, in lower case: SQLite takes a name in either. schema_migrations is left out, whose
+    layout is the solution's, and with it what SQLite makes for that: its indexes, and the row that counts for it in
+    sqlite_sequence. Anything else in SQLite's own tables is something the solution left in the database."""
     listed = "SELECT name FROM sqlite_master WHERE type = ? AND lower(tbl_name) != 'schema_migrations'"
-    return {fold(name) for (name,) in rows(f"{listed} AND name NOT GLOB 'sqlite_*'", kind)}
+    found = {fold(name) for (name,) in rows(f"{listed} AND name NOT GLOB 'sqlite_autoindex_*'", kind)}
+    counted = "SELECT name FROM sqlite_sequence WHERE lower(name) != 'schema_migrations'"
+    if "sqlite_sequence" in found and not rows(counted):
+        found.remove("sqlite_sequence")
+    return found
 
 
 def test_the_database_is_built_from_the_seed() -> None:

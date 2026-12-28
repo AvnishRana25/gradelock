@@ -151,6 +151,12 @@ asked of the name is asked of all of them:
 - an id under the name listed with two statuses is `inconsistent_evidence`. Two different
   sets that ended differently contradict nothing.
 
+A name that ends in `]` is one parameter set and stands for nothing else. The ids of
+parameter sets have to be the same from run to run, or a set the reference solution ran
+reads as missing. Tests of the same name in two report files are two tests: the second
+file's are listed under its name, `second-ctrf: …`, and a contradiction between files is
+not looked for.
+
 A case
 claimed valid may use `required_pass` and `required_run` only, and a case claimed invalid
 must name at least one test that must fail. A table with an unknown key, an empty group,

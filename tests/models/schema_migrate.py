@@ -189,7 +189,11 @@ def _contents(database: sqlite3.Connection, names: set[str]) -> dict[tuple[str, 
     """
     found: dict[tuple[str, str], object] = {}
     for kind, name, table, sql in database.execute("SELECT type, name, tbl_name, sql FROM sqlite_master").fetchall():
-        if _lower(name).startswith("sqlite_") or _lower(table) == VERSIONS:
+        if _lower(name).startswith("sqlite_autoindex_") or _lower(table) == VERSIONS:
+            continue
+        # SQLite counts an AUTOINCREMENT here. The row about the solution's own version table is the only one let be.
+        counted = "SELECT count(*) FROM sqlite_sequence WHERE lower(name) != ?"
+        if _lower(name) == "sqlite_sequence" and database.execute(counted, (VERSIONS,)).fetchone() == (0,):
             continue
         key, statement = (kind, _lower(name)), _as_read(sql or "", names)
         if kind == "index":

@@ -77,13 +77,18 @@ def _git(folder: Path, *arguments: str) -> str:
     return os.fsdecode(done.stdout)
 
 
-def _changed(taskset: Path, base: str) -> list[str]:
-    """Every path, from the repository's top, that differs from `base`: committed, staged, edited or new."""
+def _changed(taskset: Path, base: str, folders: Sequence[str]) -> list[str]:
+    """Every path, from the repository's top, that differs from `base`: committed, staged, edited or new.
+
+    Under the tasks and the cases a new file counts even when git ignores it, because a replay copies it with the rest.
+    """
     top = Path(_git(taskset, "rev-parse", "--show-toplevel").strip())
     commit = _git(top, "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}").strip()
-    edited = _git(top, "diff", "--no-renames", "--name-only", "-z", commit, "--")
+    # A repository can tell git to pass over a submodule's changes. Nothing is passed over here.
+    edited = _git(top, "diff", "--no-renames", "--ignore-submodules=none", "--name-only", "-z", commit, "--")
     new = _git(top, "ls-files", "--others", "--exclude-standard", "-z")
-    return sorted({path for path in (edited + new).split("\0") if path})
+    copied = _git(top, "--literal-pathspecs", "ls-files", "--others", "-z", "--", *folders)
+    return sorted({path for path in (edited + new + copied).split("\0") if path})
 
 
 def _seconds(record: Path) -> dict[str, float]:
@@ -110,11 +115,16 @@ def make(args: argparse.Namespace) -> Plan:
     top = Path(_git(args.taskset, "rev-parse", "--show-toplevel").strip()).resolve()
 
     def from_top(path: Path) -> str:
+        if not path.resolve().is_relative_to(top):
+            raise ValueError(f"{path} is outside the task set's repository, so git cannot say what changed in it")
         return path.resolve().relative_to(top).as_posix()
 
-    tasks_dir = from_top(args.taskset / args.tasks_dir)
+    tasks_dir, cases_dir = from_top(args.taskset / args.tasks_dir), from_top(args.cases_dir)
     lock = from_top(args.lock or args.cases_dir / cli_cases.LOCK_FILE)
-    touched, everything = impact(_changed(args.taskset, args.base), tasks, tasks_dir, from_top(args.cases_dir), lock)
+    if not _git(top, "--literal-pathspecs", "ls-files", "-z", "--", cases_dir):
+        raise ValueError(f"git tracks no file under {args.cases_dir}, so what changed in the cases is not known")
+    changed = _changed(args.taskset, args.base, (tasks_dir, cases_dir))
+    touched, everything = impact(changed, tasks, tasks_dir, cases_dir, lock)
     seconds = _seconds(args.times_from) if args.times_from else {}
     return Plan(
         args.base,

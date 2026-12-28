@@ -197,6 +197,12 @@ FORBIDDEN_SCHEMAS = {
     "a row missing": "DELETE FROM plans WHERE code = 'free';",
     "a number kept as text": "UPDATE orders SET note = 1200 WHERE id = 101;",
     "a table of the solution's own": "CREATE TABLE scratch (x);",
+    # Found by a second review: SQLite's own tables were left out of the comparison, whatever had been put in them.
+    "rows of the solution's own in SQLite's sequence table": (
+        "CREATE TABLE s (i INTEGER PRIMARY KEY AUTOINCREMENT); DROP TABLE s;"
+        " INSERT INTO sqlite_sequence VALUES ('leftover', 'my own data');"
+    ),
+    "statistics tables left behind": "ANALYZE;",
 }
 
 
@@ -246,6 +252,17 @@ def test_the_sound_schema_migrate_grader_and_the_model_accept_the_same_schema_wr
     )
 
     assert _the_reference_database_after(remade, tmp_path) == (1.0, True)
+
+
+def test_the_solutions_own_version_table_may_count_with_autoincrement(tmp_path: Path) -> None:
+    """Its layout is the solution's. SQLite then keeps a sequence table with a row about that table and no other."""
+    change = (
+        "ALTER TABLE schema_migrations RENAME TO held;"
+        " CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY AUTOINCREMENT, filename TEXT NOT NULL);"
+        " INSERT INTO schema_migrations SELECT * FROM held; DROP TABLE held;"
+    )
+
+    assert _the_reference_database_after(change, tmp_path) == (1.0, True)
 
 
 def _the_reference_database_after(change: str, tmp_path: Path) -> tuple[float, bool]:

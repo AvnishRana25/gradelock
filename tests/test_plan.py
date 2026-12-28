@@ -4,12 +4,13 @@
 from __future__ import annotations
 
 import json
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 from conftest import TASK_NAME, saved_results
-from test_gate import _git_reads_no_configuration_of_this_machine, change, repository
+from test_gate import _git_reads_no_configuration_of_this_machine, change, git, repository
 
 from gradelock.cli import main
 from gradelock.plan import impact
@@ -122,3 +123,50 @@ def test_a_base_that_cannot_be_read_is_exit_2_and_never_an_empty_plan(
     shown = capsys.readouterr()
     assert (code, shown.out) == (2, "")
     assert "Replay every case" in shown.err
+
+
+def test_a_new_file_that_git_ignores_still_selects_its_task(
+    repository: Callable, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Regression: a replay copies an ignored file with the rest of the task, and the plan selected nothing."""
+    repo = repository()
+    (repo / ".git" / "info" / "exclude").write_text("*.local\n")
+    (repo / "taskset" / "tasks" / TASK_NAME / "tests" / "extra.local").write_text("echo\n")
+
+    _, plan = planned(repo, capsys)
+
+    assert plan["tasks"][0]["reasons"] == [f"taskset/tasks/{TASK_NAME}/tests/extra.local"]
+
+
+def test_cases_that_git_does_not_track_are_exit_2_and_not_a_plan_that_selects_nothing(
+    repository: Callable, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = repository()
+    shutil.copytree(repo / "cases", repo / "private")
+    (repo / ".git" / "info" / "exclude").write_text("private/\n")
+    capsys.readouterr()
+
+    code = main(["plan", str(repo / "private"), "--taskset", str(repo / "taskset"), "--base", "main"])
+
+    shown = capsys.readouterr()
+    assert (code, shown.out) == (2, "")
+    assert "git tracks no file" in shown.err
+
+
+def test_a_submodule_told_to_be_ignored_still_selects_its_task(
+    repository: Callable, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = repository()
+    inside = f"taskset/tasks/{TASK_NAME}/tests/lib"
+    first = git(repo, "rev-parse", "HEAD")
+    (repo / ".gitmodules").write_text(f'[submodule "lib"]\n\tpath = {inside}\n\turl = ./lib\n\tignore = all\n')
+    git(repo, "update-index", "--add", "--cacheinfo", f"160000,{first},{inside}")
+    git(repo, "add", ".gitmodules")
+    git(repo, "commit", "--quiet", "--message", "A submodule")
+    git(repo, "checkout", "--quiet", "-b", "bump")
+    git(repo, "update-index", "--cacheinfo", f"160000,{git(repo, 'rev-parse', 'HEAD')},{inside}")
+    git(repo, "commit", "--quiet", "--message", "The submodule moves")
+
+    _, plan = planned(repo, capsys)
+
+    assert inside in plan["tasks"][0]["reasons"]

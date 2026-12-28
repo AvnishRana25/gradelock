@@ -301,6 +301,20 @@ def test_two_parameter_sets_that_ended_differently_contradict_nothing(judged: Ca
     assert (result.outcome, result.target_evidence) == (replay.CORRECT_REJECT, REQUIREMENT_VERIFIED)
 
 
+def test_a_name_that_is_already_a_parameter_set_stands_for_itself_alone(judged: Callable) -> None:
+    """Regression: a parameter value holding `][` reads as a set under a set. `a[1]` passed, and `a[1][b]`, another
+    test, failed: that verified `required_fail = ["a[1]"]`."""
+    other = f"{A1}[b]"
+    reference = seen(1.0, ((A1, "passed"), (other, "passed")))
+    only_the_other_failed = seen(0.0, ((A1, "passed"), (other, "failed")))
+
+    result = judged(
+        "invalid", f'[expectation]\nrequired_fail = ["{A1}"]\n', [only_the_other_failed], reference=reference
+    )
+
+    assert result.target_evidence == UNRELATED_FAILURE
+
+
 @pytest.mark.parametrize("table", ["required_pass", "required_run"])
 def test_a_parameter_set_the_reference_ran_and_this_run_did_not_is_missing(judged: Callable, table: str) -> None:
     reference = seen(1.0, ((A1, "passed"), (A2, "passed"), (B, "passed")))

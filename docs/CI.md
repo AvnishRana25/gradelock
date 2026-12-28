@@ -205,7 +205,7 @@ The gate replays every case. That is the only mode that enforces anything, becau
 uv run gradelock plan cases --taskset . --base main --times-from results.json
 ```
 
-A task is selected when a file under `tasks/<task>/` or `cases/<task>/` differs from the base, committed or not. Any other change selects every task: a shared file, a workflow, a lock file with no changed case. Only Markdown outside the tasks and the cases is left out. `--times-from` adds how long each task's trials took in an earlier record. That is history, not a forecast.
+A task is selected when a file under `tasks/<task>/` or `cases/<task>/` differs from the base, committed or not, and there also when git ignores it. The cases have to be tracked by the same repository as the tasks: otherwise there is no plan, and exit code 2. Any other change selects every task: a shared file, a workflow, a lock file with no changed case. Only Markdown outside the tasks and the cases is left out. `--times-from` adds how long each task's trials took in an earlier record. That is history, not a forecast.
 
 Planning cost, measured on 28 Dec 2026 on an Apple-silicon laptop with **synthetic** corpora (copies of one example task, no trial run):
 
@@ -215,7 +215,7 @@ Planning cost, measured on 28 Dec 2026 on an Apple-silicon laptop with **synthet
 | 60 | 1 task, 5 of 300 | 300 of 300 | 0.25 s |
 | 600 | 1 task, 5 of 3,000 | 3,000 of 3,000 | 1.05 s |
 
-Trials run one at a time. Running several at once was not tried: the example tasks give a trial 60 seconds, and load has turned real trials into time-outs before. To keep a full check affordable on a large corpus, split the job by task with `--only 'task/*'` on separate runners, and run everything on a schedule as well:
+Trials run one at a time. Running several at once was not tried: the example tasks give a trial 60 seconds, and load has turned real trials into time-outs before. The gate has no way to split its work, and `--only` cannot be used to make one: with `--baseline`, every enforced case that a shard leaves out is reported as missing. A scheduled run that only reports can be split by task with `replay --only 'task/*'` and no baseline, which then enforces nothing about which cases exist. To run everything whether or not anything changed:
 
 ```yaml
 on:
