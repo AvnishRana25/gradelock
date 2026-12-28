@@ -1,9 +1,9 @@
 # The check of grader-check.yml written out as steps, for a job that should run no
 # third-party action. For a repository with Harbor tasks under tasks/, Gradelock cases
 # under cases/ and the lock file at cases/gradelock.lock.json: adjust `env:`.
-# Not run on GitHub: Gradelock's tests (tests/test_workflow.py) run the two `run:` blocks
-# as written, with a stand-in for Harbor, and nothing has executed the Actions syntax
-# around them. Check a first run by hand.
+# Run on GitHub once, in a private trial (docs/CI.md, "The first runs on GitHub").
+# Gradelock's tests (tests/test_workflow.py) run the two `run:` blocks as written, with a
+# stand-in for Harbor. Check your own first run by hand.
 #
 # What this check can and cannot show:
 # - A pull request can edit this file, the cases and the tasks: require a review for

@@ -69,7 +69,8 @@ Upgrading: [docs/MIGRATION.md](docs/MIGRATION.md). Measurements:
   (`max-seconds`), under the job's 60 minutes, so that a slow run ends with its records
   and exit code 2 and is not cut off by GitHub with nothing. In the gate `--max-seconds`
   is for both replays together: the comparison with the base gets what the replay of
-  the head left, and is not made when nothing is. **Not run on GitHub.**
+  the head left, and is not made when nothing is. Tried on GitHub on ten runs of eight
+  pull requests: [docs/CI.md](docs/CI.md#the-first-runs-on-github).
 - `docs/examples/grader-check-advanced.yml`: the same job written out as steps, for a
   repository that runs no third-party action.
 - Three more example tasks (`event-rollup`, `checkpoint-resume`, `schema-migrate`) and

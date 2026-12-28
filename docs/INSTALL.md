@@ -28,7 +28,8 @@ replace Gradelock. The example workflow does both, and sets `UV_NO_CONFIG=1`.
 
 In GitHub Actions the composite action in [`action.yml`](../action.yml) does that
 install and runs the check: see [CI.md](CI.md) and
-[examples/grader-check.yml](examples/grader-check.yml). It has not run on GitHub.
+[examples/grader-check.yml](examples/grader-check.yml). It has run on GitHub in one private
+trial: [what it did](CI.md#the-first-runs-on-github).
 
 A wheel can be built with `uv build`; it holds the package, the six example tasks and
 their recorded trials, and nothing else. The package has no runtime dependency.

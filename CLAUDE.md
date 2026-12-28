@@ -46,13 +46,15 @@ that decides whether an AI agent solved a benchmark task.
   [docs/CI.md](docs/CI.md#what-the-gate-relies-on-and-what-it-does-not-catch). No person has reviewed it.
 - **CI:** `.github/workflows/ci.yml` passed for 0.3.0 on pull request 4 at `91d63f9` (28 Dec 2026),
   both jobs: the first run of 0.3.0 on Linux. The benchmark has run on the owner's Mac only.
-- **Not yet run:** `action.yml` and the example workflows (`docs/examples/grader-check*.yml`) on
-  GitHub. `tests/test_workflow.py` runs their shell locally; that is a simulation and is always
+- **The action has run on GitHub in one private trial repository** (28 Dec 2026, synthetic data):
+  ten runs of eight pull requests, each as written down beforehand
+  ([docs/CI.md](docs/CI.md#the-first-runs-on-github)). Never on a fork's pull request or a real
+  benchmark. `tests/test_workflow.py` runs the shell locally; that is a simulation and is always
   described as one.
 - **Experimental and frozen:** `gradelock discover` (step removal). Measured on 6 tasks:
   69 shortened solutions, none judged a grader defect (an AI reading no person has checked).
   Spend no more time on it.
-- **Next:** the owner tries the action in a repository made for it; reviews the six cases
+- **Next:** the owner reviews the six cases
   (`.gradelock/REVIEW-QUEUE.md`); then writes the upstream comment by hand: Terminal-Bench's
   contribution guide asks that comments be written by a person. See "Upstream route" in the plan.
 - Public on GitHub under the MIT licence since 25 Dec 2026. Nothing has been posted to
@@ -133,7 +135,7 @@ determined or a requirement was not met. On a slow network add
 - `src/gradelock/discover.py`: the experimental step-removal probe
 - `src/gradelock/gate.py`: `gradelock gate`, a pull request's whole check
 - `src/gradelock/cli.py`, `cli_replay.py`, `cli_cases.py`, `cli_common.py`: the `gradelock` command
-- `action.yml`: a composite action around `gradelock gate` (not run on GitHub)
+- `action.yml`: a composite action around `gradelock gate`
 - `benchmarks/`: `summarize.py`, the exported records of three passes of real trials, and the tables counted from them
 - `tests/`: unit tests on a tiny hand-written task, four tests that drive real Harbor,
   `tests/models/` (a second implementation of each example task, to check each case's claim), and

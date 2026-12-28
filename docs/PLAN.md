@@ -120,7 +120,7 @@ and was not checked for that version is in [RELEASE.md](RELEASE.md).
 | Fast tests, and branch coverage, at `d5c9695` and at `c27daab` | 556, 96.5% | 840, 97.4% |
 | Recorded demo, without Docker | 7 of 7 scenarios, 39 recorded Harbor trials | 13 of 13 scenarios, 51 recorded Harbor trials |
 | `gradelock demo --docker`, real Harbor | 5 of 5 scenarios; run on all three tasks, 48 Harbor runs | 9 of 9, 28 trials in 443 s, after one run at 6 of 9 on a busier machine |
-| The example workflow for a benchmark repository: not run on GitHub, its shell only | 11 kinds of pull request, tried by hand with recorded trials in place of Docker | run by the 27 tests in `tests/test_workflow.py` |
+| The example workflow for a benchmark repository | its shell only: 11 kinds of pull request, tried by hand with recorded trials in place of Docker | its shell in `tests/test_workflow.py`; for 0.3.0 also on GitHub, with the action, in ten runs of eight pull requests: [CI.md](CI.md#the-first-runs-on-github) |
 | This repository's CI on GitHub | first run late on 25 Dec 2026 (pull request #1, commit `5e10418`): both jobs passed, one of them real Harbor trials in Docker on Linux x86-64 for the example tasks. No real benchmark task was replayed there | passed on pull request 2, first at `40e6a8c`, and for 0.3.0 on pull request 4 at `91d63f9` |
 
 ## Step removal, measured
@@ -181,9 +181,9 @@ time; cases come from published reports and from a person reading the instructio
     images (`docker images` on 26 Dec). Removing them is the owner's call.
 13. **Replays against two more open upstream pull requests** (terminal-bench-2-1 #263 and #3)
     were not made. Each is about an hour of Docker time.
-14. **Whether to release 0.3.0, and where to try its action.** It came to `main` through pull
-    request 4 on 28 Dec 2026 and is not tagged. The action it adds has not run on GitHub:
-    that needs a repository made for it. What it changes is in
+14. **Whether to release 0.3.0.** It came to `main` through pull request 4 on 28 Dec 2026 and
+    is not tagged. Its action has run in one private trial repository, which can be deleted.
+    What it changes is in
     [CHANGELOG.md](../CHANGELOG.md); what was and was not checked is in
     [RELEASE.md](RELEASE.md).
 

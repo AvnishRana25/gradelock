@@ -57,7 +57,7 @@ contribution to KernelMind or to Harbor than as a separate tool.
 | Flakiness detection | `/flaky`, run by a maintainer on request (reported) | rlgate runs the baseline five times (read) | Reruns when a verdict surprises; `--repeat N` runs everything N times and reports counts; opposite verdicts are `flaky` |
 | Expected verdict management | None. `harbor regrade` has no expected rewards (read in source) | KernelMind: implied by the mode it is run in, printed and not compared (read: the script). rlgate stores waivers for its own findings (read). EnvCheck stores expected rewards, with no compare step (read). Aethens stores a label and its source per candidate (read: README) | Yes: the case file, with a review digest |
 | Automatic regression enforcement | None. `/regrade` is "advice, not a merge check" (reported). `harbor regrade` has no failing exit code (read) | KernelMind has a workflow file, `validate.yml`, for its own tasks (seen, not read); its replay script for Terminal-Bench has no failing exit code (read: the script). rlgate fails CI on its own rules (read). `kernelmind validate` gates its own tasks in both directions with its own Docker runner (read: README). Aethens has an Action for its own runner (read: README) | Exit code 1 on a confirmed wrong verdict; exit code 2 when nothing was enforced (`--ci`) or a case in the baseline was removed or weakened |
-| Integration with existing CI | Maintainer slash-commands on pull requests, in `terminal-bench` only (read) | rlgate: GitHub Action and pre-commit hook (read). Aethens: GitHub Action (read: README) | A command with exit codes, a Markdown job summary, and two workflow files: this repository's own, which has run on GitHub, and an example for a benchmark repository, which has not. No Action |
+| Integration with existing CI | Maintainer slash-commands on pull requests, in `terminal-bench` only (read) | rlgate: GitHub Action and pre-commit hook (read). Aethens: GitHub Action (read: README) | A command with exit codes, a Markdown job summary, an Action, and example workflows for a benchmark repository. The Action has run on GitHub in one private trial |
 | Maintenance overhead | None for maintainers | rlgate re-derives its checks each run, so little upkeep | High per case: a person must write and review each one, and re-review when the instruction changes |
 
 Points that decide the design:
@@ -183,10 +183,10 @@ solution.** Each needs a different wrong solution. Measured on 6 tasks; see the 
   synthetic example tasks written for this repository ([BENCHMARK.md](BENCHMARK.md)).
 - That the check works where it matters: no case has been reviewed, so on a real task
   nothing has yet been enforced, and no merged grader change has been shown flipping a case.
-- That the example workflow for a benchmark repository, or the action it calls, works.
-  Neither has run on GitHub. This repository's own CI has run for 0.1.0 and 0.2.0 and
-  passed, with real Harbor on a Linux runner for the example tasks of that time; no real
-  benchmark task has been replayed on Linux.
+- That the action works in a real benchmark's repository. It has run on GitHub in one
+  private trial with a synthetic task ([CI.md](CI.md#the-first-runs-on-github)), and never on
+  a fork's pull request. This repository's own CI has passed for each version, with real
+  Harbor on a Linux runner; no real benchmark task has been replayed on Linux.
 - That the KernelMind importer's drafts are worth reviewing: none has its requirement written.
 - That a person can review a case quickly. No review has been timed; every case here is an AI-assisted draft.
 - That results on a locally built ARM image match the published AMD64 image for these cases.

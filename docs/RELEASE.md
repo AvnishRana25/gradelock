@@ -82,10 +82,10 @@ first.
 | Check | Status |
 |---|---|
 | The benchmark on Linux | **Not run.** CI ran one of the six example tasks there |
-| `action.yml` and the example workflows on GitHub | **Never run.** `tests/test_workflow.py` runs their shell in a temporary repository with a stand-in for Harbor. The Actions syntax, inputs, permissions and labels on a fork's pull request are untested |
+| `action.yml` on a fork's pull request, in a public repository, or on a real benchmark | **Not run.** It ran, with both example workflows, in ten runs of eight pull requests in a private trial repository, each as written down beforehand: [CI.md](CI.md#the-first-runs-on-github) |
 | Any real benchmark task with 0.3.0 | **Not run.** The real-task evidence is from 0.1.0. The owner's review of the cases comes first |
 | A second Harbor version, Windows | **Never run** |
-| GitHub's limit on the length of a label | **Unverified**, as for 0.2.0. The approval label is 43 characters and was not made longer |
+| GitHub's limit on the length of a label | **Unverified.** GitHub accepted the approval label at its 43 characters |
 | A person's review of anything | **None** |
 
 ## Before this could be a release
@@ -97,7 +97,7 @@ first.
 - [x] Records written by 0.1.0 and 0.2.0 are still read; no review made by 0.2.0 is void
 - [x] The four Docker tests and `demo --docker` pass on this machine
 - [x] The branch pushed and CI green on GitHub
-- [ ] `action.yml` run once on GitHub, in a repository made for it (the owner's decision)
+- [x] `action.yml` run on GitHub, in a repository made for it
 - [ ] At least one real case reviewed by a person and replayed with this version
 - [ ] A person's review of `gradelock gate`
 - [ ] An author in the package metadata, and a decision on PyPI
