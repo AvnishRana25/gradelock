@@ -201,9 +201,9 @@ time; cases come from published reports and from a person reading the instructio
 9. Done on 26 Dec 2026: the `v0.2.0` branch was pushed as pull request 2 and, once CI had
    passed on it (first at `40e6a8c`), merged into `main` as `4bdc5c8`, both at the owner's
    word. Not released. It fixes two holes in 0.1.0: see [CHANGELOG.md](../CHANGELOG.md).
-10. **Whether to run the example workflow on GitHub**, which needs a public repository: see
-    [examples/DEMONSTRATION.md](examples/DEMONSTRATION.md). Until then it is tested only as
-    shell scripts.
+10. Done on 28 Dec 2026: the action and both example workflows ran on GitHub, in a private trial
+    repository: [CI.md](CI.md#the-first-runs-on-github). A pull request from a fork needs a public
+    one, and was not tried.
 11. **Whether to release**: a tag, a GitHub release, PyPI. The checklist is in
     [RELEASE.md](RELEASE.md). The package metadata names no author yet.
 12. **Leftovers on the development machine** from 25 Dec: two stopped containers and seven
