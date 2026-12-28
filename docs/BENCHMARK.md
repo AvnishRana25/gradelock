@@ -18,11 +18,11 @@ nothing about Gradelock finding one unaided, which it does not try to do.
 | Kind | What there is | Where |
 |---|---|---|
 | Synthetic, written by an AI assistant, status `synthetic` | 6 tasks, 46 cases, 28 graders: this page | `src/gradelock/examples/`, `benchmarks/` |
-| Public external tasks, cases drafted with AI assistance, status `proposed` | 5 Terminal-Bench 2.1 tasks, 16 draft cases replayed with 0.1.0 on 25 Dec 2026. Not in this repository, so not checkable from it | [PLAN.md](PLAN.md#what-has-been-shown) |
-| Reviewed by a person | none | - |
+| Public external tasks, cases drafted with AI assistance | 5 Terminal-Bench 2.1 tasks, 16 cases replayed with 0.1.0 on 25 Dec 2026, six of them again with 0.3.0 on 28 Dec. Not in this repository, so not checkable from it | [PLAN.md](PLAN.md#what-has-been-shown) |
+| Reviewed by a person | 5 of those 16, on two tasks, by this project's owner with an AI assistant presenting them. None on this page | [PLAN.md](PLAN.md#reviewed-by-the-owner-and-replayed-with-030) |
 | Reviewed independently of the author | none. An outside audit of 0.2.0 read the code and the examples and found the defect in [CASE-STUDY.md](CASE-STUDY.md); it reviewed no case | - |
 
-No case anywhere in this project is marked `reviewed`.
+No case on this page is marked `reviewed`.
 
 ## The corpus
 

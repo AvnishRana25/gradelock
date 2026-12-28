@@ -52,7 +52,7 @@ this repository.
 
 | Platform | Fast tests and recorded demo | Real Harbor, example tasks | Real Harbor, benchmark tasks |
 |---|---|---|---|
-| macOS 26 on Apple silicon (M2, 8 GB), Python 3.13, Docker Desktop 28.5 | run for 0.3.0 | run for 0.3.0, all six tasks, three times: see [BENCHMARK.md](BENCHMARK.md) | five Terminal-Bench 2.1 tasks, **with 0.1.0 code only** |
+| macOS 26 on Apple silicon (M2, 8 GB), Python 3.13, Docker Desktop 28.5 | run for 0.3.0 | run for 0.3.0, all six tasks, three times: see [BENCHMARK.md](BENCHMARK.md) | five Terminal-Bench 2.1 tasks with 0.1.0, two of them again with 0.3.0 |
 | GitHub `ubuntu-latest` (x86-64, Docker 29.4; since 0.2.0: Ubuntu 26.04, Python 3.14) | run for 0.1.0, 0.2.0 and 0.3.0 | run for 0.1.0, 0.2.0 and 0.3.0: the Harbor tests of each version (four in 0.3.0) and `demo --docker` on one example task | never |
 | Linux container on ARM, Python 3.13, not root | run for 0.1.0 | never | never |
 | Windows | never | never | never |

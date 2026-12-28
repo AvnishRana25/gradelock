@@ -25,8 +25,7 @@ repository's own checks on `main`. What has and has not been shown is the next s
 
 ## Evidence
 
-Three kinds, kept apart. None of it is a person's review of a real benchmark case: that
-has not happened yet.
+Three kinds, kept apart. A person has reviewed five cases, all of them in the third.
 
 ### 1. A grader this project shipped as "sound" was not
 
@@ -78,33 +77,46 @@ claim in this corpus was written by an AI assistant and reviewed by no person. I
 that the tool does what it says on graders with known defects. It says nothing about how
 often real graders have such defects.
 
-### 3. Five real Terminal-Bench 2.1 tasks, with 0.1.0, unreviewed
+### 3. Real Terminal-Bench 2.1 tasks, five cases reviewed by a person
 
-On 25 Dec 2026, 0.1.0 replayed sixteen draft cases on five tasks at a pinned commit: six
-drafted here (four after open upstream reports, two valid alternatives) and ten of
-KernelMind's published scripts. Every case is `proposed`. No person has confirmed a claim, so nothing below was enforced.
+`configure-git-webserver`, the grader at a pinned commit against the fix proposed
+upstream in [PR #37](https://github.com/harbor-framework/terminal-bench-2-1/pull/37),
+which is still open. One `compare` command with 0.3.0 on 28 Dec 2026: 22 real Harbor
+trials, no infrastructure failure, exit code 0.
 
-`configure-git-webserver`, the grader at the pinned commit against the fix proposed
-upstream in [PR #37](https://github.com/harbor-framework/terminal-bench-2-1/pull/37):
-
-| Solution | Claim (unreviewed) | Grader at the pinned commit | With the proposed fix |
+| Solution | Claim | Grader at the pinned commit | With the proposed fix |
 |---|---|---|---|
 | The task's reference solution | valid | accepted | accepted |
-| Three solutions drafted after two open reports | invalid | **all accepted** | all rejected |
-| A different, working design (Python web server) | valid | accepted | accepted |
-| The reference design with the account's home directory moved | valid, the weakest claim | **rejected** | **rejected** |
+| Three solutions drafted after two open reports | invalid, reviewed | **all accepted** | all rejected |
+| A different, working design (Python web server) | valid, reviewed | accepted | accepted |
+| The reference design with the account's home directory moved | valid, **not reviewed**: the weakest claim | **rejected** | **rejected** |
+
+A fifth reviewed case, on `db-wal-recovery`, does two of the instruction's three numbered
+steps and leaves the file it was asked to fix as it was. The pinned grader accepts it. Its
+claim is arguable, and the case says so.
+
+**What the reviews are worth.** The reviewer is this project's owner, who is not a
+maintainer of the benchmark. The AI assistant that drafted the cases also presented them:
+the instruction, the solution, the case for and against the claim, and its own view. The
+decisions are a person's; they are not independent ones. One case is enforced, the Python
+web server. The four invalid ones carry an open upstream report as a known defect, so they
+fail nothing until it is fixed.
+
+Before that, on 25 Dec 2026, 0.1.0 replayed sixteen drafts on five tasks: the six drafted
+here (four after open upstream reports, two valid alternatives) and ten of KernelMind's
+published scripts, which nobody has reviewed.
 
 Thirteen scripts claimed invalid got full marks on five tasks. **None is a new
 discovery**: each was reported upstream by someone else first, and nothing has been
-posted upstream from this project. Of 194 Harbor trials, 19 ended in an error and were
+posted upstream from this project. Of the 194 Harbor trials made then, 19 ended in an error and were
 reported as undetermined, never as a rejection. The cases and logs are not in this
 repository (task files ask to be kept out of training data, and the cases are working
-exploits for graders not yet fixed), so these figures cannot be checked from here. No
-real task has been replayed with 0.2.0 or 0.3.0. More: [docs/PLAN.md](docs/PLAN.md).
+exploits for graders not yet fixed), so these figures cannot be checked from here. More:
+[docs/PLAN.md](docs/PLAN.md).
 
 ### Not shown
 
-- No case on a real benchmark has been reviewed by a person, so nothing real is enforced.
+- One real case is enforced, on one task. No maintainer of a benchmark has reviewed a case.
 - No grader change merged upstream has been shown flipping a case. The one real
   before-and-after is against a pull request that is still open.
 - The GitHub Action and the example workflows have run on GitHub only in a private trial
@@ -358,7 +370,8 @@ and importing KernelMind's cases as drafts. Comparing two graders is in
 
 - The synthetic corpus was written, solved and graded by one AI assistant. A misreading
   shared by a task, its model and its grader would not show.
-- Real-benchmark evidence is five tasks and sixteen unreviewed drafts, run with 0.1.0.
+- Real-benchmark evidence is five tasks and sixteen cases. Five cases, on two tasks, have a
+  person's review and were replayed with 0.3.0; the rest are drafts, run with 0.1.0.
 - Only Harbor 0.31.0 is tested. Gradelock reads the files Harbor leaves on disk, which
   Harbor does not promise to keep stable.
 - Only graders that give 0 or 1 are judged. Partial credit is reported as no verdict.
