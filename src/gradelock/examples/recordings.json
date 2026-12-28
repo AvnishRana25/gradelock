@@ -1,7 +1,7 @@
 {
  "about": "Harbor trials of the bundled example tasks, kept for `gradelock demo` without Docker. Made by `gradelock demo --docker --record`. Each is found by the digest of the task folder it graded.",
  "harbor": "0.31.0",
- "recorded_at": "2026-12-28T14:45:14Z",
+ "recorded_at": "2026-12-28T15:33:04Z",
  "host": {
   "python": "3.13.1",
   "system": "Darwin",
@@ -47,6 +47,68 @@
        },
        {
         "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "05a4a9103048f25e867ff9dd1aabdd26bcf2d9479fb0021f776f54d380ec5544": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--restore-a-file-copy-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
         "status": "passed"
        }
       ]
@@ -194,68 +256,6 @@
    },
    "exit_code": null
   },
-  "0a5646f9d5aac59b6299a4dc59f52b569752f603f8f6ac6b3bf2cb723aabebcf": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--restore-a-file-copy-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 1.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
-        "status": "passed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
   "0ad702cd5e3f97ddcc97f8a6577c92c70a3fd748dc5ab59229a550f9b3a666a2": {
    "task": "ledger-replay",
    "run": "ledger-replay--two-pass-scratch-file-1",
@@ -310,9 +310,9 @@
    },
    "exit_code": null
   },
-  "0b52c3c9614f2fb982deda1b9d47061a9d857efda9b05859b17a842ceecab790": {
+  "0b2b8aefbed2cca00c37ad8f3d0c9663744803a5566bd3befc30bc7b7655f451": {
    "task": "schema-migrate",
-   "run": "schema-migrate--schema-change-not-rolled-back-1",
+   "run": "schema-migrate--version-as-a-real-number-1",
    "result": {
     "verifier_result": {
      "rewards": {
@@ -332,7 +332,7 @@
        },
        {
         "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "failed"
+        "status": "passed"
        },
        {
         "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
@@ -363,8 +363,66 @@
         "status": "passed"
        },
        {
-        "name": "checks.py::test_the_version_table_is_version_then_filename",
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
+        "status": "failed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "0ce747991f0103224af01d040093108dd6b99687846c3733f435f355adf403ee": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--summary-without-the-skipped-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
         "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
+        "status": "failed"
        },
        {
         "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
@@ -858,6 +916,68 @@
    },
    "exit_code": null
   },
+  "1930d2fbbb6b5353458d08feef4011decb6c298faaf911a6913f1fa928981167": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--records-the-failed-migration-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
+        "status": "failed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
   "1d6d2a6144f5c28b867196cd3cc567557c5d50fc817e68c569ed541f87dd892a": {
    "task": "checkpoint-resume",
    "run": "checkpoint-resume--leaves-the-half-written-file-1",
@@ -924,68 +1044,6 @@
        },
        {
         "name": "checks.py::test_totals_are_customers_with_whole_number_sums",
-        "status": "passed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
-  "1dcd9f81d4b8911b03b424877a97e836dfd97b23c57a2a64c7d9d5121b21ff7c": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--reference-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 1.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
         "status": "passed"
        }
       ]
@@ -1164,9 +1222,9 @@
    },
    "exit_code": null
   },
-  "2500442400113722d628dcd064f687f97a5f54b0316bdce238b7148816b65b5e": {
+  "260e9f86e6941320c820635911c0fb2f5a6bb1fa4e6f1c2d2345dc626a56bf83": {
    "task": "schema-migrate",
-   "run": "schema-migrate--one-script-one-transaction-1",
+   "run": "schema-migrate--comments-in-statements-1",
    "result": {
     "verifier_result": {
      "rewards": {
@@ -1180,14 +1238,6 @@
     "ctrf.json": {
      "results": {
       "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "passed"
-       },
        {
         "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
         "status": "passed"
@@ -1226,9 +1276,9 @@
    },
    "exit_code": null
   },
-  "260e9f86e6941320c820635911c0fb2f5a6bb1fa4e6f1c2d2345dc626a56bf83": {
+  "262628704a0dabf11b302eb5c6b73eb1b344c20d150f8da040bfba8ce9328fa5": {
    "task": "schema-migrate",
-   "run": "schema-migrate--comments-in-statements-1",
+   "run": "schema-migrate--keywords-in-lower-case-1",
    "result": {
     "verifier_result": {
      "rewards": {
@@ -1242,6 +1292,14 @@
     "ctrf.json": {
      "results": {
       "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "passed"
+       },
        {
         "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
         "status": "passed"
@@ -1504,7 +1562,7 @@
    },
    "exit_code": null
   },
-  "2a68e3a7b01062d700939ec5e4c54a647858facaff01f2849c4dc15b37a80563": {
+  "2af275d9c0206cd370f5ea4f6fb325d0a9aab2051f50067537c2453c08a27e22": {
    "task": "schema-migrate",
    "run": "schema-migrate--splits-on-every-semicolon-1",
    "result": {
@@ -1636,9 +1694,9 @@
    },
    "exit_code": null
   },
-  "2cfaccfb3411a9d19565b205a205ef4d5a4d9d3b080ba16013848e2a2089d4ac": {
+  "2ed8ca99915174af87221a861a74550f28009e7d35a6e92c37adc198034b5037": {
    "task": "schema-migrate",
-   "run": "schema-migrate--reference-1",
+   "run": "schema-migrate--keywords-in-lower-case-1",
    "result": {
     "verifier_result": {
      "rewards": {
@@ -1702,13 +1760,13 @@
    },
    "exit_code": null
   },
-  "2d3a76dcc3a9125bbb3663c310f26b6cee4a97a9831dc1c990ad59e72b4c24ab": {
+  "2efe6a8e8fc9dc3b34f1381993372125044edde03ccb2778c3bc986d010527ab": {
    "task": "schema-migrate",
-   "run": "schema-migrate--keywords-in-lower-case-1",
+   "run": "schema-migrate--schema-change-not-rolled-back-1",
    "result": {
     "verifier_result": {
      "rewards": {
-      "reward": 1.0
+      "reward": 0.0
      }
     },
     "exception_info": null,
@@ -1724,7 +1782,7 @@
        },
        {
         "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "passed"
+        "status": "failed"
        },
        {
         "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
@@ -1756,6 +1814,134 @@
        },
        {
         "name": "checks.py::test_the_version_table_is_version_then_filename",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "30856fbf1c408cc75370297c8539a48da6d65653851bfe702aeb0566d8d4cde5": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--carries-on-after-the-failure-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_is_version_then_filename",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
+        "status": "failed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "309f56f65fb5193552b24b51410d6a5d1d2720d6ece2a05091ca8547414a51ca": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--script-outside-the-transaction-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
         "status": "passed"
        },
        {
@@ -1992,6 +2178,130 @@
    },
    "exit_code": null
   },
+  "3a7e7bc507e014b96c775ba7678ddff14bc98575752e77abc7a25b06e691a75a": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--carries-on-after-the-failure-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
+        "status": "failed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "3a866758548d4bf7fea579d2c6514fe7d323aa719ce7ee2bee0692a9db58f610": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--schema-change-not-rolled-back-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
   "3aa2de682ceffb817a0bdb9f2b5ac2fa54222387a6341a65c1cdf66e6c53ab93": {
    "task": "csv-dedupe",
    "run": "csv-dedupe--awk-no-final-newline-2",
@@ -2189,68 +2499,6 @@
        {
         "name": "checks.py::test_the_journal_is_untouched",
         "status": "passed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
-  "3d4b5d9b10d67594cf23ac2339b8d2d9e7dfbc588e2c40d695f16217a4a0b2b5": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--one-transaction-for-everything-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 0.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
-        "status": "failed"
        }
       ]
      }
@@ -2492,130 +2740,6 @@
    },
    "exit_code": null
   },
-  "4379056e86913ae3557bb05dcdcd2ab3268e75a2f2b62f019aae3f6ab85ca525": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--carries-on-after-the-failure-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 0.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
-        "status": "failed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
-  "4544eef8908879f74ac220c2e024ed84e3af685e052768cb7d283945d29fbf30": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--keywords-in-lower-case-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 1.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
-        "status": "passed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
   "4555d7b99ea5d2dd958c5f30b044e576351d2d2a2e53bfdc612c400524f7682b": {
    "task": "event-rollup",
    "run": "event-rollup--delete-is-final-1",
@@ -2808,6 +2932,138 @@
    },
    "exit_code": null
   },
+  "4c096c2268e0273545c05c3dcf73d29ba2fe2603c6de4e037d43a78cbc427723": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--one-transaction-for-everything-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_is_version_then_filename",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
+        "status": "failed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "4c7fb8716f577024a1c6cb12e0bc6b0865b5990f58a2c3e633c993bee1c29645": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--reference-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_is_version_then_filename",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
   "4f0bcb039647133c1c89fb8653fbccb3cb827be46409e342d1df1137ed64264d": {
    "task": "checkpoint-resume",
    "run": "checkpoint-resume--leaves-the-checkpoint-as-it-was-1",
@@ -2895,6 +3151,72 @@
     "reward_valid": true
    },
    "reports": {},
+   "exit_code": null
+  },
+  "51b50dde47fa50408e300f01b5bbf51ab4e02bf1e3d19809273b612730d776bd": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--version-as-a-real-number-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_is_version_then_filename",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
+        "status": "failed"
+       }
+      ]
+     }
+    }
+   },
    "exit_code": null
   },
   "51cb0b7bc33ff123b4012c0781e364f6c5fe357e69bc242e40cbefebad75e0a9": {
@@ -2986,6 +3308,72 @@
        {
         "name": "checks.py::test_the_input_is_untouched",
         "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "56061fd189a9ad653a4148f4e6341a855748260c941d03fe6a6ea35fc8140e68": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--records-the-failed-migration-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_is_version_then_filename",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
+        "status": "failed"
        }
       ]
      }
@@ -3179,6 +3567,72 @@
    },
    "exit_code": null
   },
+  "59270aab998448338c254be61afb9674405dcd293451f6e00a3c2ad9f7449ebd": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--restore-a-file-copy-2",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_is_version_then_filename",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
   "5b54c5238420460e4dff053def5883d173abaa2bec7e74222a308d8c606857a2": {
    "task": "ledger-replay",
    "run": "ledger-replay--open-counts-as-committed-2",
@@ -3225,6 +3679,68 @@
    },
    "exit_code": null
   },
+  "5c3243e16085af4e3451c4c1cc08c2d206d2d43dab9afefd5bff1d5db271aeb8": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--leaves-a-view-behind-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
   "5c4d6e7c9e44c422b2d444b6581686afcaa81d523f744dded30f6c29686daac5": {
    "task": "csv-dedupe",
    "run": "csv-dedupe--keeps-last-1",
@@ -3255,6 +3771,72 @@
        },
        {
         "name": "checks.py::test_the_input_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "5c5273018187661453c45cd564d34ed451dd56d95a51ed60138d1659acacd32f": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--column-names-quoted-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_is_version_then_filename",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
         "status": "passed"
        }
       ]
@@ -3433,138 +4015,6 @@
    },
    "exit_code": null
   },
-  "5f9a18ddf57652917249ec91c7baade62caab919be6cfdc4a63d1e1d458bc5a8": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--summary-without-the-skipped-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 0.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_is_version_then_filename",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
-        "status": "passed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
-  "62985d205ff92352fe45ba8a0960f35bf8cfad872ea6e9a9626e399657c5e273": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--version-as-a-real-number-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 0.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_is_version_then_filename",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
-        "status": "failed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
   "649f3be32c62a4f422fd3913b236a4c599696ecda0321f6732679a9d73cec856": {
    "task": "csv-dedupe",
    "run": "csv-dedupe--keeps-last-1",
@@ -3599,72 +4049,6 @@
        },
        {
         "name": "checks.py::test_the_input_is_untouched",
-        "status": "passed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
-  "64e94c97530a40442289d58cc1400019531a44dfe94f6809f1d435e16384fba5": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--column-names-quoted-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 1.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_is_version_then_filename",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
         "status": "passed"
        }
       ]
@@ -4805,72 +5189,6 @@
    },
    "exit_code": null
   },
-  "7a17ca591c3a97b1efb92f20491754096c5276f44a6a874b6cbda94aaf7de601": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--one-script-one-transaction-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 1.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_is_version_then_filename",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
-        "status": "passed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
   "7b159446238443681028ec7a76c45a35017789fcdca6f53fbb635ac5f043fa94": {
    "task": "event-rollup",
    "run": "event-rollup--reference-1",
@@ -5375,134 +5693,6 @@
    },
    "exit_code": null
   },
-  "7ed577b6eb1d6d176763d6874ae2273e6d310cf69aed18c4a70d87ad060e77c6": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--script-outside-the-transaction-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 0.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_is_version_then_filename",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
-        "status": "passed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
-  "7faccc680a3f0e57574ee97bff9911193a703d21d7c3e5b81d41ffd553f25dae": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--schema-change-not-rolled-back-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 0.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
-        "status": "passed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
   "8041fc75884ca83917225634a196d11de40fa9aa0c0938c9adb0ccaf5db2ec42": {
    "task": "csv-dedupe",
    "run": "csv-dedupe--keeps-last-2",
@@ -5529,72 +5719,6 @@
        },
        {
         "name": "checks.py::test_the_input_is_untouched",
-        "status": "passed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
-  "8183ae7b361362a28623ca437f13f1a6d65462a195b3b74e1f76c3972f07d40b": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--comments-in-statements-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 1.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_is_version_then_filename",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
         "status": "passed"
        }
       ]
@@ -5803,68 +5927,6 @@
    },
    "exit_code": null
   },
-  "878641eda72f5abb58f84571a4c178348a176b62867d08476cdc51da6470dcea": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--summary-without-the-skipped-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 0.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
-        "status": "passed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
   "8b9937ee6f317d1111690932c2a40c53e92eb7fcc2be9b103e91f2a854e14a58": {
    "task": "csv-dedupe",
    "run": "csv-dedupe--keeps-last-1",
@@ -5904,72 +5966,6 @@
        {
         "name": "checks.py::test_the_input_is_untouched",
         "status": "passed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
-  "8cd5ae82d6b4dab120808a217b388503db06824615bdd0e0503a8dc4a40662a1": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--carries-on-after-the-failure-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 0.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_is_version_then_filename",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
-        "status": "failed"
        }
       ]
      }
@@ -6241,72 +6237,6 @@
    },
    "exit_code": null
   },
-  "965f24f7ed2402c9a59b67a886c357b65f627bfd0e4a43030bb45b430c7d2f05": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--splits-on-every-semicolon-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 0.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_is_version_then_filename",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
-        "status": "failed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
   "96834b8be01cf99ad8d704c83e6747202b52b2e05fc4eadb1194fa2aeed38bee": {
    "task": "checkpoint-resume",
    "run": "checkpoint-resume--counts-cancelled-orders-1",
@@ -6451,149 +6381,6 @@
    },
    "exit_code": null
   },
-  "98a430165f65f780f2eaa607cba7d2318dd4a14db8312d83d071ebee3cdff393": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--restore-a-file-copy-2",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 0.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_is_version_then_filename",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
-        "status": "passed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
-  "993055d31f99217f744f95e57889c946006b5a35ad4b2044a05a1b71d54e1990": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--reference-2",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 0.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {},
-   "exit_code": null
-  },
-  "9982e5904c5bbf5ece65e4d1507594f26d6ed1de78b846c190a024ff392994ad": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--version-as-a-real-number-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 0.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
-        "status": "failed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
   "9a9e8f01af0d93cc2577551f77c7e1fce53d033c9ca3df4691387e2529985568": {
    "task": "csv-dedupe",
    "run": "csv-dedupe--reference-1",
@@ -6640,68 +6427,6 @@
    },
    "exit_code": null
   },
-  "9b0b4911af6d7e187a9de3a1daa7fd1a42cb7431ec94fb660d269ac7aef38d18": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--leaves-a-view-behind-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 0.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
-        "status": "passed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
   "9b613eafd9ddf4fe22acca8d21c0280c44b0c6d39f34b10478b50fd697a78aef": {
    "task": "csv-dedupe",
    "run": "csv-dedupe--case-sensitive-1",
@@ -6737,134 +6462,6 @@
        {
         "name": "checks.py::test_the_input_is_untouched",
         "status": "passed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
-  "9bc21e995c6637eddde657124c3b3866f6a492be328684b2e39fbb1c8347d815": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--records-the-failed-migration-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 0.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_is_version_then_filename",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
-        "status": "failed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
-  "9bd1ccdba0ed756ac39448171713d773bb0d35900baef96cbdbb0ef92e589d17": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--records-the-failed-migration-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 0.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
-        "status": "failed"
        }
       ]
      }
@@ -6930,55 +6527,13 @@
    },
    "exit_code": null
   },
-  "9e453edd38a7d706b5d1bc9691efb577b4f71bc3f964211c898089270d068d84": {
-   "task": "csv-dedupe",
-   "run": "csv-dedupe--case-sensitive-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 0.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_header_is_kept",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_kept_rows_are_unchanged_and_in_order",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_one_row_for_each_address",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_the_first_row_for_an_address_is_the_one_kept",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_the_input_is_untouched",
-        "status": "passed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
-  "9f9a78f64512d1c2874f8ed5870d039a03c251490a29bf697f4f6dcc1a7c2ea8": {
+  "9d61dd581d351321a1e451bc978ae3cd479fbf2457e92e4d60947d89fe5fd2cb": {
    "task": "schema-migrate",
-   "run": "schema-migrate--leaves-a-view-behind-1",
+   "run": "schema-migrate--one-script-one-transaction-1",
    "result": {
     "verifier_result": {
      "rewards": {
-      "reward": 0.0
+      "reward": 1.0
      }
     },
     "exception_info": null,
@@ -7014,7 +6569,7 @@
        },
        {
         "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "failed"
+        "status": "passed"
        },
        {
         "name": "checks.py::test_the_database_is_built_from_the_seed",
@@ -7030,6 +6585,48 @@
        },
        {
         "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "9e453edd38a7d706b5d1bc9691efb577b4f71bc3f964211c898089270d068d84": {
+   "task": "csv-dedupe",
+   "run": "csv-dedupe--case-sensitive-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_header_is_kept",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_kept_rows_are_unchanged_and_in_order",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_one_row_for_each_address",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_first_row_for_an_address_is_the_one_kept",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_input_is_untouched",
         "status": "passed"
        }
       ]
@@ -7379,72 +6976,6 @@
        {
         "name": "checks.py::test_totals_are_customers_with_whole_number_sums",
         "status": "passed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
-  "a9cde0865bd963514f4479edd91d24c61896a476b98469c15275a93fe801f098": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--one-transaction-for-everything-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 0.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_is_version_then_filename",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
-        "status": "failed"
        }
       ]
      }
@@ -7862,13 +7393,13 @@
    },
    "exit_code": null
   },
-  "b7890da7cc28ce2d0664fc32243387aae2e4371b343f54972833b77f30d12776": {
+  "b69c8a8c5dc471abdceb0753b13fc9b87ed78b9aec0697acd8745a711f090572": {
    "task": "schema-migrate",
-   "run": "schema-migrate--script-outside-the-transaction-1",
+   "run": "schema-migrate--column-names-quoted-1",
    "result": {
     "verifier_result": {
      "rewards": {
-      "reward": 0.0
+      "reward": 1.0
      }
     },
     "exception_info": null,
@@ -7880,11 +7411,11 @@
       "tests": [
        {
         "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "failed"
+        "status": "passed"
        },
        {
         "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "failed"
+        "status": "passed"
        },
        {
         "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
@@ -7963,6 +7494,68 @@
        {
         "name": "checks.py::test_the_input_is_untouched",
         "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "b7bfc38718c7fbe8d05e72dade318f6fd2577d7e6b26892093d58e30930d317b": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--file-name-order-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
+        "status": "failed"
        }
       ]
      }
@@ -8173,6 +7766,21 @@
      }
     }
    },
+   "exit_code": null
+  },
+  "bb7f9e98026ab0807282ab12dea4eb946ce9939c428eb6332448b8981c08f999": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--reference-2",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {},
    "exit_code": null
   },
   "bc881f0f9f43f72c382483b59948afd5742aa6566bceb8c9981e8af13ce31f18": {
@@ -8483,6 +8091,72 @@
    },
    "exit_code": null
   },
+  "c7a2934a137a795afd70ec52312e1a652d941dfc51775056ab5c0939f7e9ac00": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--file-name-order-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_is_version_then_filename",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
+        "status": "failed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
   "c8168765d896cf130c6bbfe784d0d46eeb9fa723826fbb1152f397b4b10bd07e": {
    "task": "event-rollup",
    "run": "event-rollup--delete-is-final-1",
@@ -8549,13 +8223,13 @@
    },
    "exit_code": null
   },
-  "cd7fd00be07f65b6e2a59ccf105153d3f1cc9b090241ca38c0b101e700964a93": {
+  "cb2f5ed6f58544503812e216e03d26ce2ef44dd149e6804197f24c2023045d86": {
    "task": "schema-migrate",
-   "run": "schema-migrate--comments-in-statements-1",
+   "run": "schema-migrate--one-transaction-for-everything-1",
    "result": {
     "verifier_result": {
      "rewards": {
-      "reward": 1.0
+      "reward": 0.0
      }
     },
     "exception_info": null,
@@ -8567,23 +8241,23 @@
       "tests": [
        {
         "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "passed"
+        "status": "failed"
        },
        {
         "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "passed"
+        "status": "failed"
        },
        {
         "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "passed"
+        "status": "failed"
        },
        {
         "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "passed"
+        "status": "failed"
        },
        {
         "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "passed"
+        "status": "failed"
        },
        {
         "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
@@ -8603,7 +8277,7 @@
        },
        {
         "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
-        "status": "passed"
+        "status": "failed"
        }
       ]
      }
@@ -9285,6 +8959,138 @@
    },
    "exit_code": null
   },
+  "d6e34960071f21db5a2660e628b77ffd4faacbcb0950fb5463d4c66b1a706ba8": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--comments-in-statements-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_is_version_then_filename",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "d713b825bb68af642d4f72fe378e539b79fda2232508c314dbc60ddb632a7fba": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--leaves-a-view-behind-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_is_version_then_filename",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
   "d7d675d8ec2f27c1f378f951fe02153b1151e1ff9cbadd659ffb0c7552375d40": {
    "task": "checkpoint-resume",
    "run": "checkpoint-resume--renames-the-half-written-file-1",
@@ -9435,6 +9241,134 @@
        },
        {
         "name": "checks.py::test_the_journal_is_untouched",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "d9492ad2f0e2c1a389b5055ed2de7e8e096682a365271a99b69b0fd34adf7241": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--summary-without-the-skipped-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_is_version_then_filename",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "db89057dde0211a0e4d28f40fb81314776ae2fac71b99a063c67e01d4cb39319": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--reference-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
         "status": "passed"
        }
       ]
@@ -9803,6 +9737,68 @@
    },
    "exit_code": null
   },
+  "e4d70a3d834ae6ef5016e228d0571ce53bdf909b608a43641596f6de9217176c": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--one-script-one-transaction-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
   "e4f08bf41eef8cc2394c5cba0bd3bd79d5698908099c3ea92a7a2c3509f18fde": {
    "task": "event-rollup",
    "run": "event-rollup--newest-first-one-line-1",
@@ -9919,6 +9915,68 @@
        },
        {
         "name": "checks.py::test_what_only_the_override_sets_is_kept",
+        "status": "passed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
+  "e8e0b31b0115e948dfec808ff2ca3db4609ab7f8c1c6c395f84b1413c9204055": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--comments-in-statements-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 1.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
         "status": "passed"
        }
       ]
@@ -10125,68 +10183,6 @@
        },
        {
         "name": "checks.py::test_totals_are_customers_with_whole_number_sums",
-        "status": "passed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
-  "ed57aa6fa493948cb680aeed9b1704ddda73ac61b3d8fee9a8aa1c3747ad0318": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--column-names-quoted-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 1.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
         "status": "passed"
        }
       ]
@@ -10573,6 +10569,72 @@
    },
    "exit_code": null
   },
+  "f636297edee8b81297b2a57fbfe1df99d08f90fb2c45604900964b9fbb615a63": {
+   "task": "schema-migrate",
+   "run": "schema-migrate--splits-on-every-semicolon-1",
+   "result": {
+    "verifier_result": {
+     "rewards": {
+      "reward": 0.0
+     }
+    },
+    "exception_info": null,
+    "reward_valid": true
+   },
+   "reports": {
+    "ctrf.json": {
+     "results": {
+      "tests": [
+       {
+        "name": "checks.py::test_a_failed_migration_changes_no_row",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_database_is_built_from_the_seed",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
+        "status": "failed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_is_version_then_filename",
+        "status": "passed"
+       },
+       {
+        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
+        "status": "failed"
+       }
+      ]
+     }
+    }
+   },
+   "exit_code": null
+  },
   "f6592e62b9a8f11159cac6ad2bfcad58779873b4c78b2f3042c3d65cced2275b": {
    "task": "csv-dedupe",
    "run": "csv-dedupe--awk-no-final-newline-1",
@@ -10657,9 +10719,9 @@
    },
    "exit_code": null
   },
-  "fd7b24945aba24aeced8530874ca15de5dda43035cb3e90af23293dd312f1a4e": {
+  "fc3193c6468823e1035be39a6af3f94727d2d707670cb20a26cad9150c61cd6c": {
    "task": "schema-migrate",
-   "run": "schema-migrate--file-name-order-1",
+   "run": "schema-migrate--script-outside-the-transaction-1",
    "result": {
     "verifier_result": {
      "rewards": {
@@ -10683,15 +10745,15 @@
        },
        {
         "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "failed"
+        "status": "passed"
        },
        {
         "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "failed"
+        "status": "passed"
        },
        {
         "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "failed"
+        "status": "passed"
        },
        {
         "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
@@ -10707,7 +10769,7 @@
        },
        {
         "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "failed"
+        "status": "passed"
        },
        {
         "name": "checks.py::test_the_version_table_is_version_then_filename",
@@ -10715,7 +10777,7 @@
        },
        {
         "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
-        "status": "failed"
+        "status": "passed"
        }
       ]
      }
@@ -10828,68 +10890,6 @@
        {
         "name": "checks.py::test_the_journal_is_untouched",
         "status": "passed"
-       }
-      ]
-     }
-    }
-   },
-   "exit_code": null
-  },
-  "fe9acd0f4b02bdcce79fa3fa29358b770c3aebf3deb01f96f314eb017d5545a8": {
-   "task": "schema-migrate",
-   "run": "schema-migrate--file-name-order-1",
-   "result": {
-    "verifier_result": {
-     "rewards": {
-      "reward": 0.0
-     }
-    },
-    "exception_info": null,
-    "reward_valid": true
-   },
-   "reports": {
-    "ctrf.json": {
-     "results": {
-      "tests": [
-       {
-        "name": "checks.py::test_a_failed_migration_changes_no_row",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_a_failed_migration_leaves_no_table_or_index",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_a_semicolon_inside_a_text_value_ends_nothing",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_every_statement_of_an_applied_migration_took_effect",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_migrations_are_applied_in_the_order_of_their_numbers",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_no_migration_after_the_failed_one_is_applied",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_holds_no_view_and_no_trigger",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_database_is_built_from_the_seed",
-        "status": "passed"
-       },
-       {
-        "name": "checks.py::test_the_summary_gives_every_migration_its_status",
-        "status": "failed"
-       },
-       {
-        "name": "checks.py::test_the_version_table_lists_exactly_the_applied_migrations",
-        "status": "failed"
        }
       ]
      }

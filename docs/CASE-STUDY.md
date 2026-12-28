@@ -259,6 +259,8 @@ uv run gradelock compare src/gradelock/examples/cases --taskset src/gradelock/ex
 
 **What it still rejects.** A statement that says the same thing with other words: `PRIMARY KEY (id)` as a table constraint where the seed wrote it on the column, or `INT` for `INTEGER`. A solution has no reason to write these, since it is told to run the given statements, and a grader that accepted them would need to compare meaning, which this one does not claim to do.
 
+**A second review then found a gap in the corrected grader, older than this change.** It left every table named `sqlite_*` out of the comparison, so a database with the solution's own rows in `sqlite_sequence`, or with the statistics tables `ANALYZE` makes, got full marks although the instruction says "nothing else". Only `sqlite_autoindex_*` is passed over now, and `sqlite_sequence` only when its rows are about the solution's own version table. Two tests hold the grader and the model to it; neither has a case of its own.
+
 ## Run it again
 
 ```bash
