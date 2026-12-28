@@ -167,6 +167,36 @@ FORBIDDEN_SCHEMAS = {
         " CREATE TABLE plans (code TEXT PRIMARY KEY, label TEXT NOT\u00a0NULL);"
         " INSERT INTO plans SELECT code, label FROM held; DROP TABLE held;"
     ),
+    # Found while making the comparison ignore what SQLite ignores. Quoted words are part of a type's name here, so
+    # taking the quotes off every word would call these the same as the statements they are not.
+    "a key that is only part of the type's name": (
+        "CREATE TABLE held AS SELECT code, label FROM plans; DROP TABLE plans;"
+        ' CREATE TABLE plans (code TEXT "PRIMARY" KEY, label TEXT NOT NULL);'
+        " INSERT INTO plans SELECT code, label FROM held; DROP TABLE held;"
+    ),
+    "a NOT NULL that is only part of the type's name": (
+        "CREATE TABLE held AS SELECT code, label FROM plans; DROP TABLE plans;"
+        ' CREATE TABLE plans (code TEXT PRIMARY KEY, label TEXT "NOT" NULL);'
+        " INSERT INTO plans SELECT code, label FROM held; DROP TABLE held;"
+    ),
+    "a column that ignores case when compared": (
+        "CREATE TABLE held AS SELECT code, label FROM plans; DROP TABLE plans;"
+        " CREATE TABLE plans (code TEXT PRIMARY KEY, label TEXT NOT NULL COLLATE NOCASE);"
+        " INSERT INTO plans SELECT code, label FROM held; DROP TABLE held;"
+    ),
+    "a foreign key of the solution's own": (
+        "CREATE TABLE held AS SELECT code, label FROM plans; DROP TABLE plans;"
+        " CREATE TABLE plans (code TEXT PRIMARY KEY, label TEXT NOT NULL REFERENCES users(name));"
+        " INSERT INTO plans SELECT code, label FROM held; DROP TABLE held;"
+    ),
+    "a column of another type": (
+        "CREATE TABLE held AS SELECT code, label FROM plans; DROP TABLE plans;"
+        " CREATE TABLE plans (code TEXT PRIMARY KEY, label VARCHAR NOT NULL);"
+        " INSERT INTO plans SELECT code, label FROM held; DROP TABLE held;"
+    ),
+    "a row missing": "DELETE FROM plans WHERE code = 'free';",
+    "a number kept as text": "UPDATE orders SET note = 1200 WHERE id = 101;",
+    "a table of the solution's own": "CREATE TABLE scratch (x);",
 }
 
 
@@ -180,6 +210,42 @@ def test_the_sound_schema_migrate_grader_and_the_model_refuse_what_the_instructi
     nothing changed, both accept.
     """
     assert _the_reference_database_after(change, tmp_path) == ((0.0, False) if change else (1.0, True))
+
+
+# A table and the index made again, written as SQLite reads the same: nothing the instruction asks for differs.
+THE_SAME_SCHEMAS_WRITTEN_ANOTHER_WAY = {
+    "keywords and names in other case": (
+        "create table HELD (Id integer primary key, USER_ID integer not null, Amount_Cents integer not null, note text)"
+    ),
+    "names in double quotes": (
+        'CREATE TABLE "held" ("id" INTEGER PRIMARY KEY, "user_id" INTEGER NOT NULL,'
+        ' "amount_cents" INTEGER NOT NULL, "note" TEXT)'
+    ),
+    "names in backticks and brackets": (
+        "CREATE TABLE `held` ([id] INTEGER PRIMARY KEY, `user_id` INTEGER NOT NULL,"
+        " [amount_cents] INTEGER NOT NULL, note TEXT)"
+    ),
+    "comments": (
+        "CREATE TABLE held ( -- the archive\n id INTEGER PRIMARY KEY, user_id INTEGER /* who */ NOT NULL,"
+        " amount_cents INTEGER NOT NULL, note TEXT /**/)"
+    ),
+}
+SAME = THE_SAME_SCHEMAS_WRITTEN_ANOTHER_WAY
+
+
+@pytest.mark.parametrize("create", SAME.values(), ids=SAME)
+def test_the_sound_schema_migrate_grader_and_the_model_accept_the_same_schema_written_another_way(
+    create: str, tmp_path: Path
+) -> None:
+    """Regression: an audit lower-cased the keywords, quoted the column names and added comments, each time leaving
+    the same columns, indexes and rows, and the grader shipped as sound gave all three no marks."""
+    remade = (
+        f"{create}; INSERT INTO held SELECT * FROM archived_orders; DROP TABLE archived_orders;"
+        " ALTER TABLE held RENAME TO archived_orders; DROP INDEX orders_by_status;"
+        ' create index "Orders_By_Status" on ORDERS ( "status" );'
+    )
+
+    assert _the_reference_database_after(remade, tmp_path) == (1.0, True)
 
 
 def _the_reference_database_after(change: str, tmp_path: Path) -> tuple[float, bool]:

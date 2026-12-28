@@ -11,6 +11,10 @@ What changed in each version, for someone who already uses Gradelock. Entries ma
   `inconsistent_evidence`, exit 2.
 - **changed** `required_pass` and `required_run` on such a name need every parameter set the
   reference solution ran. A set that was missing or skipped used to be hidden by the others.
+- **changed** The example task `schema-migrate`'s graders no longer reject a correct answer for how
+  its statements are written: keywords or names in another case, quoted names, comments. Each
+  table and index is still compared whole, as the words SQLite reads, and now with what SQLite
+  says it made of it. Three such answers are new cases; the corpus has 49.
 
 ## 0.3.0 (28 Dec 2026)
 

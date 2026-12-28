@@ -1,0 +1,21 @@
+schema_version = 2
+validity = "valid"
+requirement = "The finished database holds exactly what the seed and the applied migrations make. The instruction says nothing about how the statements that make it are written."
+justification = "It runs the reference solution's steps, with every CREATE and ALTER statement that quotes no text turned into lower case first. SQLite reads keywords and names in either case, so the tables, columns, indexes and rows are the same."
+
+[task]
+instruction_sha256 = "064722b0dbff497d3903c97870b313f2b001c04a3745038a72bc054ee97278f8"
+environment_sha256 = "7d148543bd7eba2a220c86571df662b2cc4b180ff11ce04e67bb19f6ac099be6"
+
+[context]
+agent_timeout_sec = "180.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-28"
+content_sha256 = "9c0f9e50709600dbeda0e2bf99311893c3ecda57d33d0abc31904007565e7984"
+notes = "Written after an audit of 0.3.0 showed the grader refusing this kind of rewrite. Nobody had to judge this claim."
