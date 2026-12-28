@@ -1258,3 +1258,4 @@ def test_no_comparison_with_the_base_is_started_when_the_head_used_up_the_time(
     assert (outcome(tmp_path)["base_results"], outcome(tmp_path)["comparison"]) == (None, None)
     assert not list((tmp_path / "out" / "base").glob("*/results.json"))  # before: a second replay was started
     assert "no time is left" in capsys.readouterr().out
+    assert "no time is left" in (tmp_path / "summary").read_text()  # where a reader of `comparison: null` looks

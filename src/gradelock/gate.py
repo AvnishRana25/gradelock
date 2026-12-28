@@ -63,6 +63,7 @@ RUN_OPTIONS = (
 
 NOT_RELEVANT = "Gradelock gate: no task and no case differs from the base commit, so nothing was replayed."
 STOPPED = "Gradelock gate: stopped with exit code 2 before a replay gave a verdict. The log of this step says why."
+NO_TIME_LEFT = "no time is left of --max-seconds for the comparison with the base, so it was not made"
 # What the job summary is told about the baseline. `{label}` is made here from a digest, never taken from a label.
 BASELINE_NOTES = {
     BASE: "This pull request changes the inventory of cases, and is checked against the base branch's. Adding a "
@@ -479,7 +480,8 @@ def _compared(
     stopped during the second, before gate.json is written.
     """
     if left is not None and left <= 0:
-        print("gate: no time is left of --max-seconds for the comparison with the base, so it was not made")
+        print(f"gate: {NO_TIME_LEFT}")
+        append(args.summary, NO_TIME_LEFT, replay.EXIT_OK)  # a report: it changes no exit code, written or not
         return None, None
     print(f"\nbase: the graders at {base}")
     _, base_results, interrupted = _replayed(args, "base", ref=base, **({} if left is None else {"max_seconds": left}))
