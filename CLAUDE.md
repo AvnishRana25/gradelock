@@ -5,49 +5,56 @@ solutions a person has judged right or wrong through Harbor, the official Termin
 harness, and fails when a grader gets a reviewed case wrong. A grader is the test script
 that decides whether an AI agent solved a benchmark task.
 
-- Formats and rules: [docs/REFERENCE.md](docs/REFERENCE.md)
+- Formats and rules: [docs/REFERENCE.md](docs/REFERENCE.md); checks in CI and `gradelock gate`:
+  [docs/CI.md](docs/CI.md); the results file and `compare`: [docs/RECORDS.md](docs/RECORDS.md)
+- Measured evidence: [docs/BENCHMARK.md](docs/BENCHMARK.md), [docs/CASE-STUDY.md](docs/CASE-STUDY.md)
 - Plan, design, evidence and milestones: [docs/PLAN.md](docs/PLAN.md)
 - Similar tools, sources, what is unproven: [docs/RESEARCH.md](docs/RESEARCH.md)
 - Private business notes (git-ignored, never publish): `docs/BUSINESS.md`
 
-## Status (26 Dec 2026, version 0.2.0, not released)
+## Status (28 Dec 2026, version 0.3.0, local only, not released)
 
-- **0.2.0 is on `main`.** It was pushed as pull request 2 (branch `v0.2.0`) and merged
-  as `4bdc5c8` on 26 Dec 2026, both at the owner's word. Not tagged, not published.
-  0.1.0 is `d5c9695`. What changed: [CHANGELOG.md](CHANGELOG.md). What was
-  and was not verified: [docs/RELEASE-0.2.0.md](docs/RELEASE-0.2.0.md).
-- **Working:** `replay`, `compare`, `cases {new,review,list,lock,resolve,revalidate,import-kernelmind}`,
-  `export` and `demo`. New in 0.2.0: a case can name the tests that must show its verdict
-  (`[expectation]`); test reports are read strictly; `compare` refuses what it cannot
-  vouch for (`compare --ci`); a known defect is closed only on evidence about the case as
-  it is now; a task's run settings are watched apart from the review (`[context]`,
-  `--require-context`, `cases revalidate`). The rules are in [docs/REFERENCE.md](docs/REFERENCE.md).
-- **Synthetic evidence:** three original example tasks in `src/gradelock/examples/`, and
-  seven graders for `csv-dedupe` (four for the other two). `gradelock demo` plays 51
-  recorded Harbor trials back without Docker: thirteen scenarios.
-- **Real evidence, all from 0.1.0:** five Terminal-Bench 2.1 tasks and sixteen draft
-  cases: six drafted here (`.gradelock/cases/`) and ten of KernelMind's published
-  scripts, imported (`.gradelock/imported/kernelmind/`). All are `proposed`: no person
-  has reviewed one, so none is enforced. Thirteen scripts claimed invalid get full marks
-  at the pinned commit, after six open upstream reports; none is a new finding. No real
-  task has been replayed with 0.2.0.
-- **Two holes in 0.1.0 are fixed in 0.2.0.** The example
-  workflow installed Gradelock with `uv` inside the pull request's checkout (a `uv.toml`
-  there could replace it), and Gradelock started Harbor in the folder it was run in
-  (Harbor loads a `.env.local` from it). Five AI review passes each found defects; the
-  last fixes (`c27daab`) are tested and not reviewed again.
-- **CI:** `.github/workflows/ci.yml` ran on GitHub for 0.1.0 (pull request 1) and for
-  0.2.0 (pull request 2 at `40e6a8c`, and `main` at `4bdc5c8`, on 26 Dec 2026). Both
-  jobs passed each time.
-- **Not yet run:** the example workflow (`docs/examples/grader-check.yml`) on GitHub.
-  `tests/test_workflow.py` runs its shell scripts locally; that is a simulation and is
-  always described as one.
+- **0.3.0 is on the local branch `v0.3.0`, not pushed.** It was written on 27 and 28 Dec 2026 after an
+  outside audit of 0.2.0 (`43ad38f`, which is `main`). Pushing it, a pull request and a merge are
+  the owner's to decide. What changed: [CHANGELOG.md](CHANGELOG.md). What was and was not
+  verified, with the numbers: [docs/RELEASE.md](docs/RELEASE.md).
+- **Working:** `replay`, `compare`, `gate`, `cases {new,review,list,lock,resolve,revalidate,import-kernelmind}`,
+  `export` and `demo`. New in 0.3.0: an evidence policy (full marks need a test report unless
+  `--allow-reward-only`; a recording is never a verdict unless `--simulation`); a trial that hangs
+  is stopped at a deadline with everything it started; `gradelock gate`, a pull request's whole
+  check in one command, and `action.yml` around it (`--allow-incomplete-reports` for graders that
+  stop at their first failed test).
+- **Synthetic evidence:** six original example tasks in `src/gradelock/examples/`, 46 cases and 28
+  graders, with every expected result written by hand in `examples/expected/`. `gradelock demo`
+  plays recorded Harbor trials back without Docker: sixteen scenarios. Three passes of real Harbor
+  trials over all of it are counted in [docs/BENCHMARK.md](docs/BENCHMARK.md) from the records in
+  `benchmarks/records/`. All of it was written by an AI assistant; no person has reviewed it.
+- **Two example graders shipped as sound were not.** The audit of 0.2.0 found that the
+  `ledger-replay` grader gave full marks to an answer with a made-up account; it is kept as
+  `graders/ledger-replay/former.py`. An AI audit of this branch then found the same kind of gap
+  in `schema-migrate`, a task written after that fix, and AI code reviews found the first two
+  corrections of it wrong. Both are written up in [docs/CASE-STUDY.md](docs/CASE-STUDY.md).
+  Each was found by reading or by trying answers by hand; Gradelock found neither.
+- **Real evidence, all from 0.1.0:** five Terminal-Bench 2.1 tasks and sixteen draft cases: six
+  drafted here (`.gradelock/cases/`) and ten of KernelMind's published scripts, imported
+  (`.gradelock/imported/kernelmind/`). All are `proposed`: no person has reviewed one, so none is
+  enforced. Thirteen scripts claimed invalid get full marks at the pinned commit, after six open
+  upstream reports; none is a new finding. No real task has been replayed with 0.2.0 or 0.3.0.
+- **The gate was attacked by an AI security review in five passes, and its fixes read by an AI
+  code review.** All but the last pass found a way through. Those are fixed and tested. Four
+  limits are open and listed in
+  [docs/CI.md](docs/CI.md#what-the-gate-relies-on-and-what-it-does-not-catch). No person has reviewed it.
+- **CI:** `.github/workflows/ci.yml` last ran on GitHub for 0.2.0. 0.3.0 has not been pushed, so
+  its CI has not run, and nothing in it has run on Linux.
+- **Not yet run:** `action.yml` and the example workflows (`docs/examples/grader-check*.yml`) on
+  GitHub. `tests/test_workflow.py` runs their shell locally; that is a simulation and is always
+  described as one.
 - **Experimental and frozen:** `gradelock discover` (step removal). Measured on 6 tasks:
   69 shortened solutions, none judged a grader defect (an AI reading no person has checked).
   Spend no more time on it.
-- **Next:** the owner reviews the six cases (`.gradelock/REVIEW-QUEUE.md`), then writes
-  the upstream comment by hand: Terminal-Bench's contribution guide asks that comments be
-  written by a person. See "Upstream route" in the plan.
+- **Next:** the owner decides whether to push `v0.3.0`; reviews the six cases
+  (`.gradelock/REVIEW-QUEUE.md`); then writes the upstream comment by hand: Terminal-Bench's
+  contribution guide asks that comments be written by a person. See "Upstream route" in the plan.
 - Public on GitHub under the MIT licence since 25 Dec 2026. Nothing has been posted to
   any upstream project. Cases, run logs and benchmark files are not in the repository.
 - Open decisions are listed under "Decisions waiting on the owner" in the plan.
@@ -56,11 +63,11 @@ that decides whether an AI agent solved a benchmark task.
 
 ```bash
 uv sync                                    # install
-uv run gradelock demo                      # thirteen scenarios from recorded trials, no Docker, a few seconds
+uv run gradelock demo                      # sixteen scenarios from recorded trials, no Docker
 uv run gradelock demo --brief              # the same, without the reports
-uv run gradelock demo --docker             # nine of them through real Harbor, one example task
+uv run gradelock demo --docker             # nine of them through real Harbor, on csv-dedupe
 uv run pytest -m "not docker"              # fast tests, the example workflow's scripts among them
-uv run pytest -m docker                    # two tests that drive real Harbor (skipped when Docker is down)
+uv run pytest -m docker                    # four tests that drive real Harbor (skipped when Docker is down)
 GRADELOCK_REQUIRE_DOCKER=1 uv run pytest -m docker   # the same, and an error if Docker is down
 uv run pytest -m "not docker" --cov=gradelock --cov-branch --cov-report=term-missing
 uv run ruff check . && uv run ruff format --check .
@@ -87,9 +94,15 @@ uv run gradelock cases lock .gradelock/cases --check
 # The owner runs this, not an assistant: it writes a person's name into each case file.
 uv run gradelock cases revalidate .gradelock/cases --taskset .gradelock/tasksets/terminal-bench-2-1 --by "Owner's Name"
 
-# Record new Harbor trials for the offline demo, after changing an example task.
+# A pull request's whole check, as the action runs it (in a checkout of the pull request)
+uv run gradelock gate cases --taskset . --base "$BASE_SHA" --build --labels-json "$PR_LABELS"
+
+# Record new Harbor trials for the offline demo, after changing an example task: one task at a time.
 # Run it with the machine quiet: a trial that hits Harbor's time limit is left out, and its scenario fails.
-uv run gradelock demo --docker --task csv-dedupe --task ini-merge --task ledger-replay --record
+uv run gradelock demo --docker --task csv-dedupe --record
+
+# The benchmark's tables, counted again from benchmarks/records/ (no Docker)
+uv run python benchmarks/summarize.py
 ```
 
 Exit codes: 0 nothing wrong and every requirement met, 1 a confirmed wrong verdict on an
@@ -104,6 +117,9 @@ determined or a requirement was not met. On a slow network add
 - `src/gradelock/expectation.py`: whether the tests a case names showed its verdict
 - `src/gradelock/context.py`: a task's run settings, kept apart from what a review signed
 - `src/gradelock/harbor.py`: runs one solution under Harbor and decides whether the result can be believed
+- `src/gradelock/evidence.py`: the evidence policy of a run
+- `src/gradelock/process.py`, `leftovers.py`: a child process with a deadline, stopped with everything it
+  started; the containers a stopped trial left, and only those
 - `src/gradelock/replay.py`: the control run, reruns, outcomes, statuses and exit codes
 - `src/gradelock/policy.py`: what a run must have protected before it may pass; the baseline
 - `src/gradelock/records.py`: which results files can be read, and whether one agrees with itself
@@ -113,13 +129,18 @@ determined or a requirement was not met. On a slow network add
 - `src/gradelock/report.py`: the terminal table and the Markdown summary
 - `src/gradelock/importers.py`: drafts cases from KernelMind's folder layout
 - `src/gradelock/demo.py`, `playback.py`: the demo, and the stand-in that plays recorded trials back
-- `src/gradelock/examples/`: three original example tasks, their graders, cases and recordings
+- `src/gradelock/examples/`: six original example tasks, their graders, cases, expected results and recordings
 - `src/gradelock/discover.py`: the experimental step-removal probe
+- `src/gradelock/gate.py`: `gradelock gate`, a pull request's whole check
 - `src/gradelock/cli.py`, `cli_replay.py`, `cli_cases.py`, `cli_common.py`: the `gradelock` command
-- `tests/`: unit tests on a tiny hand-written task, two tests that drive real Harbor, and
-  `test_workflow.py`, which runs the example workflow's scripts in a temporary repository
-- `.github/workflows/ci.yml`: this repository's checks; `docs/examples/grader-check.yml`: a workflow for a benchmark repository
-- `CHANGELOG.md`, `docs/MIGRATION.md`, `docs/INSTALL.md`, `docs/RELEASE-0.2.0.md`, `CONTRIBUTING.md`
+- `action.yml`: a composite action around `gradelock gate` (not run on GitHub)
+- `benchmarks/`: `summarize.py`, the exported records of three passes of real trials, and the tables counted from them
+- `tests/`: unit tests on a tiny hand-written task, four tests that drive real Harbor,
+  `tests/models/` (a second implementation of each example task, to check each case's claim), and
+  `test_workflow.py`, which runs the example workflows' scripts in a temporary repository
+- `.github/workflows/ci.yml`: this repository's checks; `docs/examples/grader-check.yml` and
+  `grader-check-advanced.yml`: workflows for a benchmark repository
+- `CHANGELOG.md`, `docs/MIGRATION.md`, `docs/INSTALL.md`, `docs/RELEASE.md`, `CONTRIBUTING.md`
 - `.gradelock/`: git-ignored working data: task-set checkout, cases, imported cases, a
   checkout of KernelMind (`sources/`), run results, redacted exports, logs, the owner's
   review queue, and the retired first runner (`retired/`)

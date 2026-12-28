@@ -111,8 +111,12 @@ DOCUMENTS = (
     "CLAUDE.md",
     "CONTRIBUTING.md",
     "docs/REFERENCE.md",
+    "docs/CI.md",
+    "docs/RECORDS.md",
     "docs/INSTALL.md",
     "docs/MIGRATION.md",
+    "docs/CASE-STUDY.md",
+    "docs/BENCHMARK.md",
     "docs/examples/DEMONSTRATION.md",
 )
 CODE_BLOCK = re.compile(r"^```bash\n(.*?)^```", re.MULTILINE | re.DOTALL)
@@ -145,6 +149,45 @@ def test_every_documented_command_is_one_the_program_accepts(capsys: pytest.Capt
                 refused.append(f"{where}\n    {capsys.readouterr().err.strip().splitlines()[-1]}")
 
     assert not refused, "\n".join(refused)
+
+
+LINK = re.compile(r"\]\(([^)\s]+)\)")
+PUBLISHED = ("README.md", "CHANGELOG.md", "CONTRIBUTING.md", "src/gradelock/examples/README.md")
+
+
+def headings(document: Path) -> set[str]:
+    """The anchors GitHub gives a document's headings: lower case, punctuation dropped, spaces as dashes."""
+    lines = [line for line in CODE_BLOCK.sub("", document.read_text()).splitlines() if line.startswith("#")]
+    return {re.sub(r"[^a-z0-9 _-]", "", line.lstrip("#").strip().lower()).replace(" ", "-") for line in lines}
+
+
+def test_every_link_between_the_documents_names_a_file_and_a_heading_that_are_there() -> None:
+    """A document that was split or renamed leaves links behind. The private notes are not published or checked."""
+    documents = [ROOT / name for name in PUBLISHED] + sorted((ROOT / "docs").rglob("*.md"))
+    broken = []
+    for document in documents:
+        if document.name == "BUSINESS.md":
+            continue
+        for link in LINK.findall(document.read_text()):
+            target, _, anchor = link.partition("#")
+            if re.match(r"[a-z]+:", target):  # another site
+                continue
+            file = (document.parent / target).resolve() if target else document
+            if not file.exists() or (anchor and file.suffix == ".md" and anchor not in headings(file)):
+                broken.append(f"{document.relative_to(ROOT)}: {link}")
+
+    assert not broken, "\n".join(broken)
+
+
+def test_no_document_holds_a_placeholder_where_a_measured_number_belongs() -> None:
+    """The documents' numbers are filled in from the benchmark's records. A marker left behind was never filled."""
+    documents = [ROOT / name for name in PUBLISHED] + sorted((ROOT / "docs").rglob("*.md"))
+
+    unfilled = [
+        str(file.relative_to(ROOT)) for file in documents if file.name != "BUSINESS.md" and "@@" in file.read_text()
+    ]
+
+    assert not unfilled
 
 
 def test_the_version_is_printed(capsys: pytest.CaptureFixture[str]) -> None:

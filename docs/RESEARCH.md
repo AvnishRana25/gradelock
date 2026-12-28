@@ -179,13 +179,14 @@ solution.** Each needs a different wrong solution. Measured on 6 tasks; see the 
 - That anyone would pay for this, or adopt it. There is no evidence either way.
 - That maintainers want cases kept outside the task folder.
 - That the replay engine works widely. Five real tasks have cases, sixteen drafts in all
-  and ten of them KernelMind's scripts, from one benchmark, plus three synthetic example
-  tasks written for this repository.
+  and ten of them KernelMind's scripts, from one benchmark, run with 0.1.0 only, plus six
+  synthetic example tasks written for this repository ([BENCHMARK.md](BENCHMARK.md)).
 - That the check works where it matters: no case has been reviewed, so on a real task
   nothing has yet been enforced, and no merged grader change has been shown flipping a case.
-- That the example workflow for a benchmark repository works. It has not run on GitHub.
-  This repository's own CI has run once and passed, with real Harbor on a Linux runner
-  for the three example tasks; no real benchmark task has been replayed on Linux.
+- That the example workflow for a benchmark repository, or the action it calls, works.
+  Neither has run on GitHub. This repository's own CI has run for 0.1.0 and 0.2.0 and
+  passed, with real Harbor on a Linux runner for the example tasks of that time; no real
+  benchmark task has been replayed on Linux.
 - That the KernelMind importer's drafts are worth reviewing: none has its requirement written.
 - That a person can review a case quickly. No review has been timed; every case here is an AI-assisted draft.
 - That results on a locally built ARM image match the published AMD64 image for these cases.
