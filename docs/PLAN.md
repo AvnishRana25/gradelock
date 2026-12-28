@@ -30,7 +30,7 @@ do that better (see [RESEARCH.md](RESEARCH.md)). It is also a public portfolio p
 
 | Job | Place in version 1 | State |
 |---|---|---|
-| Stop a confirmed defect from coming back | The product | Run on five tasks. Enforced on none: no person has reviewed a case |
+| Stop a confirmed defect from coming back | The product | Run on five tasks. Five cases reviewed by the owner, one of them enforced |
 | Reproduce a documented defect | How a case is born | Six open reports tried. Thirteen scripts claimed invalid get full marks; one published script no longer shows its flaw on 2.1 |
 | Discover unknown defects | A separate, measured experiment | Measured below: nothing found. Frozen |
 
@@ -71,12 +71,12 @@ review passes: no person has reviewed this code.
 ### Real tasks: Terminal-Bench 2.1 at the pinned commit `12b7565`
 
 Measured on 25 Dec 2026 in two AI-assisted sessions, and counted again on 26 Dec 2026 from the
-files on disk. No real task was replayed with 0.2.0, and none on Linux. Nothing here is a newly
-discovered defect. Issues were searched before each claim.
+files on disk. What was replayed with 0.3.0 is [below](#reviewed-by-the-owner-and-replayed-with-030).
+Nothing here is a newly discovered defect. Issues were searched before each claim.
 
 | Measured | Result |
 |---|---|
-| Tasks and draft cases | five tasks; sixteen cases replayed, six drafted here with AI assistance and ten of KernelMind's published scripts, imported. All 27 case files are `proposed`: no person has reviewed one, so none is enforced |
+| Tasks and draft cases | five tasks; sixteen cases replayed, six drafted here with AI assistance and ten of KernelMind's published scripts, imported. All 27 case files were `proposed` then |
 | Scripts claimed invalid, given full marks | thirteen, from six open reports. Drafted: three for `configure-git-webserver` (terminal-bench-2-1 #133, terminal-bench-2 #95), one for `db-wal-recovery` (terminal-bench-2 #96). Imported, nine (terminal-bench-2): 2 of 2 for `git-leak-recovery` (#93), 4 of 4 for `openssl-selfsigned-cert` (#101), 2 of 2 for `regex-log` (#92), 1 of 1 for `db-wal-recovery` (#96) |
 | KernelMind's cases, imported | `gradelock cases import-kernelmind`, run on KernelMind's checkout at commit `48a61a5`, imported 21 of its 22 solutions as `proposed` cases, none with a requirement written. The ten on tasks small enough for this machine were replayed: 16 Harbor runs, 728 seconds. The other 11 were not run |
 | The tenth imported script | rejected, in 2 of 2 runs: for `configure-git-webserver` (terminal-bench-2 #95). It makes an account called `git`, and the 2.1 instruction and grader use `user`. A stored case went out of date when its task changed: not a grader defect, and not a finding against KernelMind |
@@ -101,8 +101,36 @@ pinned commit and 10 with the fix, and exited 0: nothing got worse. Each rejecti
 - A simulated revert, in the first session, on code since rewritten: with the three invalid
   drafts force-enforced (`--enforce-all`, which sets the review requirement aside), the
   proposed fix gives exit code 0 and the current grader 3 FAIL, each seen twice, and exit
-  code 1. Under the default rules nothing here exits 1, because no case is reviewed. No grader
+  code 1. Under the default rules nothing here exited 1, because no case was reviewed. No grader
   change that was merged upstream has been shown flipping a case.
+
+### Reviewed by the owner, and replayed with 0.3.0
+
+On 28 Dec 2026 the owner reviewed five of the six cases drafted here, against the task's
+instruction, and signed each one. The sixth, `alt-home-not-under-home`, was left `proposed` on
+purpose: both graders reject it, and nobody has reported that upstream.
+
+| Case | Claim signed | Now |
+|---|---|---|
+| `alt-python-webserver` | valid | enforced |
+| `static-page-only`, `no-ssh-preseeded`, `hook-writes-literal` | invalid | `known`: each names an open upstream report |
+| `wal-left-encrypted` | invalid, and arguable | `known`, the same |
+
+- **How they were reviewed.** The AI assistant that drafted the cases presented each one: the
+  instruction, the solution, the arguments for and against the claim, and its own view. For four
+  of the five it also ran the solution, and gave what happened. The decisions are the owner's.
+  They are not independent, and no maintainer of the benchmark has made one.
+- **One case was wrong and was corrected before it was signed.** Run beside the reference
+  solution, `alt-python-webserver` went on serving a file whose deletion had been pushed. Its
+  hook now clears the web folder first.
+- **The replay.** `compare` between the pinned commit and PR #37, for the five cases of
+  `configure-git-webserver`: 8 trials and 14, 942 seconds, no infrastructure failure, exit code 0.
+  Every verdict is the one in the table above. Each rejection was seen in 3 of 3 trials.
+- **`db-wal-recovery`** at the pinned commit: the reference solution was accepted, and so was
+  `wal-left-encrypted`, with 7 of 7 tests passed: 2 trials, 101 seconds, exit code 0. No fix has
+  been proposed upstream to replay it against.
+- A lock file lists the six cases and the one that is enforced. It stays with them, outside this
+  repository.
 
 ### Synthetic examples, and this repository's own checks
 
@@ -151,9 +179,10 @@ time; cases come from published reports and from a person reading the instructio
 
 1. Done on 25 Dec 2026: the owner had the `production-readiness` branch pushed and merged
    through pull request #1. Its CI run was the first anywhere and passed.
-2. **Review the six drafted cases** (`.gradelock/REVIEW-QUEUE.md`). Each is an AI-assisted
-   draft. The weakest claims are `alt-home-not-under-home` and `wal-left-encrypted`; either may
-   be better retired. Until a person reviews a case, nothing real is enforced.
+2. **The sixth case, and the imported ones.** Five of the six drafted cases were reviewed on
+   28 Dec 2026. `alt-home-not-under-home` waits: signed as valid it would fail under both
+   graders until upstream changes something nobody has reported there. The KernelMind drafts
+   have no requirement written, and nobody has reviewed one.
 3. **Where cases are published.** They contain working exploits for unfixed graders, and
    derived benchmark text. Two of the six are adapted from scripts already public in the
    upstream issues and in KernelMind; the other four are not. Today they sit in the git-ignored
@@ -172,9 +201,9 @@ time; cases come from published reports and from a person reading the instructio
 9. Done on 26 Dec 2026: the `v0.2.0` branch was pushed as pull request 2 and, once CI had
    passed on it (first at `40e6a8c`), merged into `main` as `4bdc5c8`, both at the owner's
    word. Not released. It fixes two holes in 0.1.0: see [CHANGELOG.md](../CHANGELOG.md).
-10. **Whether to run the example workflow on GitHub**, which needs a public repository: see
-    [examples/DEMONSTRATION.md](examples/DEMONSTRATION.md). Until then it is tested only as
-    shell scripts.
+10. Done on 28 Dec 2026: the action and both example workflows ran on GitHub, in a private trial
+    repository: [CI.md](CI.md#the-first-runs-on-github). A pull request from a fork needs a public
+    one, and was not tried.
 11. **Whether to release**: a tag, a GitHub release, PyPI. The checklist is in
     [RELEASE.md](RELEASE.md). The package metadata names no author yet.
 12. **Leftovers on the development machine** from 25 Dec: two stopped containers and seven
@@ -204,9 +233,10 @@ on 25 Dec 2026 and are listed in [RESEARCH.md](RESEARCH.md).
   - The check fails in both directions: a wrong solution that passes, and a valid alternative
     that fails. A reward of 0 alone is not a rejection: of 159 runs recorded here in the first
     session, 4 wrote reward 0 without running a test.
-- **The evidence offered** is the `configure-git-webserver` table above, made by one command.
-  No person has confirmed any of its five claims.
-- **What would have to be true first.** The owner has reviewed the cases; the CI workflow has
+- **The evidence offered** is the `configure-git-webserver` table above, made by one command and
+  made again with 0.3.0. The owner has reviewed four of its five claims.
+- **What would have to be true first.** The owner has reviewed the cases (five of six, on 28 Dec
+  2026); the CI workflow has
   run on Linux once (it has, on 25 Dec 2026, for the example tasks); and the owner has decided
   whether the case files, working exploits, go to the maintainers privately or in public.
 - **Who writes it.** The owner, by hand: the points above are notes to write from, not text to

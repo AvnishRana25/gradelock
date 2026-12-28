@@ -7,7 +7,7 @@ are in git: `git show 43ad38f:docs/RELEASE-0.2.0.md`.
 
 Everything here was written and run by an AI coding assistant on 27 and 28 Dec 2026, on
 one machine and in CI. The reviews named below were made by AI review agents. No person has
-reviewed the code, the examples or a case.
+reviewed the code or the examples. The owner has reviewed five cases on real tasks.
 
 ## Why this version exists
 
@@ -62,6 +62,11 @@ Python 3.14.4, Docker 29.4.2) both jobs of this repository's CI passed at the fi
 | Tests on real Harbor in Docker, the two of the deadline among them | 4 passed, 397 s |
 | `gradelock demo --docker` on `csv-dedupe` | 9 of 9 |
 
+On two real Terminal-Bench 2.1 tasks, on the Mac, 28 Dec 2026: the five cases the owner had
+reviewed that day and one draft, replayed at the pinned commit, and for
+`configure-git-webserver` also with the fix proposed upstream. 24 trials, no infrastructure
+failure, and each verdict on a reviewed case was as written down before the run: [PLAN.md](PLAN.md#reviewed-by-the-owner-and-replayed-with-030).
+
 ## Reviews, all by AI agents
 
 | Review | Found | Now |
@@ -83,10 +88,10 @@ first.
 |---|---|
 | The benchmark on Linux | **Not run.** CI ran one of the six example tasks there |
 | `action.yml` on a fork's pull request, in a public repository, or on a real benchmark | **Not run.** It ran, with both example workflows, in ten runs of eight pull requests in a private trial repository, each as written down beforehand: [CI.md](CI.md#the-first-runs-on-github) |
-| Any real benchmark task with 0.3.0 | **Not run.** The real-task evidence is from 0.1.0. The owner's review of the cases comes first |
+| The other three real tasks with 0.3.0, and any real task on Linux | **Not run.** For those three the evidence is from 0.1.0 |
 | A second Harbor version, Windows | **Never run** |
 | GitHub's limit on the length of a label | **Unverified.** GitHub accepted the approval label at its 43 characters |
-| A person's review of anything | **None** |
+| A person's review of the code, the gate, the examples or the benchmark | **None** |
 
 ## Before this could be a release
 
@@ -98,7 +103,7 @@ first.
 - [x] The four Docker tests and `demo --docker` pass on this machine
 - [x] The branch pushed and CI green on GitHub
 - [x] `action.yml` run on GitHub, in a repository made for it
-- [ ] At least one real case reviewed by a person and replayed with this version
+- [x] At least one real case reviewed by a person and replayed with this version
 - [ ] A person's review of `gradelock gate`
 - [ ] An author in the package metadata, and a decision on PyPI
 - [ ] A tag and a GitHub release, by the owner
@@ -107,7 +112,8 @@ first.
 
 The README lists them. The ones most worth knowing before relying on this version:
 
-- No person has reviewed a real case, so nothing real is enforced.
+- One real case is enforced. The reviews are the owner's, made with the help of the AI
+  assistant that drafted the cases; no maintainer of a benchmark has made one.
 - The benchmark is synthetic and has one author. It shows the tool reports defects it
   was given cases for. It is not a detection rate for defects nobody knows about.
 - `gradelock gate` has four open limits, and five of the first six AI reviews of it

@@ -35,11 +35,14 @@ that decides whether an AI agent solved a benchmark task.
   in `schema-migrate`, a task written after that fix, and AI code reviews found the first two
   corrections of it wrong. Both are written up in [docs/CASE-STUDY.md](docs/CASE-STUDY.md).
   Each was found by reading or by trying answers by hand; Gradelock found neither.
-- **Real evidence, all from 0.1.0:** five Terminal-Bench 2.1 tasks and sixteen draft cases: six
+- **Real evidence:** five Terminal-Bench 2.1 tasks and sixteen cases, replayed with 0.1.0: six
   drafted here (`.gradelock/cases/`) and ten of KernelMind's published scripts, imported
-  (`.gradelock/imported/kernelmind/`). All are `proposed`: no person has reviewed one, so none is
-  enforced. Thirteen scripts claimed invalid get full marks at the pinned commit, after six open
-  upstream reports; none is a new finding. No real task has been replayed with 0.2.0 or 0.3.0.
+  (`.gradelock/imported/kernelmind/`, all still `proposed`). Thirteen scripts claimed invalid get
+  full marks at the pinned commit, after six open upstream reports; none is a new finding.
+- **The owner reviewed five of the six drafted cases on 28 Dec 2026,** and 0.3.0 replayed them on
+  two tasks. `alt-python-webserver` is enforced; the four invalid ones are `known`, each naming an
+  open upstream report. `alt-home-not-under-home` was left `proposed` on purpose. The lock file is
+  written. See [docs/PLAN.md](docs/PLAN.md#reviewed-by-the-owner-and-replayed-with-030).
 - **The gate was attacked by an AI security review in five passes, and its fixes read by an AI
   code review.** All but the last pass found a way through. Those are fixed and tested. Four
   limits are open and listed in
@@ -54,9 +57,8 @@ that decides whether an AI agent solved a benchmark task.
 - **Experimental and frozen:** `gradelock discover` (step removal). Measured on 6 tasks:
   69 shortened solutions, none judged a grader defect (an AI reading no person has checked).
   Spend no more time on it.
-- **Next:** the owner reviews the six cases
-  (`.gradelock/REVIEW-QUEUE.md`); then writes the upstream comment by hand: Terminal-Bench's
-  contribution guide asks that comments be written by a person. See "Upstream route" in the plan.
+- **Next:** the owner writes the upstream comment by hand: Terminal-Bench's contribution guide
+  asks that comments be written by a person. See "Upstream route" in the plan.
 - Public on GitHub under the MIT licence since 25 Dec 2026. Nothing has been posted to
   any upstream project. Cases, run logs and benchmark files are not in the repository.
 - Open decisions are listed under "Decisions waiting on the owner" in the plan.
@@ -89,7 +91,7 @@ uv run gradelock compare .gradelock/cases --taskset .gradelock/tasksets/terminal
   --base 12b7565679ce5006230b820666353673a133db93 --head refs/gradelock/pr-37 --only 'configure-git-webserver/*'
 
 # Does the lock file still list exactly the cases? (what a CI job runs before it trusts a baseline)
-# Exits 2 here for now: no lock file has been written, because no case is reviewed yet.
+# After a new review the owner writes it again: the same command without --check.
 uv run gradelock cases lock .gradelock/cases --check
 
 # After a task's run settings changed on purpose: record them, leaving every review as it is.
