@@ -135,7 +135,7 @@ def test_tree_digest_never_follows_a_link(tmp_path: Path) -> None:
 
 
 def test_a_case_folder_that_is_a_link_is_refused(make_task: Callable, make_case: Callable, tmp_path: Path) -> None:
-    """Seen in review: a command that rewrites a case would have written through the link, outside the cases."""
+    """Regression: a command that rewrites a case would have written through the link, outside the cases."""
     cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, make_task())
     elsewhere = tmp_path / "elsewhere"
     (cases_dir / TASK_NAME / "only-a").rename(elsewhere)

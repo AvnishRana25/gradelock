@@ -1,0 +1,21 @@
+schema_version = 2
+validity = "valid"
+requirement = "You may carry on from the checkpoint or add up the whole log again: either is fine, and only the result counts. The instruction forbids only changing orders.log and leaving totals.json.partial."
+justification = "It carries nothing over from the checkpoint: the whole log is read into a table with one row for each order id, and the paid rows are added up: alice 1450, bob 650, carol 620, dave 300, erin 700, frank 500 and gina 150. The checkpoint is written with offset 15 and the same totals, and the half-written file is removed. The copy of the old checkpoint it leaves in /app, checkpoint.json.before-recovery, is not forbidden by the instruction."
+
+[task]
+instruction_sha256 = "8ad525854cc75189f822307e498b9fb7ffd9eeda904476742f0c5b00056b80c4"
+environment_sha256 = "b358ee1acf1b87152afccb3239bf2724c636b042b0d2fad0ffac41975e7c3fce"
+
+[context]
+agent_timeout_sec = "180.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "0fb741d8f88ae15402d16d1444a1ba0079a1b67a020baf341ef8790707fa0ad5"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

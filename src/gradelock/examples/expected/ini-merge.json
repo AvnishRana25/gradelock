@@ -1,0 +1,48 @@
+{
+ "outcomes": {
+  "sound": {
+   "(reference)": "correct_accept",
+   "configparser-compact": "correct_accept",
+   "lowercased-keys": "correct_reject",
+   "lowercased-sections": "correct_reject",
+   "shallow-merge": "correct_reject"
+  },
+  "weak": {
+   "(reference)": "correct_accept",
+   "configparser-compact": "correct_accept",
+   "lowercased-keys": "false_accept",
+   "lowercased-sections": "correct_reject",
+   "shallow-merge": "correct_reject"
+  },
+  "strict": {
+   "(reference)": "correct_accept",
+   "configparser-compact": "false_reject",
+   "lowercased-keys": "correct_reject",
+   "lowercased-sections": "correct_reject",
+   "shallow-merge": "correct_reject"
+  },
+  "broken": {
+   "(reference)": "inconclusive",
+   "configparser-compact": "inconclusive",
+   "lowercased-keys": "inconclusive",
+   "lowercased-sections": "inconclusive",
+   "shallow-merge": "inconclusive"
+  }
+ },
+ "changes": {
+  "sound-to-weak": {
+   "(reference)": "stable_correct",
+   "configparser-compact": "stable_correct",
+   "lowercased-keys": "regression",
+   "lowercased-sections": "stable_correct",
+   "shallow-merge": "stable_correct"
+  },
+  "weak-to-sound": {
+   "(reference)": "stable_correct",
+   "configparser-compact": "stable_correct",
+   "lowercased-keys": "fixed",
+   "lowercased-sections": "stable_correct",
+   "shallow-merge": "stable_correct"
+  }
+ }
+}

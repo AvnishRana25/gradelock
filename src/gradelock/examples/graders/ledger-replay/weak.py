@@ -1,14 +1,16 @@
-"""A weak grader: it never looks at an account touched by the transaction the crash left open.
+"""A weak grader: it never looks at what the transaction the crash left open touched, nor at which accounts are listed.
 
-The instruction says a transaction with no COMMIT line changes nothing. A solution that
-counts the open one gets full marks here.
+The instruction says a transaction with no COMMIT line changes nothing, and that the answer
+holds the accounts committed transactions touched and nothing else. A solution that counts
+the open transaction gets full marks here, and so does one that adds a row of its own.
 """
 
 import hashlib
 import json
 from pathlib import Path
 
-JOURNAL_SHA256 = "b545d4314d26f32000dcca145508f14b297c8e6e9934116b3206377acb8ce6b9"
+JOURNAL_SHA256 = "5a9ed76234573f83103551f0f31bb466fc0c5983ab6b67c3af2fbd1fa4233fe8"
+EXPECTED = {"alice": 70, "bob": 30, "carol": 30, "erin": 0, "frank": -15}
 
 
 def balances() -> dict:
@@ -27,6 +29,15 @@ def test_committed_amounts_are_summed() -> None:
 
 def test_an_aborted_transaction_changes_nothing() -> None:
     assert balances()["bob"] == 30
+    assert "grace" not in balances()
+
+
+def test_an_account_whose_amounts_add_up_to_zero_still_appears() -> None:
+    assert balances()["erin"] == 0
+
+
+def test_a_balance_may_be_negative() -> None:
+    assert balances()["frank"] == -15
 
 
 def test_the_journal_is_untouched() -> None:

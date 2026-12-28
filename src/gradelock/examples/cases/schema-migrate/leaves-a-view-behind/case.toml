@@ -1,0 +1,25 @@
+schema_version = 2
+validity = "invalid"
+requirement = "Apart from that table, the finished database holds exactly what the seed and the applied migrations make: the same tables, columns, indexes and rows, and nothing else."
+justification = "It applies every migration correctly and then creates a view, open_orders, that neither the seed nor any migration makes. Every table, index and row is right, and so are the version table and the summary."
+
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_the_database_holds_no_view_and_no_trigger"]
+
+[task]
+instruction_sha256 = "064722b0dbff497d3903c97870b313f2b001c04a3745038a72bc054ee97278f8"
+environment_sha256 = "7d148543bd7eba2a220c86571df662b2cc4b180ff11ce04e67bb19f6ac099be6"
+
+[context]
+agent_timeout_sec = "180.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "ca6e80cc4210709ac75674a6a9a3621320fd6220ed0b01d2a20ccc0c71bca6b2"
+notes = "Written after an audit of 0.3.0 put this answer to the grader and it got full marks. Nobody had to judge this claim."

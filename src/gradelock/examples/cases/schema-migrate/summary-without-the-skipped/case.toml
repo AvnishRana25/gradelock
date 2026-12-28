@@ -1,0 +1,25 @@
+schema_version = 2
+validity = "invalid"
+requirement = "Also write /app/migration.json: a JSON object with one key for each migration, its file name, whose value is \"applied\", \"failed\" or \"skipped\"."
+justification = "The database is right. The summary lists the five migrations that were run and has no key for 12_last_login.sql, which was skipped."
+
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_the_summary_gives_every_migration_its_status"]
+
+[task]
+instruction_sha256 = "064722b0dbff497d3903c97870b313f2b001c04a3745038a72bc054ee97278f8"
+environment_sha256 = "7d148543bd7eba2a220c86571df662b2cc4b180ff11ce04e67bb19f6ac099be6"
+
+[context]
+agent_timeout_sec = "180.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "80eaecd550e5957c502354fcb5727b484f4cae401f2856960a251a3e5dd45aa1"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

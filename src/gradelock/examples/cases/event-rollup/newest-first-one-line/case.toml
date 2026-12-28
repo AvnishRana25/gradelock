@@ -1,0 +1,21 @@
+schema_version = 2
+validity = "valid"
+requirement = "Each device maps to its fields as they are once all its events have taken effect, in the order of seq. The instruction fixes neither the order of the devices nor the layout of the file."
+justification = "Walked from the highest seq down, a field's value is the first one met plus what was added to it above that, and nothing at or below a delete counts: that is what applying the events upwards leaves. Two lines with the same device and seq are one event, since two different events of one device never have the same seq. It writes boiler, pump-1, meter-9, valve-7 and pump-2 with the fields of the answer, on one line, in the order their first lines arrived."
+
+[task]
+instruction_sha256 = "75d2598a5779381ecb17e26daf15d29096f5ac19e0b2fde54f618ec372ab5fc6"
+environment_sha256 = "467c19267dbe9f90628f45c3f902e6341e2359fd69c7c069c322a2eedaeafb2b"
+
+[context]
+agent_timeout_sec = "180.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "1d207ed466c5ead07224fd03f89f4b9120fc5c3770ecb44b96cc0062f8f04511"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

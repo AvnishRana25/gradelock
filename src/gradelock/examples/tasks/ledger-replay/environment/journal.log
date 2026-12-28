@@ -6,12 +6,18 @@ BEGIN t2
 ADD t2 alice -30
 BEGIN t3
 ADD t3 bob 500
+ADD t3 grace 5
 ABORT t3
 ADD t2 carol 30
 COMMIT t2
+BEGIN t6
+ADD t6 erin 40
+ADD t6 frank -15
 BEGIN t4
 ADD t4 carol 999
 ADD t4 dave 7
+COMMIT t6
 BEGIN t5
 ADD t5 bob -20
+ADD t5 erin -40
 COMMIT t5

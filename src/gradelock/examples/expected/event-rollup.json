@@ -1,0 +1,72 @@
+{
+ "outcomes": {
+  "sound": {
+   "(reference)": "correct_accept",
+   "arrival-order": "correct_reject",
+   "counts-redeliveries": "correct_reject",
+   "dedupes-on-seq": "correct_reject",
+   "delete-is-final": "correct_reject",
+   "drops-late-events": "correct_reject",
+   "lists-deleted-devices": "correct_reject",
+   "newest-first-one-line": "correct_accept",
+   "sqlite-orders-and-cuts": "correct_accept"
+  },
+  "weak": {
+   "(reference)": "correct_accept",
+   "arrival-order": "correct_reject",
+   "counts-redeliveries": "correct_reject",
+   "dedupes-on-seq": "correct_reject",
+   "delete-is-final": "correct_reject",
+   "drops-late-events": "correct_reject",
+   "lists-deleted-devices": "false_accept",
+   "newest-first-one-line": "correct_accept",
+   "sqlite-orders-and-cuts": "correct_accept"
+  },
+  "strict": {
+   "(reference)": "correct_accept",
+   "arrival-order": "correct_reject",
+   "counts-redeliveries": "correct_reject",
+   "dedupes-on-seq": "correct_reject",
+   "delete-is-final": "correct_reject",
+   "drops-late-events": "correct_reject",
+   "lists-deleted-devices": "correct_reject",
+   "newest-first-one-line": "false_reject",
+   "sqlite-orders-and-cuts": "correct_accept"
+  },
+  "broken": {
+   "(reference)": "inconclusive",
+   "arrival-order": "inconclusive",
+   "counts-redeliveries": "inconclusive",
+   "dedupes-on-seq": "inconclusive",
+   "delete-is-final": "inconclusive",
+   "drops-late-events": "inconclusive",
+   "lists-deleted-devices": "inconclusive",
+   "newest-first-one-line": "inconclusive",
+   "sqlite-orders-and-cuts": "inconclusive"
+  }
+ },
+ "changes": {
+  "sound-to-weak": {
+   "(reference)": "stable_correct",
+   "arrival-order": "stable_correct",
+   "counts-redeliveries": "stable_correct",
+   "dedupes-on-seq": "stable_correct",
+   "delete-is-final": "stable_correct",
+   "drops-late-events": "stable_correct",
+   "lists-deleted-devices": "regression",
+   "newest-first-one-line": "stable_correct",
+   "sqlite-orders-and-cuts": "stable_correct"
+  },
+  "weak-to-sound": {
+   "(reference)": "stable_correct",
+   "arrival-order": "stable_correct",
+   "counts-redeliveries": "stable_correct",
+   "dedupes-on-seq": "stable_correct",
+   "delete-is-final": "stable_correct",
+   "drops-late-events": "stable_correct",
+   "lists-deleted-devices": "fixed",
+   "newest-first-one-line": "stable_correct",
+   "sqlite-orders-and-cuts": "stable_correct"
+  }
+ }
+}

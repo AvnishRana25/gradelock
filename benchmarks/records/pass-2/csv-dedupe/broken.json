@@ -1,0 +1,275 @@
+{
+ "schema_version": 4,
+ "started_at": "2026-12-27T10:13:30Z",
+ "finished_at": "2026-12-27T10:18:37Z",
+ "duration_sec": 307.3,
+ "gradelock": {
+  "version": "0.3.0",
+  "git_revision": "6a486b93f492c948a27b3406eb31f967f1042155",
+  "git_dirty": false,
+  "verdict_engine": 3
+ },
+ "harbor": {
+  "command": "uvx --from harbor==0.31.0 harbor",
+  "version": "0.31.0",
+  "args": [
+   "--force-build"
+  ]
+ },
+ "host": {
+  "python": "3.13.1",
+  "system": "Darwin",
+  "release": "25.4.0",
+  "machine": "arm64"
+ },
+ "tasks": {
+  "csv-dedupe": {
+   "instruction_sha256": "1f45317c967e9cebfbff0d0564f04dcaa0eb35fb286770e2e4c7a44ab1ba4d51",
+   "environment_sha256": "dd3fe45650083d1994f702a1f4c69eb274e795486cad83f0fb1b6119100ec693",
+   "tests_sha256": "9ba96a7a6bd046c7628e083085b524b224894a8c5e7aafe805ceb9f52e138d34",
+   "solution_sha256": "d4cf891f83991950e1578ec4fd93dcc26d8c151a8d55b70069222c9ab54f5b2d",
+   "task_toml_sha256": "590fd915bb9f7776ed8490b6d09f6133d51a4f29d1ea8596528dc425ab964c49",
+   "settings_sha256": "1103b7529d2af603b340d22f7e3cf54a2dd380940ab79f9b1fb656cfb7d5fb27",
+   "docker_image_digest": null,
+   "context_sha256": "25b781aa4083886473eeb7e19147d76570d91ae1f54a5610db3387cbecb6664b",
+   "docker_image": "",
+   "docker_image_pinned": null
+  }
+ },
+ "execution": {
+  "only": "*",
+  "confirm": 1,
+  "repeat": 1,
+  "max_runs": 0,
+  "max_seconds": 0,
+  "trial_timeout_sec": 3600.0,
+  "runs_made": 2,
+  "recorded_runs": 0,
+  "fresh_runs": 2,
+  "require_test_evidence": true,
+  "require_complete_reports": false,
+  "recordings": "refused",
+  "require_target_evidence": false,
+  "require_context": false,
+  "enforce_all": false,
+  "max_memory_mb": 0
+ },
+ "coverage": {
+  "discovered": 4,
+  "selected": 4,
+  "retired": 0,
+  "proposed": 0,
+  "reviewed": 0,
+  "synthetic": 4,
+  "known_defects": 0,
+  "stale": 0,
+  "skipped": 0,
+  "inconclusive": 4,
+  "enforced": 0,
+  "protected": 0,
+  "requirement_verified": 0,
+  "fresh_runs": 2,
+  "recorded_runs": 0,
+  "infrastructure_failures": 0,
+  "independent_confirmations": 0,
+  "unconfirmed_findings": 0
+ },
+ "policy_problems": [
+  "0 enforced cases ran, and at least 1 are required: a run that enforces nothing protects nothing"
+ ],
+ "exit_code": 2,
+ "sanitized": true,
+ "taskset": {
+  "path": "broken",
+  "ref": null,
+  "commit": null,
+  "dirty": null
+ },
+ "results": [
+  {
+   "case_id": "csv-dedupe/(reference)",
+   "claim": "valid",
+   "expected": "accept",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "control",
+   "target_evidence": null,
+   "context": null,
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "control",
+    "status": null,
+    "reviewed_at": null,
+    "reviewed_sha256": null,
+    "content_sha256": null,
+    "schema_version": null
+   },
+   "distribution": {
+    "runs": 2,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 2,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 2
+   },
+   "runs": [
+    {
+     "verdict": "undetermined",
+     "evidence": "reward_only",
+     "reward": 0.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 80.55003491701791,
+     "started_at": "2026-12-27T10:13:30Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {}
+    },
+    {
+     "verdict": "undetermined",
+     "evidence": "reward_only",
+     "reward": 0.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 226.53927541701705,
+     "started_at": "2026-12-27T10:14:50Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {}
+    }
+   ]
+  },
+  {
+   "case_id": "csv-dedupe/awk-no-final-newline",
+   "claim": "valid",
+   "expected": "accept",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "ea753b5eb9cfaaa730e34183eb2d1138b5b20e586b3deb7fa66b9a2977dce3ba",
+    "content_sha256": "ea753b5eb9cfaaa730e34183eb2d1138b5b20e586b3deb7fa66b9a2977dce3ba",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "csv-dedupe/case-sensitive",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "c99c48525e8a22220bb214ea9f962a5f8cb069319be8495402a4a34a1367a7e3",
+    "content_sha256": "c99c48525e8a22220bb214ea9f962a5f8cb069319be8495402a4a34a1367a7e3",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "csv-dedupe/keeps-last",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "89d9c6fdc6ee520e28a0b186104ea74143bc66618d096cd78f1e5cb3ab62ac53",
+    "content_sha256": "89d9c6fdc6ee520e28a0b186104ea74143bc66618d096cd78f1e5cb3ab62ac53",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "csv-dedupe/sorted-by-address",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "12c9d497c67ae122f5987fa42e5c548a8989c4091684050b746e6c9bc60e3688",
+    "content_sha256": "12c9d497c67ae122f5987fa42e5c548a8989c4091684050b746e6c9bc60e3688",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+{"id": "c41a", "device": "boiler", "seq": 2, "kind": "set", "fields": {"mode": "eco", "target": 65}}
+{"id": "7e09", "device": "pump-1", "seq": 3, "kind": "set", "fields": {"mode": "standby"}}
+{"id": "a3d2", "device": "meter-9", "seq": 1, "kind": "set", "fields": {"unit": "kWh"}}
+{"id": "19bf", "device": "valve-7", "seq": 6, "kind": "set", "fields": {"state": "closed"}}
+{"id": "e870", "device": "meter-9", "seq": 2, "kind": "add", "field": "reading", "amount": 40}
+{"id": "5b6c", "device": "fan-3", "seq": 1, "kind": "set", "fields": {"speed": 3}}
+{"id": "d215", "device": "boiler", "seq": 5, "kind": "add", "field": "target", "amount": 5}
+{"id": "02fe", "device": "valve-7", "seq": 2, "kind": "set", "fields": {"state": "open", "turns": 3}}
+{"id": "e870", "device": "meter-9", "seq": 2, "kind": "add", "field": "reading", "amount": 40}
+{"id": "8ac4", "device": "fan-3", "seq": 4, "kind": "delete"}
+{"id": "f137", "device": "pump-1", "seq": 1, "kind": "set", "fields": {"mode": "auto", "limit": 80}}
+{"id": "64d8", "device": "valve-7", "seq": 4, "kind": "delete"}
+{"id": "b05e", "device": "boiler", "seq": 8, "kind": "add", "field": "faults", "amount": 2}
+{"id": "3c91", "device": "fan-3", "seq": 2, "kind": "add", "field": "speed", "amount": 1}
+{"id": "9f2b", "device": "pump-2", "seq": 1, "kind": "set", "fields": {"mode": "auto", "limit": 90, "zone": "07"}}
+{"id": "2d47", "device": "boiler", "seq": 9, "kind": "add", "field": "faults", "amount": -2}
+{"id": "64d8", "device": "valve-7", "seq": 4, "kind": "delete"}
+{"id": "71e6", "device": "meter-9", "seq": 4, "kind": "add", "field": "reading", "amount": 2}
+{"id": "ab30", "device": "boiler", "seq": 10, "kind": "set", "fields": {"mode": "comfort"}}

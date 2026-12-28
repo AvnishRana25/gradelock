@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from gradelock import context, expectation, replay
+from gradelock import context, expectation, records, replay
 from gradelock.cases import CURRENT, INVALID, PROPOSED, RETIRED, REVIEWED, SYNTHETIC, VALID, Case
 
 LOCK_SCHEMA_VERSION = 1
@@ -47,6 +47,7 @@ class Policy:
     # every enforced case must be graded correctly through the tests it names
     require_target_evidence: bool = False
     require_context: bool = False  # every enforced case ran under the run settings it has on record
+    require_fresh_trials: bool = False  # no run may be a recording played back by a stand-in for Harbor
 
 
 def inventory(cases: Sequence[Case], today: date) -> dict[str, dict[str, object]]:
@@ -84,7 +85,7 @@ def write_lock(path: Path, cases: Sequence[Case], today: date) -> None:
     if path.is_symlink():
         raise PolicyError(f"{path}: is a link, and a baseline is never written through one")
     record = {"schema_version": LOCK_SCHEMA_VERSION, "cases": inventory(cases, today)}
-    path.write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")
+    records.write_whole(path, json.dumps(record, indent=1, sort_keys=True) + "\n")
 
 
 def read_lock(path: Path) -> Inventory:
@@ -128,11 +129,22 @@ def _reviewed(case: Case) -> bool:
     return case.review_status == REVIEWED and case.trusted
 
 
+def _unconfirmed_finding(result: replay.CaseResult) -> bool:
+    """A verdict against the claim was seen, and trials run now did not confirm it. The reference counts too."""
+    against = replay.OPPOSITE.get(result.expected)
+    seen = any(run.verdict == against for run in result.runs)
+    return seen and not (result.outcome in replay.WRONG and result.confirmed)
+
+
 def coverage(
     discovered: Sequence[Case], selected: Sequence[Case], results: Sequence[replay.CaseResult], today: date
 ) -> dict[str, int]:
-    """Count what was found, what was run, and what was actually enforced. The reference solution is not a case."""
+    """Count what was found, what was run, and what was actually enforced. The reference solution is not a case.
+
+    The counts of runs and of confirmed verdicts take in the reference solutions' runs too: a trial is a trial.
+    """
     judged = [result for result in results if _is_case(result)]
+    runs = [run for result in results for run in result.runs]
     active = [case for case in selected if case.review_status != RETIRED]
     unsettled = (replay.FLAKY, replay.INCONCLUSIVE, replay.INFRA_FAILURE)
     return {
@@ -151,6 +163,12 @@ def coverage(
         "requirement_verified": sum(
             result.enforced and result.target_evidence == expectation.REQUIREMENT_VERIFIED for result in judged
         ),
+        "fresh_runs": sum(not run.observation.recorded for run in runs),
+        "recorded_runs": sum(run.observation.recorded for run in runs),
+        "infrastructure_failures": sum(replay.infrastructure_failed(run) for run in runs),
+        # Verdicts that as many trials run now stand behind as they needed. See replay.CaseResult.
+        "independent_confirmations": sum(result.confirmed for result in results),
+        "unconfirmed_findings": sum(_unconfirmed_finding(result) for result in results),
     }
 
 
@@ -254,7 +272,14 @@ def problems(
     judged = [result for result in results if _is_case(result)]
     active = [case for case in discovered if case.review_status != RETIRED]
     excused = {case.id for case in discovered if case.exemption(today)}
-    found = _count_problems(policy, coverage(discovered, selected, results, today))
+    counts = coverage(discovered, selected, results, today)
+    found = _count_problems(policy, counts)
+    if policy.require_fresh_trials and counts["recorded_runs"]:
+        made = counts["recorded_runs"] + counts["fresh_runs"]
+        found.append(
+            f"fresh trials are required, and {counts['recorded_runs']} of the {made} runs were recordings played "
+            "back: a recording shows what a grader did once, not what it does now (a demonstration says --simulation)"
+        )
     unreviewed = [case.id for case in active if not _reviewed(case)]
     if policy.require_reviewed and unreviewed:
         found.append(f"not covered by a current review by a person: {_listed(unreviewed)}")

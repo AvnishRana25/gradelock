@@ -1,0 +1,25 @@
+schema_version = 2
+validity = "invalid"
+requirement = "A semicolon inside a quoted text value is part of that text and ends nothing."
+justification = "It cuts each script at every semicolon, so the first statement of migration 9 ends at 'closed and is not valid SQL. Migration 9 is taken to have failed and 10, 11 and 12 are skipped: no order is closed or archived, and no note holds the text closed; was shipped."
+
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_a_semicolon_inside_a_text_value_ends_nothing"]
+
+[task]
+instruction_sha256 = "064722b0dbff497d3903c97870b313f2b001c04a3745038a72bc054ee97278f8"
+environment_sha256 = "7d148543bd7eba2a220c86571df662b2cc4b180ff11ce04e67bb19f6ac099be6"
+
+[context]
+agent_timeout_sec = "180.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "de7e1d987cbfd9b4ed0e9c093c2c8b2869cd1e25ae746500cdfcb97c627fdf0b"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

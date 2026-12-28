@@ -1,0 +1,90 @@
+# The check of grader-check.yml written out as steps, for a job that should run no
+# third-party action. For a repository with Harbor tasks under tasks/, Gradelock cases
+# under cases/ and the lock file at cases/gradelock.lock.json: adjust `env:`.
+# Not run on GitHub: Gradelock's tests (tests/test_workflow.py) run the two `run:` blocks
+# as written, with a stand-in for Harbor, and nothing has executed the Actions syntax
+# around them. Check a first run by hand.
+#
+# What this check can and cannot show:
+# - A pull request can edit this file, the cases and the tasks: require a review for
+#   changes under .github/, cases/ and tasks/ (CODEOWNERS plus branch protection).
+# - Make "Replay the cases" the required check. It is the only job, so none before it
+#   can be broken to get it skipped.
+# - A pull request that changes a task runs its own Dockerfile, solution and grader in
+#   this job: its verdicts are evidence for a reviewer, not proof against a cheat.
+# - A new task must come with an enforced case. A task that was already there with no
+#   case is not protected, and nothing here says so.
+# - A test report says which tests were reported as passed, not that an assertion ran.
+# - Every pull request that touches a task or a case replays every case.
+name: Grader check
+on:
+  pull_request:
+    # No `paths:` filter: a required check that is filtered out waits for ever. The gate
+    # decides instead, and exits 0 at once when no task and no case differs from the base.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+# pull_request, never pull_request_target: a fork's code gets a read-only token, no secrets.
+permissions:
+  contents: read
+concurrency:
+  group: grader-check-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash # named, so that every script runs with -e and -o pipefail
+env:
+  UV_NO_CONFIG: "1" # a uv.toml in the pull request could otherwise replace Gradelock itself
+  GRADELOCK: "gradelock @ git+https://github.com/AvnishRana25/gradelock@<commit>" # a commit you have read
+  CASES: cases
+  TASKSET: .
+  HARBOR_VERSION: "0.31.0"
+  COMPARE_BASE: "false" # "true": also report what changed since the base. Doubles the Harbor runs
+  ALLOW_UNREVIEWED: "false" # "true": for a repository of synthetic examples nobody had to judge
+  ALLOW_INCOMPLETE_REPORTS: "false" # "true": for graders that stop at their first failed test
+  MAX_SECONDS: "3000" # the replays end by themselves, and leave their records, before timeout-minutes does. "0": no limit
+  BASE: ${{ github.event.pull_request.base.sha }} # used only when the checkout is not GitHub's merge commit
+  # A change to an enforced case fails against the base branch's lock file until a maintainer
+  # adds the label the job summary names. The labels are passed as data, never pasted in.
+  PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+jobs:
+  replay:
+    name: Replay the cases
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the base commit holds the baseline
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.23" # named: otherwise the action looks for one in the checkout's own files
+          enable-cache: false
+          cache-local-path: ${{ runner.temp }}/uv-cache # outside the checkout
+      - name: Install Gradelock
+        # Outside the checkout and with --no-config: no file in the pull request has a say.
+        run: |
+          : "${GRADELOCK:?name the pip requirement to install Gradelock from, pinned to a commit}"
+          cd "$RUNNER_TEMP"
+          uv venv --no-config --python ">=3.12" "$RUNNER_TEMP/gradelock-venv"
+          uv pip install --no-config --python "$RUNNER_TEMP/gradelock-venv/bin/python" "$GRADELOCK"
+          echo "$RUNNER_TEMP/gradelock-venv/bin" >> "$GITHUB_PATH"
+      - name: Replay the cases
+        # Exit code 1: a grader gets a reviewed case wrong. 2: no verdict, or a requirement not met.
+        run: |
+          options=()
+          if [ "$COMPARE_BASE" = "true" ]; then options+=(--compare-base); fi
+          if [ "$ALLOW_UNREVIEWED" = "true" ]; then options+=(--allow-unreviewed); fi
+          if [ "$ALLOW_INCOMPLETE_REPORTS" = "true" ]; then options+=(--allow-incomplete-reports); fi
+          gradelock gate "$CASES" --taskset "$TASKSET" --base "$BASE" --build \
+            --harbor "uvx --from harbor==$HARBOR_VERSION harbor" \
+            --max-seconds "$MAX_SECONDS" --labels-json "$PR_LABELS" "${options[@]}" \
+            --out "$RUNNER_TEMP/gradelock" --summary "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: gradelock-results # results.json names reviewers: `gradelock export` first if that matters
+          path: |
+            ${{ runner.temp }}/gradelock/**/results.json
+            ${{ runner.temp }}/gradelock/gate.json
+            ${{ runner.temp }}/gradelock/comparison.json
+          if-no-files-found: warn

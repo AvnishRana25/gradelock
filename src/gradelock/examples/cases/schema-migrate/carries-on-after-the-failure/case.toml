@@ -1,0 +1,25 @@
+schema_version = 2
+validity = "invalid"
+requirement = "Every migration with a higher number is then skipped: none of its statements is run."
+justification = "After migration 11 has failed and been rolled back it goes on to migration 12: users gets the column last_login, schema_migrations gets a row for 12, and the summary calls 12 applied."
+
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_no_migration_after_the_failed_one_is_applied"]
+
+[task]
+instruction_sha256 = "064722b0dbff497d3903c97870b313f2b001c04a3745038a72bc054ee97278f8"
+environment_sha256 = "7d148543bd7eba2a220c86571df662b2cc4b180ff11ce04e67bb19f6ac099be6"
+
+[context]
+agent_timeout_sec = "180.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "0388d1c830095b8647ae2412afdd6718c0bae6b76249196b27bb216393439798"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

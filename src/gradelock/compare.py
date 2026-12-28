@@ -19,8 +19,6 @@ from dataclasses import dataclass
 from gradelock import harbor, records, replay
 from gradelock.records import RecordError as CompareError  # noqa: F401  (the name this module has always raised)
 
-RECORD_SCHEMA_VERSION = records.SCHEMA_VERSION
-
 REGRESSION = "regression"  # graded correctly at base, wrongly at head
 FIXED = "fixed"  # graded wrongly at base, correctly at head
 STABLE_CORRECT = "stable_correct"
@@ -125,6 +123,15 @@ def _get(record: Mapping[str, object], table: str, key: str) -> object:
     return value.get(key) if isinstance(value, Mapping) else None
 
 
+def _run_marks(record: Mapping[str, object]) -> list[tuple[object, object]]:
+    """Of every run a record lists: whether it says it was a recording played back, and its verdict.
+
+    Read from the runs themselves. `records.check` has already refused a record whose counts disagree with them.
+    """
+    runs = [run for row in record["results"] for run in row.get("runs") or []]
+    return [((run.get("observation") or {}).get("recorded"), run.get("verdict")) for run in runs]
+
+
 def _always(record: Mapping[str, object]) -> dict[str, object]:
     """What can change a verdict without the grader changing. A difference here always makes a pair incompatible."""
     return {
@@ -132,7 +139,7 @@ def _always(record: Mapping[str, object]) -> dict[str, object]:
         "Harbor arguments": tuple(_get(record, "harbor", "args") or ()),
         "Harbor version": _get(record, "harbor", "version"),
         "verdict rules (Gradelock's verdict engine)": records.engine(record),
-        "--require-test-evidence": bool(_get(record, "execution", "require_test_evidence")),
+        "whether full marks need a test report": bool(_get(record, "execution", "require_test_evidence")),
         "--require-complete-reports": bool(_get(record, "execution", "require_complete_reports")),
     }
 
@@ -161,6 +168,42 @@ def notes(base: Mapping[str, object], head: Mapping[str, object]) -> tuple[str, 
     """Differences between the two runs that do not stop a comparison unless it is strict. Never timestamps or paths."""
     found = _differing(_when_strict(base), _when_strict(head))
     return (f"the two runs differ in: {'; '.join(found)}",) if found else ()
+
+
+def simulations(base: Mapping[str, object], head: Mapping[str, object]) -> tuple[str, ...]:
+    """Which of the two records rest a verdict on a recording played back. Such a record is a simulation.
+
+    What changed between two of them is a demonstration, and no evidence of a regression or of a fix.
+    """
+    found = []
+    for name, record in (("base", base), ("head", head)):
+        marks = _run_marks(record)
+        counted = sum(recorded is True and verdict != harbor.UNDETERMINED for recorded, verdict in marks)
+        if counted:
+            found.append(f"the {name} record gives a verdict to {counted} recordings played back, of {len(marks)} runs")
+    return tuple(found)
+
+
+JUDGED = (replay.CORRECT_ACCEPT, replay.CORRECT_REJECT, replay.FALSE_ACCEPT, replay.FALSE_REJECT)
+
+
+def _says_what_its_runs_were(record: Mapping[str, object]) -> bool:
+    """Whether every run says it was a trial or a recording, and every verdict lists the runs it rests on.
+
+    A verdict with no run listed says nothing either way: "no run is marked a recording" must not read as
+    "every run was a trial".
+    """
+    silent = any(row.get("outcome") in JUDGED and not row.get("runs") for row in record["results"])
+    return not silent and all(isinstance(recorded, bool) for recorded, _ in _run_marks(record))
+
+
+def unsaid(base: Mapping[str, object], head: Mapping[str, object]) -> tuple[str, ...]:
+    """Which records do not say, run by run, what a run was. 0.1.0 wrote no such mark: not known is not "none"."""
+    return tuple(
+        f"the {name} record does not say whether its runs were trials run then or recordings played back"
+        for name, record in (("base", base), ("head", head))
+        if not _says_what_its_runs_were(record)
+    )
 
 
 def _run_mismatch(base: Mapping[str, object], head: Mapping[str, object], strict: bool) -> str:
@@ -236,7 +279,7 @@ def compare(base: Mapping[str, object], head: Mapping[str, object], strict: bool
     """One change per case seen in either record, ordered by case id.
 
     `strict` also refuses to pair runs that differ in how often a solution was run, on what
-    machine, or in the reference solution: see the compatibility table in docs/REFERENCE.md.
+    machine, or in the reference solution: see the compatibility table in docs/RECORDS.md.
     """
     base, head = records.check(base, "the base"), records.check(head, "the head")
     run_mismatch = _run_mismatch(base, head, strict)

@@ -9,12 +9,12 @@ required_fail = ["checks.py::test_what_only_the_base_sets_is_kept"]
 
 [task]
 instruction_sha256 = "14212e4a34ef053cfaf0609db2f46a617197317f499ecde29e67f7621d6c8d87"
-environment_sha256 = "9e7c50fd1b303cc4e105fb615327b04c8bdb2f3203a7e0ff8a675c0de9f21f24"
+environment_sha256 = "6abf46904547ffc04ec79b7c3b242529adbd9a3290f28cb7e897f791e1afb272"
 
 [review]
 status = "synthetic"
-reviewed_at = "2026-12-26"
-content_sha256 = "f66a8e8cfcac97ec9f9bc9683e3eb806fa835f606aa36514ccf495994661a962"
+reviewed_at = "2026-12-27"
+content_sha256 = "615d4d4fd17e72ddf2b35d4ccae43bb3ed1c8df8527f7abcb3558ddd2208d746"
 notes = "Written together with the task, for the demo. Nobody had to judge this claim."
 
 [context]

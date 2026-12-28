@@ -121,7 +121,7 @@ def record(make_task: Callable, make_case: Callable, replay_args: Callable, tmp_
 
 
 def test_a_record_holds_what_is_needed_to_repeat_the_run(record: dict) -> None:
-    assert record["schema_version"] == 3
+    assert record["schema_version"] == 4
     assert record["started_at"].endswith("Z") and record["finished_at"].endswith("Z")
     assert set(record["gradelock"]) == {"version", "git_revision", "git_dirty", "verdict_engine"}
     assert record["gradelock"]["verdict_engine"] == replay.VERDICT_ENGINE
@@ -154,7 +154,9 @@ def test_a_record_holds_what_is_needed_to_repeat_the_run(record: dict) -> None:
         "undetermined": 0,
         "infrastructure_failures": 0,
         "recorded": 0,
+        "fresh": 3,
     }
+    assert (result["independent"], result["confirmed"]) == (3, True)
     assert [run["evidence"] for run in result["runs"]] == ["verified"] * 3
     assert all(run["observation"]["started_at"].endswith("Z") for run in result["runs"])
 
@@ -302,7 +304,7 @@ def test_a_record_written_by_0_1_0_can_still_be_exported(tmp_path: Path, capsys:
 
 
 def test_a_login_in_an_image_name_is_hidden_however_it_is_written(record: dict) -> None:
-    """Seen in review: a password with a slash or an at sign in it got past the pattern."""
+    """Regression: a password with a slash or an at sign in it got past the pattern."""
     task = next(iter(record["tasks"]))
     for image in (f"https://u:pa/{SECRET}@reg.example/x", f"https://u:{SECRET}@more@reg.example/x:1"):
         edited = {**record, "tasks": {task: {**record["tasks"][task], "docker_image": image}}}
@@ -313,7 +315,7 @@ def test_a_login_in_an_image_name_is_hidden_however_it_is_written(record: dict) 
 
 
 def test_an_edited_record_cannot_carry_text_of_its_own_into_an_export(record: dict) -> None:
-    """Seen in review: fields an export copies as they are could hold anything in a file someone edited."""
+    """Regression: fields an export copies as they are could hold anything in a file someone edited."""
     task = next(iter(record["tasks"]))
     edited = {
         **record,
@@ -343,13 +345,13 @@ def test_an_edited_record_cannot_carry_text_of_its_own_into_an_export(record: di
     ],
 )
 def test_an_at_sign_that_is_not_part_of_a_login_is_left_alone(argument: str) -> None:
-    """Seen in review: hiding everything up to the last @ turned two different Harbor commands into one, so
+    """Regression: hiding everything up to the last @ turned two different Harbor commands into one, so
     a results file no longer said which harness had made it."""
     assert meta.redact([argument]) == [argument]
 
 
 def test_hiding_logins_takes_no_longer_on_a_long_argument_built_to_be_slow() -> None:
-    """Seen in review: two seconds for 60 kB. A hand-edited record is read by `export`."""
+    """Regression: two seconds for 60 kB. A hand-edited record is read by `export`."""
     started = time.monotonic()
 
     meta.redact(["://a:" * 40_000, "://" * 40_000])
@@ -368,7 +370,7 @@ def test_hiding_logins_takes_no_longer_on_a_long_argument_built_to_be_slow() -> 
     ],
 )
 def test_a_login_is_hidden_whole_whatever_sits_in_the_name_or_the_password(argument: str) -> None:
-    """Seen in review: the narrower pattern stopped at the first at sign, and the rest of a password that
+    """Regression: the narrower pattern stopped at the first at sign, and the rest of a password that
     held a slash was left in the results file."""
     (hidden,) = meta.redact([argument])
 
@@ -376,7 +378,7 @@ def test_a_login_is_hidden_whole_whatever_sits_in_the_name_or_the_password(argum
 
 
 def test_a_query_or_a_fragment_on_an_image_name_is_not_exported(record: dict) -> None:
-    """Seen in review: no image is named with one, and a token could ride in it."""
+    """Regression: no image is named with one, and a token could ride in it."""
     task = next(iter(record["tasks"]))
     images = (
         f"https://reg.example/x?token={SECRET}",

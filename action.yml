@@ -1,0 +1,124 @@
+# A composite action: install Gradelock, run `gradelock gate` once, upload what it wrote.
+# Use it from a `pull_request` workflow whose job has checked the pull request out with
+# `fetch-depth: 0`. docs/examples/grader-check.yml is such a workflow, and
+# docs/examples/grader-check-advanced.yml is the same job written out as steps.
+#
+# This action has not been run on GitHub. Its two scripts are, word for word, the ones in
+# grader-check-advanced.yml, which Gradelock's tests run in a temporary repository
+# (tests/test_workflow.py). Nothing has executed the Actions syntax around them.
+name: Gradelock gate
+description: >-
+  Replay a benchmark repository's reviewed cases through Harbor against the graders in a
+  pull request, and fail when a grader gets one wrong.
+
+inputs:
+  gradelock:
+    description: >-
+      The pip requirement to install Gradelock from, pinned to a commit you have read:
+      "gradelock @ git+https://github.com/AvnishRana25/gradelock@<commit>".
+    required: true
+  cases:
+    description: The folder of cases. Its lock file is <cases>/gradelock.lock.json.
+    default: cases
+  taskset:
+    description: The folder that holds tasks/.
+    default: .
+  base:
+    description: The base commit. Used only when what is checked out is not GitHub's merge commit.
+    default: ${{ github.event.pull_request.base.sha }}
+  harbor-version:
+    description: The Harbor release to replay with.
+    default: "0.31.0"
+  uv-version:
+    description: The uv release to install.
+    default: "0.11.23"
+  compare-base:
+    description: >-
+      "true" to also replay against the base commit's graders and report what changed.
+      It doubles the Harbor runs and never changes the outcome.
+    default: "false"
+  allow-unreviewed:
+    description: >-
+      "true" to pass cases no person has reviewed: for a repository of synthetic examples.
+    default: "false"
+  allow-incomplete-reports:
+    description: >-
+      "true" for graders that stop at their first failed test (`pytest -x`): a verdict may
+      then rest on a test report with a gap.
+    default: "false"
+  max-seconds:
+    description: >-
+      The replay ends by itself once this many seconds have gone by, exits 2 and leaves its
+      record. With compare-base the second replay gets what is left of them, counted from
+      the gate's start. Keep it under the job's timeout-minutes, or GitHub stops the job
+      and nothing is uploaded. "0" is no limit.
+    default: "3000"
+  artifact-name:
+    description: The name of the uploaded artifact.
+    default: gradelock-results
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        # Named, so that the pull request cannot choose it: with no version given, the
+        # action is documented to look for one in the checkout's uv.toml and pyproject.toml.
+        version: ${{ inputs.uv-version }}
+        # And its cache stays out of the checkout, where no file of the pull request's
+        # can name the folder every later `uv` would read from.
+        enable-cache: false
+        cache-local-path: ${{ runner.temp }}/uv-cache
+
+    - name: Install Gradelock
+      # Outside the checkout and with --no-config, so that no file in the pull request has
+      # a say in what is installed. In its own step, so that a failed download is never
+      # mistaken for exit code 1 from a replay.
+      shell: bash
+      env:
+        UV_NO_CONFIG: "1"
+        GRADELOCK: ${{ inputs.gradelock }}
+      run: |
+        : "${GRADELOCK:?name the pip requirement to install Gradelock from, pinned to a commit}"
+        cd "$RUNNER_TEMP"
+        uv venv --no-config --python ">=3.12" "$RUNNER_TEMP/gradelock-venv"
+        uv pip install --no-config --python "$RUNNER_TEMP/gradelock-venv/bin/python" "$GRADELOCK"
+        echo "$RUNNER_TEMP/gradelock-venv/bin" >> "$GITHUB_PATH"
+
+    - name: Replay the cases
+      # Exit code 1: a grader gets a reviewed case wrong, and a repeat run agreed. 2: no
+      # verdict, or a requirement not met. Both fail the job. Every input and the labels
+      # reach the script through the environment and are never pasted into it.
+      shell: bash
+      env:
+        UV_NO_CONFIG: "1" # for the `uvx` Gradelock starts Harbor with
+        CASES: ${{ inputs.cases }}
+        TASKSET: ${{ inputs.taskset }}
+        BASE: ${{ inputs.base }}
+        HARBOR_VERSION: ${{ inputs.harbor-version }}
+        COMPARE_BASE: ${{ inputs.compare-base }}
+        ALLOW_UNREVIEWED: ${{ inputs.allow-unreviewed }}
+        ALLOW_INCOMPLETE_REPORTS: ${{ inputs.allow-incomplete-reports }}
+        MAX_SECONDS: ${{ inputs.max-seconds }}
+        PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+      run: |
+        options=()
+        if [ "$COMPARE_BASE" = "true" ]; then options+=(--compare-base); fi
+        if [ "$ALLOW_UNREVIEWED" = "true" ]; then options+=(--allow-unreviewed); fi
+        if [ "$ALLOW_INCOMPLETE_REPORTS" = "true" ]; then options+=(--allow-incomplete-reports); fi
+        gradelock gate "$CASES" --taskset "$TASKSET" --base "$BASE" --build \
+          --harbor "uvx --from harbor==$HARBOR_VERSION harbor" \
+          --max-seconds "$MAX_SECONDS" --labels-json "$PR_LABELS" "${options[@]}" \
+          --out "$RUNNER_TEMP/gradelock" --summary "$GITHUB_STEP_SUMMARY"
+
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      if: ${{ !cancelled() }}
+      with:
+        name: ${{ inputs.artifact-name }}
+        # results.json names reviewers and quotes test names. Use `gradelock export` first
+        # if the artifact of a public repository should not carry them.
+        path: |
+          ${{ runner.temp }}/gradelock/**/results.json
+          ${{ runner.temp }}/gradelock/gate.json
+          ${{ runner.temp }}/gradelock/comparison.json
+        if-no-files-found: warn

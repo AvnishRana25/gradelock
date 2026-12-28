@@ -14,12 +14,15 @@ from collections.abc import Mapping, Sequence
 from importlib import metadata
 from pathlib import Path
 
+from gradelock.evidence import RECORDINGS
+from gradelock.harbor import ACCEPT, EVIDENCE, REJECT, UNDETERMINED
+
 REDACTED = "<redacted>"
 SENSITIVE_NAME = re.compile(r"token|secret|password|passwd|credential|auth|api[_-]?key|private[_-]?key", re.IGNORECASE)
 # The login in front of a host. After `name:` everything up to the last @ is the password, which may hold a
 # slash or an @ of its own, as the name may. `host:port/...@...` is a path and not a login, or `harbor@v0.31.0`
 # in a git URL would be hidden and two harnesses would read as one. Without a colon, the login ends at the
-# first slash, ? or #. ponytail: missed are a password that starts with digits followed by a slash, ? or #,
+# first slash, ? or #. Not caught: a password that starts with digits followed by a slash, ? or #,
 # and one that holds a slash and is longer than the limit, which keeps a hostile argument from costing
 # seconds. Still hidden though it is no login: text after `host:port` that is not a path, up to a later @.
 URL_LOGIN = re.compile(r"://(?:[^/\s:\[]*:(?!\d+(?:[/\s?#]|$))\S{0,512}@|[^/\s?#]*@)")
@@ -40,6 +43,8 @@ SHARED_RESULT_LATER = {
     + ("unrelated_failure", "incomplete_evidence", "inconsistent_evidence", "infrastructure_failure"),
     "context": ("same", "changed", "unrecorded", "unknown"),
 }
+SHARED_COUNTS = {"independent": int, "confirmed": bool}
+SHARED_VERDICTS = (ACCEPT, REJECT, UNDETERMINED)
 # Of a task, only these are shared, and only as digests. Its run settings by name and value are not.
 DIGESTS_OF_A_TASK = ("instruction_sha256", "environment_sha256", "tests_sha256", "solution_sha256")
 DIGESTS_OF_A_TASK += ("task_toml_sha256", "settings_sha256", "context_sha256", "docker_image_digest")
@@ -82,10 +87,18 @@ def redact(arguments: Sequence[str]) -> list[str]:
     return safe
 
 
+# How every git command against a task set starts. The files of a git repository (HEAD, config, objects,
+# refs) can be committed into a folder like any others. A git started in that folder would take them for
+# the repository: its history would be whatever the commit's author wrote, and its config can name programs
+# for git to run. With this setting git refuses such a folder outright. git before 2.38 does not know the
+# setting and ignores it without a word, which is why `gradelock gate` refuses to run with an older git.
+GIT = ("git", "-c", "safe.bareRepository=explicit")
+
+
 def _git(folder: Path, *arguments: str) -> str | None:
     try:
         done = subprocess.run(
-            ["git", "-C", str(folder), *arguments], capture_output=True, text=True, timeout=GIT_TIMEOUT_SEC
+            [*GIT, "-C", str(folder), *arguments], capture_output=True, text=True, timeout=GIT_TIMEOUT_SEC
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -147,11 +160,14 @@ def _without_folders(word: str) -> str:
 def _shared_run(run: Mapping[str, object]) -> dict[str, object]:
     seen = run["observation"]
     statuses = [status if status in SHARED_TEST_STATUSES else "other" for _, status in seen["tests"]]
+    recorded = seen.get("recorded")
     return {
-        "verdict": run["verdict"],
-        "evidence": run["evidence"],
+        # One of a few words each. In a file someone edited, anything else is not copied.
+        "verdict": run["verdict"] if run["verdict"] in SHARED_VERDICTS else None,
+        "evidence": run["evidence"] if run["evidence"] in EVIDENCE else None,
         **{key: seen[key] for key in SHARED_OBSERVATION},
-        "recorded": seen.get("recorded"),  # a recording played back; a record from before 0.2.0 does not say
+        # A recording played back; a record from before 0.2.0 does not say.
+        "recorded": recorded if isinstance(recorded, bool) else None,
         "tests": {status: statuses.count(status) for status in sorted(set(statuses))},
     }
 
@@ -177,6 +193,17 @@ def _is_digest_or_unset(value: object) -> bool:
     return value is None or (isinstance(value, str) and bool(SHA256.fullmatch(value)))
 
 
+def _counts(table: object) -> dict[str, int]:
+    """The whole numbers of a table of counts. In a file someone edited, anything else is not copied."""
+    return {key: value for key, value in table.items() if type(value) is int} if isinstance(table, Mapping) else {}
+
+
+def _shared_execution(execution: Mapping[str, object]) -> dict[str, object]:
+    recordings = execution.get("recordings")
+    said = {"recordings": recordings if recordings in RECORDINGS else None} if "recordings" in execution else {}
+    return {**execution, **said}
+
+
 def export(record: Mapping[str, object]) -> dict[str, object]:
     """A copy of a results record that can be published.
 
@@ -189,6 +216,8 @@ def export(record: Mapping[str, object]) -> dict[str, object]:
     harbor = record["harbor"]
     shared = {
         **{key: record[key] for key in SHARED_TOP},
+        "execution": _shared_execution(record["execution"]),
+        "coverage": _counts(record["coverage"]),
         "sanitized": True,
         # A command or an argument can name a file anywhere on this machine. Only the file's own name is kept.
         "harbor": {
@@ -203,8 +232,10 @@ def export(record: Mapping[str, object]) -> dict[str, object]:
                 **{key: row[key] for key in SHARED_RESULT},
                 # One of a few words each. In a file someone edited, anything else is not copied.
                 **{key: row.get(key) if row.get(key) in words else None for key, words in SHARED_RESULT_LATER.items()},
+                # From schema 4 on. In a file someone edited, a count that is not one is not copied.
+                **{key: row.get(key) if type(row.get(key)) is kind else None for key, kind in SHARED_COUNTS.items()},
                 "review": {key: row["review"].get(key) for key in SHARED_REVIEW},
-                "distribution": row["distribution"],
+                "distribution": _counts(row["distribution"]),
                 "runs": [_shared_run(run) for run in row["runs"]],
             }
             for row in record["results"]

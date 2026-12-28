@@ -1,9 +1,76 @@
-# Moving from 0.1.0 to 0.2.0
+# Moving between versions
 
-What happens to files written by Gradelock 0.1.0, and the few commands to run once.
+What happens to files written by an older Gradelock, and the few commands to run once.
 Nothing here is automatic, and nothing rewrites a file you did not ask it to.
 
-## In short
+- [From 0.2.0 to 0.3.0](#from-020-to-030)
+- [From 0.1.0 to 0.2.0](#from-010-to-020)
+
+## From 0.2.0 to 0.3.0
+
+Case files and the lock file are unchanged: the case schema is still 2, the lock schema
+still 1, and a review made under 0.2.0 is still current. What changed is what a run must
+show before its verdict is believed, so a check that passed can now exit 2.
+
+| File | Written by 0.2.0 | Under 0.3.0 |
+|---|---|---|
+| `case.toml`, `gradelock.lock.json` | still load | nothing to do |
+| `results.json`, schema 3 | read by `compare` and `export` | cannot resolve a known defect; `incompatible` in a comparison with a 0.3.0 record |
+| `results.json`, schema 2 (0.1.0) | read by `compare` and `export` | as before, and refused by `compare --ci`: its runs do not say whether they were trials |
+| `results.partial.json` | not written | written by an interrupted run; refused by every command that reads a record |
+
+### Results files
+
+`schema_version` is 4, and the verdict engine is 3.
+
+| New | Where | A schema 3 file |
+|---|---|---|
+| `fresh_runs`, `recordings`, `max_seconds`, `trial_timeout_sec` | `execution` | has none: "not recorded" |
+| `independent`, `confirmed` | `results[]` | has none: "not recorded", never 0 and never false |
+| `fresh` | `results[].distribution` | has none |
+| `partial`, `interrupted` | top level, only in `results.partial.json` | never has them |
+
+- Nothing is rewritten. A schema 2 or 3 record is read as it is, and what it lacks is
+  reported as not recorded. There is no command that converts one, because nothing could
+  fill in what the older run did not write down.
+- `gradelock compare` pairs a record only with one judged by the same rules: a 0.2.0
+  record with a 0.2.0 record, never with a 0.3.0 one (the same trial can be read
+  differently: full marks without a test report were a verdict in 0.2.0). To compare
+  across the upgrade, replay the base again with 0.3.0.
+- A schema 4 record is checked more closely than older ones: every run must say whether
+  it was a trial, the counts of fresh and recorded runs must match the runs listed, and
+  a result cannot claim more confirming trials than it lists. Older records are held to
+  what their own version wrote.
+- `gradelock cases resolve --results` refuses a 0.2.0 record, as 0.2.0 refused a 0.1.0
+  one. Replay the case with 0.3.0.
+
+### Behaviour that changed
+
+The full list is in [CHANGELOG.md](../CHANGELOG.md). The ones most likely to change the
+exit code of a check you already run:
+
+1. **A grader that writes no test report gives no verdict** (exit 2) where full marks
+   from it were an acceptance. If the grader can only ever write a reward, pass
+   `--allow-reward-only`: the run then says so in its report and its record.
+   `--require-test-evidence` is still accepted and now changes nothing. It is refused
+   together with `--allow-reward-only`.
+2. **A test the reference solution's report lists and this run's report lacks is a gap.**
+   The verdict is `partial` where it was `verified`, and no verdict under
+   `--require-complete-reports`. A grader that stops at its first failure is the usual
+   cause.
+3. **A recording played back is never a verdict.** This only concerns `gradelock demo`
+   and anyone who pointed `--harbor` at the demo's stand-in: such a run exits 2 unless it
+   is told `--simulation`, and a comparison of such records needs `--simulation` too.
+4. **The deadline on a Harbor run can be set** (`--trial-timeout`, one hour as before),
+   and a trial that passes it is now stopped with its containers, where only the first
+   process was killed. It is an infrastructure failure, as it was.
+5. **An interrupted run writes `results.partial.json`** where it wrote nothing. Do not
+   upload it as a result; nothing in Gradelock will read it as one.
+6. `kill`, a hang-up and a cancelled CI job now stop Harbor as Ctrl-C does, and exit 2.
+
+## From 0.1.0 to 0.2.0
+
+### In short
 
 | File | Written by 0.1.0 | Under 0.2.0 |
 |---|---|---|
@@ -14,7 +81,7 @@ Nothing here is automatic, and nothing rewrites a file you did not ask it to.
 | `results.json`, schema 1 (before 0.1.0) | not read by 0.1.0 either | not read; replay again |
 | `comparison.json` | not read back by any command | new keys; see below |
 
-## Case files
+### Case files
 
 The case schema number is still 2. No field was removed or renamed, and a case that does
 not use the new tables signs exactly the digest it signed in 0.1.0. A test pins that
@@ -39,7 +106,7 @@ gradelock cases lock CASES                                            # write th
 gradelock cases lock CASES --check                                    # exits 0 again
 ```
 
-## The lock file
+### The lock file
 
 `gradelock cases lock` now writes two more keys for every case: `context_sha256` (null
 for a case that records no run settings) and `excused_until` (the last day a known defect
@@ -55,7 +122,7 @@ excuses the case; null when none does).
   as excused by a known defect: 0.1.0 did not record the excuse's last day, so the old
   lock cannot show it was left alone, and that one pull request needs the label.
 
-## Results files
+### Results files under 0.2.0
 
 `schema_version` is 3. What is new, and how a reader that only knows schema 2 fares:
 
@@ -81,7 +148,7 @@ excuses the case; null when none does).
 - Schema 1 files, written before 0.1.0 was released, were not read by 0.1.0 and are not
   read now. They are left where they are.
 
-## Behaviour that changed
+### Behaviour that changed in 0.2.0
 
 The full list is in [CHANGELOG.md](../CHANGELOG.md). The ones most likely to change the
 exit code of a check you already run:

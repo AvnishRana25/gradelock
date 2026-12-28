@@ -1,0 +1,25 @@
+schema_version = 2
+validity = "invalid"
+requirement = "A cancelled order adds nothing."
+justification = "It adds every order after the checkpoint whatever its status, so the cancelled orders on lines 13 and 15 are counted: carol 695 where the answer is 620, and heidi 90 where heidi should not appear."
+
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_a_cancelled_order_adds_nothing"]
+
+[task]
+instruction_sha256 = "8ad525854cc75189f822307e498b9fb7ffd9eeda904476742f0c5b00056b80c4"
+environment_sha256 = "b358ee1acf1b87152afccb3239bf2724c636b042b0d2fad0ffac41975e7c3fce"
+
+[context]
+agent_timeout_sec = "180.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "793610c24885086b8545d290a47313d3dc11fb1db78197f7ac01ebe422b2f7e6"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

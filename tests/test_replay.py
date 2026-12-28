@@ -22,7 +22,8 @@ from conftest import (
     seen,
 )
 
-from gradelock import casefile, cases, cli, harbor, replay
+from gradelock import casefile, cases, cli, evidence, harbor, replay
+from gradelock.evidence import EvidencePolicy
 
 CONFIRM = 2
 
@@ -361,6 +362,7 @@ def test_repeat_runs_every_solution_that_many_times_even_when_nothing_is_surpris
         "undetermined": 0,
         "infrastructure_failures": 0,
         "recorded": 0,
+        "fresh": 3,
     }
     assert replay.distribution(reference.runs)["accepted"] == 3
 
@@ -378,6 +380,7 @@ def test_one_disagreeing_run_among_the_repeats_is_flaky_and_counted(replayed: Ca
         "undetermined": 0,
         "infrastructure_failures": 0,
         "recorded": 0,
+        "fresh": 5,
     }
     assert "runs disagreed (reject, accept, reject, reject, reject)" in result.reason
     assert replay.exit_code([result]) == replay.EXIT_UNDETERMINED
@@ -464,16 +467,60 @@ def test_a_case_the_task_left_behind_is_told_how_to_come_back(make_task: Callabl
     assert "cases review" in result.reason and "--taskset" in result.reason
 
 
-def test_full_marks_with_no_test_report_are_believed_unless_test_evidence_is_required(replayed: Callable) -> None:
-    (reference, result), _ = replayed("valid", [NO_REPORT], reference_runs=(NO_REPORT,))
-    (strict_reference, strict_result), _ = replayed(
-        "valid", [NO_REPORT], reference_runs=(NO_REPORT,), require_tests=True
+def test_full_marks_with_no_test_report_are_no_verdict_unless_a_bare_reward_is_allowed(replayed: Callable) -> None:
+    (strict_reference, strict_result), strict_calls = replayed("valid", [NO_REPORT], reference_runs=(NO_REPORT,))
+    (reference, result), _ = replayed(
+        "valid", [NO_REPORT], reference_runs=(NO_REPORT,), rules=EvidencePolicy(require_tests=False)
     )
 
+    assert (strict_reference.outcome, strict_result.outcome) == (replay.INCONCLUSIVE, replay.INCONCLUSIVE)
+    assert "wrote no test report" in strict_reference.reason and "the-case" not in strict_calls
     assert (reference.outcome, result.outcome) == (replay.CORRECT_ACCEPT, replay.CORRECT_ACCEPT)
     assert result.runs[0].evidence == harbor.REWARD_ONLY
-    assert (strict_reference.outcome, strict_result.outcome) == (replay.INCONCLUSIVE, replay.INCONCLUSIVE)
-    assert "test evidence is required" in strict_reference.reason
+
+
+PLAYED_ACCEPT = dataclasses.replace(ACCEPTED, recorded=True)  # what a stand-in for Harbor plays back
+PLAYED_REJECT = dataclasses.replace(REJECTED, recorded=True)
+SIMULATION = EvidencePolicy(recordings=evidence.SIMULATED)
+
+
+def test_a_recording_played_back_is_no_verdict_and_says_how_to_demonstrate_with_one(replayed: Callable) -> None:
+    """The audited hole: a wrong verdict was 'confirmed' by playing the one recording of it a second time."""
+    (reference, result), calls = replayed("invalid", [PLAYED_REJECT], reference_runs=(PLAYED_ACCEPT,))
+
+    assert (reference.outcome, reference.status) == (replay.INCONCLUSIVE, replay.UNDETERMINED)
+    assert {run.evidence for run in reference.runs} == {harbor.RECORDING_REFUSED}
+    assert "a recording played back, not a trial run now" in reference.reason
+    assert "--simulation" in reference.reason
+    assert result.outcome == replay.INCONCLUSIVE and "the-case" not in calls  # no control, so nothing is judged
+    assert replay.exit_code([reference, result]) == replay.EXIT_UNDETERMINED
+
+
+def test_a_declared_simulation_counts_each_playback_and_never_calls_the_result_confirmed(replayed: Callable) -> None:
+    (reference, result), calls = replayed("valid", [PLAYED_REJECT], reference_runs=(PLAYED_ACCEPT,), rules=SIMULATION)
+
+    assert (result.outcome, result.status) == (replay.FALSE_REJECT, replay.FAIL)  # what the demo shows
+    assert calls.count("the-case") == 1 + CONFIRM
+    assert (result.independent, result.confirmed) == (0, False)  # three playbacks, and no trial among them
+    assert (reference.independent, reference.confirmed) == (0, False)
+    assert replay.distribution(result.runs)["recorded"] == 3 and replay.distribution(result.runs)["fresh"] == 0
+
+
+def test_a_wrong_verdict_shown_by_fresh_trials_is_confirmed_by_them(replayed: Callable) -> None:
+    (reference, result), _ = replayed("valid", [REJECTED])
+
+    assert (result.outcome, result.status) == (replay.FALSE_REJECT, replay.FAIL)
+    assert (result.independent, result.confirmed) == (3, True)
+    assert (reference.independent, reference.confirmed) == (1, True)
+
+
+def test_a_run_that_gave_no_verdict_is_not_rewritten_because_it_was_played_back(replayed: Callable) -> None:
+    played_failure = dataclasses.replace(BROKEN, recorded=True)
+
+    (reference, _), _ = replayed("valid", [ACCEPTED], reference_runs=(played_failure,))
+
+    assert reference.outcome == replay.INFRA_FAILURE
+    assert {run.evidence for run in reference.runs} == {harbor.INFRASTRUCTURE_FAILURE}
 
 
 def test_the_reference_solution_is_the_control_and_never_counts_as_a_case(replayed: Callable) -> None:
@@ -552,7 +599,7 @@ def test_a_report_with_a_test_that_did_not_run_is_believed_unless_complete_repor
 
     (reference, result), _ = replayed("valid", [skipping], reference_runs=(skipping,))
     (strict_reference, strict_result), _ = replayed(
-        "valid", [skipping], reference_runs=(skipping,), require_complete=True
+        "valid", [skipping], reference_runs=(skipping,), rules=EvidencePolicy(require_complete=True)
     )
 
     assert (reference.outcome, result.outcome) == (replay.CORRECT_ACCEPT, replay.CORRECT_ACCEPT)
@@ -571,3 +618,35 @@ def test_a_reference_that_lists_an_id_twice_is_read_by_its_worst_status(replayed
 
     assert result.outcome == replay.INCONCLUSIVE
     assert "tests the reference did not pass" in result.reason
+
+
+def test_a_test_the_grader_defines_and_the_references_report_leaves_out_is_a_gap_as_a_skipped_one_is(
+    tmp_path: Path,
+) -> None:
+    """Regression: left out of the report, test_b cost the reference solution a note and nothing more; reported
+    as skipped, it made the evidence `partial`. Missing evidence must never count for more than skipped evidence."""
+    tests_dir = tmp_path / "a-task" / "tests"
+    tests_dir.mkdir(parents=True)
+    (tests_dir / "test_outputs.py").write_text("def test_a():\n    pass\n\n\ndef test_b():\n    pass\n")
+    ran = ("test_outputs.py::test_a", "passed")
+    reports = {"left out": (ran,), "skipped": (ran, ("test_outputs.py::test_b", "skipped"))}
+    complete = EvidencePolicy(require_complete=True)
+
+    by_default = {
+        name: replay.judge_reference(tmp_path / "a-task", lambda *_, tests=tests: seen(1.0, tests), 1)
+        for name, tests in reports.items()
+    }
+    with_complete_reports_required = {
+        name: replay.judge_reference(tmp_path / "a-task", lambda *_, tests=tests: seen(1.0, tests), 1, rules=complete)
+        for name, tests in reports.items()
+    }
+
+    assert {name: (result.outcome, result.runs[0].evidence) for name, result in by_default.items()} == {
+        "left out": ("correct_accept", "partial"),  # before: "verified"
+        "skipped": ("correct_accept", "partial"),
+    }
+    assert {name: result.outcome for name, result in with_complete_reports_required.items()} == {
+        "left out": "inconclusive",  # before: "correct_accept"
+        "skipped": "inconclusive",
+    }
+    assert "test_outputs.py::test_b" in by_default["left out"].reason

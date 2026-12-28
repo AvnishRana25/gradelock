@@ -1,0 +1,25 @@
+schema_version = 2
+validity = "invalid"
+requirement = "An event that arrives after one with a higher seq is not dropped: it takes effect at its own place in that order."
+justification = "It remembers the highest seq applied to each device and skips every line that is not above it. pump-1's seq 1 line, which sets limit to 80, comes after its seq 3 line and is skipped, so pump-1 has no limit."
+
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_an_event_that_arrives_late_still_takes_effect"]
+
+[task]
+instruction_sha256 = "75d2598a5779381ecb17e26daf15d29096f5ac19e0b2fde54f618ec372ab5fc6"
+environment_sha256 = "467c19267dbe9f90628f45c3f902e6341e2359fd69c7c069c322a2eedaeafb2b"
+
+[context]
+agent_timeout_sec = "180.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "a07b9a30dd4129f8299ee68eb6a19af2036094b6be25fe76bdecaa0d4f4fc229"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

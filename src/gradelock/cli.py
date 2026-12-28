@@ -6,13 +6,17 @@ import argparse
 import dataclasses
 import json
 import shlex
+import signal
 import sys
+import threading
 import time
 from pathlib import Path
 
-from gradelock import cli_cases, cli_replay, demo, discover, harbor, meta, policy, records, replay
+from gradelock import cli_cases, cli_replay, demo, discover, gate, harbor, meta, policy, records, replay
 from gradelock.cases import CaseError
 from gradelock.cli_common import add_run_options, fail, harbor_args, new_run_dir
+
+STOP_SIGNALS = (signal.SIGTERM, signal.SIGHUP)
 
 
 def _export(args: argparse.Namespace) -> int:
@@ -25,7 +29,7 @@ def _export(args: argparse.Namespace) -> int:
     if args.output is None:
         print(shared)
         return replay.EXIT_OK
-    args.output.write_text(shared + "\n")
+    records.write_whole(args.output, shared + "\n")
     print(f"export: {args.output}")
     return replay.EXIT_OK
 
@@ -114,7 +118,10 @@ def _add_other_commands(commands: argparse._SubParsersAction) -> None:
     command = commands.add_parser(
         "discover",
         help="experimental: remove one step at a time from the reference solution and see what the grader notices",
-        description="Proposes suspects for a person to review. Name tasks, or let --sample and --seed choose them.",
+        description="Proposes suspects for a person to review. Name tasks, or let --sample and --seed choose them. "
+        "Measured on six Terminal-Bench 2.1 tasks: 27 suspects from 69 shortened solutions, none judged a grader "
+        "defect (an AI-assisted reading no person has checked), and none of the five wrong verdicts already "
+        "documented on those tasks was among them. See docs/PLAN.md.",
     )
     command.add_argument("tasks", nargs="*", help="task names; leave out to sample from the eligible tasks")
     command.add_argument("--sample", type=int, default=0, help="how many tasks to probe when none are named")
@@ -136,12 +143,35 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     cli_replay.add_commands(commands)
     cli_cases.add_commands(commands)
+    gate.add_commands(commands)
     _add_other_commands(commands)
     return parser
 
 
+def _heard_as_interrupts() -> dict[int, object]:
+    """Have a `kill`, a `timeout` or a cancelled CI job stop a replay the way an interrupt does.
+
+    Those end a program with SIGTERM or SIGHUP. Harbor runs in a session of its own and never hears of either:
+    measured before this, Gradelock ended and Harbor went on with its containers, and no record said so. A
+    signal somebody chose to ignore (`nohup`) stays ignored. Returns what to put back afterwards.
+    """
+    if threading.current_thread() is not threading.main_thread():
+        return {}
+    unhandled = [stop for stop in STOP_SIGNALS if signal.getsignal(stop) is signal.SIG_DFL]
+    return {stop: signal.signal(stop, signal.default_int_handler) for stop in unhandled}
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    put_back = _heard_as_interrupts()
+    try:
+        return _handled(args)
+    finally:
+        for stop, handler in put_back.items():
+            signal.signal(stop, handler)
+
+
+def _handled(args: argparse.Namespace) -> int:
     try:
         return args.handler(args)
     except (CaseError, policy.PolicyError) as error:
@@ -151,6 +181,6 @@ def main(argv: list[str] | None = None) -> int:
         fail(f"stopped by an unexpected error: {type(error).__name__}: {error}")
         return replay.EXIT_UNDETERMINED
     except KeyboardInterrupt:
-        # Results are written when a run ends, so an interrupted one leaves no record that could be taken for whole.
-        fail("interrupted before it finished: no verdict, and no results file. Check for a container left running")
+        # A replay catches its own interrupt, stops Harbor and says what was left. This is for everything else.
+        fail("interrupted before it finished: no verdict, and no results file")
         return replay.EXIT_UNDETERMINED

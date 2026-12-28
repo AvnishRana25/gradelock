@@ -1,0 +1,25 @@
+schema_version = 2
+validity = "invalid"
+requirement = "Whatever they did to the schema is undone as well."
+justification = "In Python's default mode a transaction is opened only before an INSERT, UPDATE or DELETE, so the CREATE TABLE that migration 11 starts with is committed at once. The rollback brings the deleted user Di back and leaves the table email_log, empty, in the database. Everything else is right."
+
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_a_failed_migration_leaves_no_table_or_index"]
+
+[task]
+instruction_sha256 = "064722b0dbff497d3903c97870b313f2b001c04a3745038a72bc054ee97278f8"
+environment_sha256 = "7d148543bd7eba2a220c86571df662b2cc4b180ff11ce04e67bb19f6ac099be6"
+
+[context]
+agent_timeout_sec = "180.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "38e454943e16af03607f4b07173cbfb0fce163abd7e7a2b029d098bc8217b89e"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

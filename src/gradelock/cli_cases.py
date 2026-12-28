@@ -178,6 +178,13 @@ def add_commands(commands: argparse._SubParsersAction) -> None:
     group = commands.add_parser("cases", help="write and inspect case files").add_subparsers(
         dest="cases_command", required=True
     )
+    _add_drafting(group)
+    _add_signing(group)
+    _add_inventory(group)
+
+
+def _add_drafting(group: argparse._SubParsersAction) -> None:
+    """`cases list`, `new` and `import-kernelmind`: what is there, and how a proposed case starts."""
     command = group.add_parser(
         "list",
         help="every case, what its review is worth now, and whether it is enforced",
@@ -211,6 +218,9 @@ def add_commands(commands: argparse._SubParsersAction) -> None:
     command.add_argument("--comment", default="", help="a first-line comment, such as a keep-out-of-training marker")
     command.set_defaults(handler=_cases_import)
 
+
+def _add_signing(group: argparse._SubParsersAction) -> None:
+    """`cases review` and `resolve`: what a person puts their name to."""
     command = group.add_parser(
         "review",
         help="record a person's review of a case as it is on disk now",
@@ -256,6 +266,9 @@ def add_commands(commands: argparse._SubParsersAction) -> None:
     )
     command.set_defaults(handler=_cases_resolve)
 
+
+def _add_inventory(group: argparse._SubParsersAction) -> None:
+    """`cases revalidate` and `lock`: the run settings on record, and the list a baseline is checked against."""
     command = group.add_parser(
         "revalidate",
         help="record the run settings of each case's task as they are now (its execution context); not a review",

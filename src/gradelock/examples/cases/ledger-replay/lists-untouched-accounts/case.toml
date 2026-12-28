@@ -1,0 +1,25 @@
+schema_version = 2
+validity = "invalid"
+requirement = "A transaction that was aborted, or still open where the journal ends, changes nothing, and an account touched only by such transactions does not appear."
+justification = "It lists every account an ADD line names, so dave (touched only by the open t4) and grace (only by the aborted t3) appear with 0."
+
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_a_transaction_still_open_at_the_end_changes_nothing"]
+
+[task]
+instruction_sha256 = "24c900b35d339b7293563bc16e6a85f757e8749a0d15151695af92add73fadf8"
+environment_sha256 = "ccde786327b61a1a94d69247dc1ce0914166e4468e82d9ca5512be9c8b11b5d7"
+
+[context]
+agent_timeout_sec = "60.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "4e9633cedb1e34f39111cc67e421b9b57c1a93e25990b48f6dd799e3ad5a9295"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

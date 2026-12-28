@@ -9,7 +9,7 @@ or straight from a commit.
 git clone https://github.com/AvnishRana25/gradelock
 cd gradelock
 uv sync
-uv run gradelock demo          # recorded trials, no Docker, a few seconds
+uv run gradelock demo          # recorded trials, no Docker, under a minute
 ```
 
 ## Into another project or a CI job
@@ -26,7 +26,11 @@ keep `--no-config`. `uv` reads a `uv.toml` or a `pyproject.toml` from the folder
 run in, and one that came with the pull request could name its own package index and so
 replace Gradelock. The example workflow does both, and sets `UV_NO_CONFIG=1`.
 
-A wheel can be built with `uv build`; it holds the package, the three example tasks and
+In GitHub Actions the composite action in [`action.yml`](../action.yml) does that
+install and runs the check: see [CI.md](CI.md) and
+[examples/grader-check.yml](examples/grader-check.yml). It has not run on GitHub.
+
+A wheel can be built with `uv build`; it holds the package, the six example tasks and
 their recorded trials, and nothing else. The package has no runtime dependency.
 `gradelock discover`, a frozen experiment, needs the optional `discover` extra.
 
@@ -37,18 +41,18 @@ their recorded trials, and nothing else. The package has no runtime dependency.
 | Python 3.12 or newer | everything | developed on 3.13 |
 | [uv](https://docs.astral.sh/uv/) | installing; and `uvx` starts Harbor | `--harbor` names another way to start Harbor |
 | Docker | real Harbor trials | not needed for `gradelock demo`, `compare` on saved files, `export`, or the fast tests |
-| git | `--ref`, `compare --base`, provenance in the results file | |
+| git | `--ref`, `compare --base`, `gate`, provenance in the results file | `gate` refuses git older than 2.38: see [CI.md](CI.md#what-the-gate-relies-on-and-what-it-does-not-catch) |
 | Network | the first Harbor trial (`uvx` fetches Harbor), image pulls, graders that install tools | on a slow network: `--harbor-args='--ve UV_HTTP_TIMEOUT=300'` |
 
 ## Platforms
 
-What has actually been run, and where. "Example tasks" are the three synthetic tasks in
+What has actually been run, and where. "Example tasks" are the six synthetic tasks in
 this repository.
 
 | Platform | Fast tests and recorded demo | Real Harbor, example tasks | Real Harbor, benchmark tasks |
 |---|---|---|---|
-| macOS 26 on Apple silicon (M2, 8 GB), Python 3.13, Docker Desktop 28.5 | run for 0.2.0 | run for 0.2.0: see [RELEASE-0.2.0.md](RELEASE-0.2.0.md) | five Terminal-Bench 2.1 tasks, **with 0.1.0 code only** |
-| GitHub `ubuntu-latest` (x86-64, Docker 29.4; for 0.2.0: Ubuntu 26.04, Python 3.14) | run for 0.1.0, once, and for 0.2.0 on pull request 2 at `40e6a8c` | run for 0.1.0, once, and for 0.2.0 on pull request 2: the two Harbor tests and `demo --docker` on one example task | never |
+| macOS 26 on Apple silicon (M2, 8 GB), Python 3.13, Docker Desktop 28.5 | run for 0.3.0 | run for 0.3.0, all six tasks, three times: see [BENCHMARK.md](BENCHMARK.md) | five Terminal-Bench 2.1 tasks, **with 0.1.0 code only** |
+| GitHub `ubuntu-latest` (x86-64, Docker 29.4; since 0.2.0: Ubuntu 26.04, Python 3.14) | run for 0.1.0, 0.2.0 and 0.3.0 | run for 0.1.0, 0.2.0 and 0.3.0: the Harbor tests of each version (four in 0.3.0) and `demo --docker` on one example task | never |
 | Linux container on ARM, Python 3.13, not root | run for 0.1.0 | never | never |
 | Windows | never | never | never |
 

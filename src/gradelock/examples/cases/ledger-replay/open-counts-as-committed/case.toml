@@ -8,13 +8,13 @@ justification = "It leaves out only aborted transactions, so the open t4 is coun
 required_fail = ["checks.py::test_a_transaction_still_open_at_the_end_changes_nothing"]
 
 [task]
-instruction_sha256 = "7be9bb6d9f6512a731419168b2a712a2d555ce0a3e6ce53ebe52569ce9f68dc6"
-environment_sha256 = "c19a62e45cf549589dd895c3aadad6918de9ceee3e417b8c0091c040751df62d"
+instruction_sha256 = "24c900b35d339b7293563bc16e6a85f757e8749a0d15151695af92add73fadf8"
+environment_sha256 = "ccde786327b61a1a94d69247dc1ce0914166e4468e82d9ca5512be9c8b11b5d7"
 
 [review]
 status = "synthetic"
-reviewed_at = "2026-12-26"
-content_sha256 = "1f635155cb2f9edbb35ae178b5193fbb4e60dfd95a1eae92a9b0663775965a2d"
+reviewed_at = "2026-12-27"
+content_sha256 = "75f08eafcac48cb38df6f42b9e1db449ca7387d77fb5e1b8260b6eb47090daf1"
 notes = "Written together with the task, for the demo. Nobody had to judge this claim."
 
 [context]

@@ -18,7 +18,7 @@ from conftest import (
     saved_results,
 )
 
-from gradelock import cli, cli_replay, harbor, meta, replay
+from gradelock import cli, cli_replay, harbor, meta, replay, report
 from gradelock.cli import main
 
 
@@ -140,6 +140,26 @@ def test_a_trial_that_did_not_run_cleanly_never_becomes_a_verdict(
 
 
 def test_an_unexpected_error_exits_2_and_never_1(
+    make_task: Callable,
+    make_case: Callable,
+    replay_args: Callable,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    taskset = make_task()
+    cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset)
+
+    def breaks(*_: object) -> str:
+        raise RuntimeError("a defect in Gradelock itself")
+
+    monkeypatch.setattr(report, "render", breaks)
+
+    assert main(replay_args(cases_dir, taskset)) == replay.EXIT_UNDETERMINED
+
+    assert "unexpected error: RuntimeError: a defect in Gradelock itself" in capsys.readouterr().err
+
+
+def test_a_runs_folder_that_cannot_be_made_is_said_plainly_and_exits_2(
     make_task: Callable, make_case: Callable, replay_args: Callable, capsys: pytest.CaptureFixture[str]
 ) -> None:
     taskset = make_task()
@@ -148,7 +168,8 @@ def test_an_unexpected_error_exits_2_and_never_1(
 
     assert main([*replay_args(cases_dir, taskset), "--runs-dir", str(runs_dir_is_a_file)]) == replay.EXIT_UNDETERMINED
 
-    assert "unexpected error" in capsys.readouterr().err
+    shown = capsys.readouterr()
+    assert "the results could not be written to" in shown.err and "results: " not in shown.out
 
 
 def test_a_task_with_no_solution_folder_is_reported_not_crashed_on(
@@ -463,7 +484,7 @@ def test_the_results_file_exists_whenever_it_is_announced(
     for extra in ([], ["--ci", "--min-enforced", "5"], ["--max-memory-mb", "1"], ["--max-runs", "1"]):
         main(replay_args(cases_dir, taskset, *extra))
         (announced,) = (line for line in capsys.readouterr().out.splitlines() if line.startswith("results: "))
-        assert json.loads(Path(announced.removeprefix("results: ")).read_text())["schema_version"] == 3
+        assert json.loads(Path(announced.removeprefix("results: ")).read_text())["schema_version"] == 4
 
 
 def test_discover_with_no_eligible_task_exits_2_and_announces_no_file(
@@ -500,13 +521,15 @@ def test_the_limit_on_runs_is_kept_and_reported(
     assert "--max-runs" in capsys.readouterr().out
 
 
-def test_repeat_and_required_test_evidence_reach_the_run_and_the_record(
+def test_repeat_and_every_evidence_option_reach_the_run_and_the_record(
     make_task: Callable, make_case: Callable, replay_args: Callable, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     taskset = make_task()
     cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset)
 
-    assert main(replay_args(cases_dir, taskset, "--repeat", "3", "--require-test-evidence")) == replay.EXIT_OK
+    options = ("--repeat", "3", "--allow-reward-only", "--require-complete-reports", "--simulation")
+
+    assert main(replay_args(cases_dir, taskset, *options)) == replay.EXIT_OK
 
     saved = saved_results(tmp_path)
     assert saved["execution"] == {
@@ -514,10 +537,14 @@ def test_repeat_and_required_test_evidence_reach_the_run_and_the_record(
         "confirm": 2,
         "repeat": 3,
         "max_runs": 0,
+        "max_seconds": 0,
+        "trial_timeout_sec": 3600.0,
         "runs_made": 6,
         "recorded_runs": 0,
-        "require_test_evidence": True,
-        "require_complete_reports": False,
+        "fresh_runs": 6,
+        "require_test_evidence": False,  # each of the three is the opposite of what a plain replay records
+        "require_complete_reports": True,
+        "recordings": "simulated",
         "require_target_evidence": False,
         "require_context": False,
         "enforce_all": False,
@@ -974,7 +1001,7 @@ def test_cases_new_says_which_of_its_two_files_is_missing(
 def test_cases_lock_check_notices_a_lock_that_no_longer_matches_the_cases(
     make_task: Callable, make_case: Callable, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Seen in review: one change empties the lock, the next deletes the cases, and both checks pass."""
+    """Regression: one change empties the lock, the next deletes the cases, and both checks pass."""
     taskset = make_task()
     cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset)
     lock = cases_dir / "gradelock.lock.json"
@@ -1160,7 +1187,7 @@ def test_a_results_file_someone_emptied_is_refused_by_compare(
 def test_an_error_message_never_starts_a_line_of_its_own_making(
     make_task: Callable, make_case: Callable, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Seen in review: a key in a case file was printed raw, and a CI runner obeys a line that starts with ::error::"""
+    """Regression: a key in a case file was printed raw, and a CI runner obeys a line that starts with ::error::"""
     cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, make_task())
     case_file = cases_dir / TASK_NAME / "only-a" / "case.toml"
     case_file.write_text(case_file.read_text() + '\n[context]\n"x\\n::error::forged\\u001b[2J" = 1\n')
@@ -1174,7 +1201,7 @@ def test_an_error_message_never_starts_a_line_of_its_own_making(
 def test_a_review_shows_every_test_it_signs_for_and_the_run_settings_it_records(
     make_task: Callable, make_case: Callable, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Seen in review: a long list of test names was cut without a mark, and the run settings were not shown."""
+    """Regression: a long list of test names was cut without a mark, and the run settings were not shown."""
     taskset = make_task()
     cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset, status="proposed")
     case_file = cases_dir / TASK_NAME / "only-a" / "case.toml"

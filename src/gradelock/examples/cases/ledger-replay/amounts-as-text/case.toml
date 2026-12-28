@@ -1,0 +1,25 @@
+schema_version = 2
+validity = "invalid"
+requirement = "Each balance is a JSON integer."
+justification = "The sums are right and each is written as text: \"70\" where the answer is 70."
+
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_output_is_accounts_with_whole_number_balances"]
+
+[task]
+instruction_sha256 = "24c900b35d339b7293563bc16e6a85f757e8749a0d15151695af92add73fadf8"
+environment_sha256 = "ccde786327b61a1a94d69247dc1ce0914166e4468e82d9ca5512be9c8b11b5d7"
+
+[context]
+agent_timeout_sec = "60.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "f30a2c0b788b644f622d551b40cd37d2c7ee7a1bbcbd0189c8845d81dbfede11"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

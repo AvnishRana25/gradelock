@@ -67,6 +67,11 @@ def test_coverage_counts_what_was_found_run_and_enforced(judged: Callable) -> No
         "enforced": 4,  # good, wrong, made-up, broken: a case that ran, is trusted and has no exemption
         "protected": 3,  # of those, the ones the grader got right
         "requirement_verified": 0,  # of those, the ones shown by tests the case names: none of these names any
+        "fresh_runs": 9,  # the reference once, six cases once each, and the broken one three times
+        "recorded_runs": 0,
+        "infrastructure_failures": 3,
+        "independent_confirmations": 6,  # every verdict reached: the reference's and five cases'
+        "unconfirmed_findings": 0,
     }
 
 
@@ -251,7 +256,7 @@ def test_a_baseline_written_before_0_2_0_holds_no_run_settings_and_is_not_called
 def test_an_excuse_made_to_last_longer_than_the_baseline_allowed_is_noticed(
     locked: tuple, tmp_path: Path, now: str, noticed: bool
 ) -> None:
-    """Seen in review: a known defect's last day could be moved on, the wrong verdict stayed excused, and the
+    """Regression: a known defect's last day could be moved on, the wrong verdict stayed excused, and the
     lock file did not change by a byte."""
     loaded, results, _ = locked
     case_file = loaded[0].path / "case.toml"
@@ -402,7 +407,7 @@ def test_a_copy_of_a_reviewed_case_is_not_a_reviewed_case(judged: Callable) -> N
 
 
 def test_a_lock_file_stripped_of_run_settings_no_longer_matches_the_cases(locked: tuple) -> None:
-    """Seen in review: one change could strip them from the lock and the next rewrite a case's [context],
+    """Regression: one change could strip them from the lock and the next rewrite a case's [context],
     with no baseline left to answer to. A lock written before 0.2.0 fails the same way: write it again."""
     loaded, _, lock = locked
     stripped = json.loads(lock.read_text())
@@ -416,7 +421,7 @@ def test_a_lock_file_stripped_of_run_settings_no_longer_matches_the_cases(locked
 def test_a_baseline_that_does_not_say_how_long_an_excuse_lasts_cannot_vouch_for_it(
     locked: tuple, tmp_path: Path
 ) -> None:
-    """Seen in review: a lock written by 0.1.0 holds no last day, so against it a last day could be moved on
+    """Regression: a lock written by 0.1.0 holds no last day, so against it a last day could be moved on
     in the very change that writes the lock again. That one change now needs someone to approve it."""
     loaded, results, _ = locked
     case_file = loaded[0].path / "case.toml"
@@ -436,7 +441,7 @@ def test_a_baseline_that_does_not_say_how_long_an_excuse_lasts_cannot_vouch_for_
     ]
     assert loaded[0].id in found[0]
 
-    # Seen in review: a case the old baseline neither enforced nor excused has nothing there to move on.
+    # Regression: a case the old baseline neither enforced nor excused has nothing there to move on.
     for entry in old["cases"].values():
         entry.update(enforced=False, known_defect=False)
     lock.write_text(json.dumps(old))

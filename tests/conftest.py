@@ -7,6 +7,7 @@ because benchmark files must not be published in this repository.
 import json
 import os
 import shlex
+import signal
 import subprocess
 import sys
 from collections.abc import Callable
@@ -136,6 +137,17 @@ reviewed_by = "{reviewed_by}"
 reviewed_at = "2026-12-25"
 {signature}
 """
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _interrupts_reach_the_tests() -> None:
+    """Some tests interrupt this process, or a program it started, to see what Gradelock does then.
+
+    A shell that starts pytest in the background has it ignore interrupts, and every program a test starts
+    would ignore them as well. Those tests would then fail for a reason that has nothing to do with them.
+    """
+    if signal.getsignal(signal.SIGINT) is signal.SIG_IGN:
+        signal.signal(signal.SIGINT, signal.default_int_handler)
 
 
 @pytest.fixture(autouse=True)

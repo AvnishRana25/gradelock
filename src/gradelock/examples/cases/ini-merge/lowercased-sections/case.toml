@@ -1,0 +1,25 @@
+schema_version = 2
+validity = "invalid"
+requirement = "Section names and keys are case-sensitive."
+justification = "It lower-cases every section name, so Cache from base.ini and cache from override.ini become one section cache holding both size and enabled, and there is no section Cache."
+
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_section_names_are_case_sensitive"]
+
+[task]
+instruction_sha256 = "14212e4a34ef053cfaf0609db2f46a617197317f499ecde29e67f7621d6c8d87"
+environment_sha256 = "6abf46904547ffc04ec79b7c3b242529adbd9a3290f28cb7e897f791e1afb272"
+
+[context]
+agent_timeout_sec = "60.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "3f4e80424df6c814cab198c3a76bc0c608f38ae21ab8afaa6ae56b9dd8fd76ed"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

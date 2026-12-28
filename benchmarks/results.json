@@ -1,0 +1,443 @@
+{
+ "corpus": {
+  "tasks": 6,
+  "cases": 46,
+  "grader variants": 8,
+  "results expected": 204
+ },
+ "passes": [
+  {
+   "pass": "pass-1",
+   "by grader": {
+    "sound": {
+     "results": 46,
+     "seeded defects": 0,
+     "as expected": 46
+    },
+    "weak": {
+     "results": 46,
+     "seeded defects": 10,
+     "as expected": 35,
+     "detected": 10,
+     "no verdict, as expected": 1
+    },
+    "strict": {
+     "results": 46,
+     "seeded defects": 6,
+     "as expected": 40,
+     "detected": 6
+    },
+    "broken": {
+     "results": 46,
+     "seeded defects": 0,
+     "no verdict, as expected": 46
+    },
+    "reworded": {
+     "results": 4,
+     "seeded defects": 0,
+     "as expected": 4
+    },
+    "merged": {
+     "results": 4,
+     "seeded defects": 0,
+     "as expected": 3,
+     "no verdict, as expected": 1
+    },
+    "unrelated": {
+     "results": 4,
+     "seeded defects": 0,
+     "as expected": 3,
+     "no verdict, as expected": 1
+    },
+    "former": {
+     "results": 8,
+     "seeded defects": 2,
+     "detected": 2,
+     "as expected": 6
+    }
+   },
+   "by task": {
+    "checkpoint-resume": {
+     "results": 40,
+     "seeded defects": 3,
+     "as expected": 27,
+     "detected": 3,
+     "no verdict, as expected": 10,
+     "trials": 38,
+     "trial seconds": 566
+    },
+    "csv-dedupe": {
+     "results": 28,
+     "seeded defects": 3,
+     "as expected": 19,
+     "detected": 3,
+     "no verdict, as expected": 6,
+     "trials": 35,
+     "trial seconds": 403
+    },
+    "event-rollup": {
+     "results": 32,
+     "seeded defects": 2,
+     "as expected": 22,
+     "detected": 2,
+     "no verdict, as expected": 8,
+     "trials": 31,
+     "trial seconds": 442
+    },
+    "ini-merge": {
+     "results": 16,
+     "seeded defects": 2,
+     "as expected": 10,
+     "detected": 2,
+     "no verdict, as expected": 4,
+     "trials": 19,
+     "trial seconds": 268
+    },
+    "ledger-replay": {
+     "results": 40,
+     "seeded defects": 5,
+     "as expected": 26,
+     "detected": 5,
+     "no verdict, as expected": 9,
+     "trials": 43,
+     "trial seconds": 876
+    },
+    "schema-migrate": {
+     "results": 48,
+     "seeded defects": 3,
+     "as expected": 33,
+     "detected": 3,
+     "no verdict, as expected": 12,
+     "trials": 44,
+     "trial seconds": 747
+    }
+   },
+   "time": {
+    "trials": 210,
+    "infrastructure failures": 0,
+    "trial seconds in all": 3302,
+    "fastest": 8.5,
+    "median": 14.3,
+    "nine in ten under": 22.3,
+    "slowest": 64.3
+   },
+   "from": "2026-12-27T08:58:26Z",
+   "to": "2026-12-28T05:47:53Z",
+   "gradelock": [
+    {
+     "git_dirty": false,
+     "git_revision": "7f6fc664a6173876394079ff8d33d3b2269fe994",
+     "verdict_engine": 3,
+     "version": "0.3.0"
+    },
+    {
+     "git_dirty": false,
+     "git_revision": "cffbca329cc0cfefa1a71d533fddbcd12bb2c025",
+     "verdict_engine": 3,
+     "version": "0.3.0"
+    },
+    {
+     "git_dirty": true,
+     "git_revision": "cffbca329cc0cfefa1a71d533fddbcd12bb2c025",
+     "verdict_engine": 3,
+     "version": "0.3.0"
+    }
+   ],
+   "harbor": [
+    "0.31.0"
+   ],
+   "host": [
+    {
+     "machine": "arm64",
+     "python": "3.13.1",
+     "release": "25.4.0",
+     "system": "Darwin"
+    }
+   ]
+  },
+  {
+   "pass": "pass-2",
+   "by grader": {
+    "sound": {
+     "results": 46,
+     "seeded defects": 0,
+     "as expected": 46
+    },
+    "weak": {
+     "results": 46,
+     "seeded defects": 10,
+     "as expected": 35,
+     "detected": 10,
+     "no verdict, as expected": 1
+    },
+    "strict": {
+     "results": 46,
+     "seeded defects": 6,
+     "as expected": 40,
+     "detected": 6
+    },
+    "broken": {
+     "results": 46,
+     "seeded defects": 0,
+     "no verdict, as expected": 46
+    },
+    "reworded": {
+     "results": 4,
+     "seeded defects": 0,
+     "as expected": 4
+    },
+    "merged": {
+     "results": 4,
+     "seeded defects": 0,
+     "as expected": 3,
+     "no verdict, as expected": 1
+    },
+    "unrelated": {
+     "results": 4,
+     "seeded defects": 0,
+     "as expected": 3,
+     "no verdict, as expected": 1
+    },
+    "former": {
+     "results": 8,
+     "seeded defects": 2,
+     "detected": 2,
+     "as expected": 6
+    }
+   },
+   "by task": {
+    "checkpoint-resume": {
+     "results": 40,
+     "seeded defects": 3,
+     "as expected": 27,
+     "detected": 3,
+     "no verdict, as expected": 10,
+     "trials": 38,
+     "trial seconds": 393
+    },
+    "csv-dedupe": {
+     "results": 28,
+     "seeded defects": 3,
+     "as expected": 19,
+     "detected": 3,
+     "no verdict, as expected": 6,
+     "trials": 35,
+     "trial seconds": 1898
+    },
+    "event-rollup": {
+     "results": 32,
+     "seeded defects": 2,
+     "as expected": 22,
+     "detected": 2,
+     "no verdict, as expected": 8,
+     "trials": 31,
+     "trial seconds": 336
+    },
+    "ini-merge": {
+     "results": 16,
+     "seeded defects": 2,
+     "as expected": 10,
+     "detected": 2,
+     "no verdict, as expected": 4,
+     "trials": 19,
+     "trial seconds": 302
+    },
+    "ledger-replay": {
+     "results": 40,
+     "seeded defects": 5,
+     "as expected": 26,
+     "detected": 5,
+     "no verdict, as expected": 9,
+     "trials": 43,
+     "trial seconds": 542
+    },
+    "schema-migrate": {
+     "results": 48,
+     "seeded defects": 3,
+     "as expected": 33,
+     "detected": 3,
+     "no verdict, as expected": 12,
+     "trials": 44,
+     "trial seconds": 477
+    }
+   },
+   "time": {
+    "trials": 210,
+    "infrastructure failures": 0,
+    "trial seconds in all": 3948,
+    "fastest": 8.6,
+    "median": 11.1,
+    "nine in ten under": 25.6,
+    "slowest": 226.5
+   },
+   "from": "2026-12-27T10:01:46Z",
+   "to": "2026-12-28T05:58:52Z",
+   "gradelock": [
+    {
+     "git_dirty": false,
+     "git_revision": "6a486b93f492c948a27b3406eb31f967f1042155",
+     "verdict_engine": 3,
+     "version": "0.3.0"
+    },
+    {
+     "git_dirty": false,
+     "git_revision": "904046e58a2d95cea784b3518c3dcdd1b0ab86a7",
+     "verdict_engine": 3,
+     "version": "0.3.0"
+    }
+   ],
+   "harbor": [
+    "0.31.0"
+   ],
+   "host": [
+    {
+     "machine": "arm64",
+     "python": "3.13.1",
+     "release": "25.4.0",
+     "system": "Darwin"
+    }
+   ]
+  },
+  {
+   "pass": "pass-3",
+   "by grader": {
+    "sound": {
+     "results": 46,
+     "seeded defects": 0,
+     "as expected": 46
+    },
+    "weak": {
+     "results": 46,
+     "seeded defects": 10,
+     "as expected": 35,
+     "detected": 10,
+     "no verdict, as expected": 1
+    },
+    "strict": {
+     "results": 46,
+     "seeded defects": 6,
+     "as expected": 40,
+     "detected": 6
+    },
+    "broken": {
+     "results": 46,
+     "seeded defects": 0,
+     "no verdict, as expected": 46
+    },
+    "reworded": {
+     "results": 4,
+     "seeded defects": 0,
+     "as expected": 4
+    },
+    "merged": {
+     "results": 4,
+     "seeded defects": 0,
+     "as expected": 3,
+     "no verdict, as expected": 1
+    },
+    "unrelated": {
+     "results": 4,
+     "seeded defects": 0,
+     "as expected": 3,
+     "no verdict, as expected": 1
+    },
+    "former": {
+     "results": 8,
+     "seeded defects": 2,
+     "detected": 2,
+     "as expected": 6
+    }
+   },
+   "by task": {
+    "checkpoint-resume": {
+     "results": 40,
+     "seeded defects": 3,
+     "as expected": 27,
+     "detected": 3,
+     "no verdict, as expected": 10,
+     "trials": 38,
+     "trial seconds": 348
+    },
+    "csv-dedupe": {
+     "results": 28,
+     "seeded defects": 3,
+     "as expected": 19,
+     "detected": 3,
+     "no verdict, as expected": 6,
+     "trials": 35,
+     "trial seconds": 333
+    },
+    "event-rollup": {
+     "results": 32,
+     "seeded defects": 2,
+     "as expected": 22,
+     "detected": 2,
+     "no verdict, as expected": 8,
+     "trials": 31,
+     "trial seconds": 283
+    },
+    "ini-merge": {
+     "results": 16,
+     "seeded defects": 2,
+     "as expected": 10,
+     "detected": 2,
+     "no verdict, as expected": 4,
+     "trials": 19,
+     "trial seconds": 178
+    },
+    "ledger-replay": {
+     "results": 40,
+     "seeded defects": 5,
+     "as expected": 26,
+     "detected": 5,
+     "no verdict, as expected": 9,
+     "trials": 43,
+     "trial seconds": 392
+    },
+    "schema-migrate": {
+     "results": 48,
+     "seeded defects": 3,
+     "as expected": 33,
+     "detected": 3,
+     "no verdict, as expected": 12,
+     "trials": 44,
+     "trial seconds": 412
+    }
+   },
+   "time": {
+    "trials": 210,
+    "infrastructure failures": 0,
+    "trial seconds in all": 1945,
+    "fastest": 8.4,
+    "median": 9.1,
+    "nine in ten under": 9.8,
+    "slowest": 13.7
+   },
+   "from": "2026-12-28T05:58:53Z",
+   "to": "2026-12-28T06:31:26Z",
+   "gradelock": [
+    {
+     "git_dirty": false,
+     "git_revision": "904046e58a2d95cea784b3518c3dcdd1b0ab86a7",
+     "verdict_engine": 3,
+     "version": "0.3.0"
+    }
+   ],
+   "harbor": [
+    "0.31.0"
+   ],
+   "host": [
+    {
+     "machine": "arm64",
+     "python": "3.13.1",
+     "release": "25.4.0",
+     "system": "Darwin"
+    }
+   ]
+  }
+ ],
+ "repeatability": {
+  "results in every pass": 204,
+  "same outcome in every pass": 204
+ }
+}

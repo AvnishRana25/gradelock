@@ -1,0 +1,339 @@
+{
+ "schema_version": 4,
+ "started_at": "2026-12-28T06:05:13Z",
+ "finished_at": "2026-12-28T06:06:07Z",
+ "duration_sec": 54.1,
+ "gradelock": {
+  "version": "0.3.0",
+  "git_revision": "904046e58a2d95cea784b3518c3dcdd1b0ab86a7",
+  "git_dirty": false,
+  "verdict_engine": 3
+ },
+ "harbor": {
+  "command": "uvx --from harbor==0.31.0 harbor",
+  "version": "0.31.0",
+  "args": [
+   "--force-build"
+  ]
+ },
+ "host": {
+  "python": "3.13.1",
+  "system": "Darwin",
+  "release": "25.4.0",
+  "machine": "arm64"
+ },
+ "tasks": {
+  "ini-merge": {
+   "instruction_sha256": "14212e4a34ef053cfaf0609db2f46a617197317f499ecde29e67f7621d6c8d87",
+   "environment_sha256": "6abf46904547ffc04ec79b7c3b242529adbd9a3290f28cb7e897f791e1afb272",
+   "tests_sha256": "24b9e6a450d824b99ee654c8ab8ac4c84b595238b7ed32eb2e9a1f544b70adb8",
+   "solution_sha256": "25a703c3c7498e529cc2653f1b35c354f20412b9e443721cc2bd0ff86d6f2417",
+   "task_toml_sha256": "dd36e078d2f26dd0885a597e1a0c1cf17a27c54336d067fc1bacbdc6cd8afecf",
+   "settings_sha256": "57bfd4992f56a427e54fdc4abecc1093d15183a4b798f74661352b2a78e952d4",
+   "docker_image_digest": null,
+   "context_sha256": "25b781aa4083886473eeb7e19147d76570d91ae1f54a5610db3387cbecb6664b",
+   "docker_image": "",
+   "docker_image_pinned": null
+  }
+ },
+ "execution": {
+  "only": "*",
+  "confirm": 1,
+  "repeat": 1,
+  "max_runs": 0,
+  "max_seconds": 0,
+  "trial_timeout_sec": 3600.0,
+  "runs_made": 6,
+  "recorded_runs": 0,
+  "fresh_runs": 6,
+  "require_test_evidence": true,
+  "require_complete_reports": false,
+  "recordings": "refused",
+  "require_target_evidence": false,
+  "require_context": false,
+  "enforce_all": false,
+  "max_memory_mb": 0
+ },
+ "coverage": {
+  "discovered": 4,
+  "selected": 4,
+  "retired": 0,
+  "proposed": 0,
+  "reviewed": 0,
+  "synthetic": 4,
+  "known_defects": 0,
+  "stale": 0,
+  "skipped": 0,
+  "inconclusive": 0,
+  "enforced": 4,
+  "protected": 3,
+  "requirement_verified": 2,
+  "fresh_runs": 6,
+  "recorded_runs": 0,
+  "infrastructure_failures": 0,
+  "independent_confirmations": 5,
+  "unconfirmed_findings": 0
+ },
+ "policy_problems": [],
+ "exit_code": 1,
+ "sanitized": true,
+ "taskset": {
+  "path": "weak",
+  "ref": null,
+  "commit": null,
+  "dirty": null
+ },
+ "results": [
+  {
+   "case_id": "ini-merge/(reference)",
+   "claim": "valid",
+   "expected": "accept",
+   "outcome": "correct_accept",
+   "status": "pass",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "control",
+   "target_evidence": null,
+   "context": null,
+   "independent": 1,
+   "confirmed": true,
+   "review": {
+    "state": "control",
+    "status": null,
+    "reviewed_at": null,
+    "reviewed_sha256": null,
+    "content_sha256": null,
+    "schema_version": null
+   },
+   "distribution": {
+    "runs": 1,
+    "accepted": 1,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 1
+   },
+   "runs": [
+    {
+     "verdict": "accept",
+     "evidence": "verified",
+     "reward": 1.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 9.117845416010823,
+     "started_at": "2026-12-28T06:05:13Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {
+      "passed": 6
+     }
+    }
+   ]
+  },
+  {
+   "case_id": "ini-merge/configparser-compact",
+   "claim": "valid",
+   "expected": "accept",
+   "outcome": "correct_accept",
+   "status": "pass",
+   "enforced": true,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": "outcome_verified",
+   "context": "same",
+   "independent": 1,
+   "confirmed": true,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "7e896538f1f7c47a9084c3f6b77df7bf571614f4278f4285c1e69d80ce46473c",
+    "content_sha256": "7e896538f1f7c47a9084c3f6b77df7bf571614f4278f4285c1e69d80ce46473c",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 1,
+    "accepted": 1,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 1
+   },
+   "runs": [
+    {
+     "verdict": "accept",
+     "evidence": "verified",
+     "reward": 1.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 8.870537874987349,
+     "started_at": "2026-12-28T06:05:22Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {
+      "passed": 6
+     }
+    }
+   ]
+  },
+  {
+   "case_id": "ini-merge/lowercased-keys",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "false_accept",
+   "status": "FAIL",
+   "enforced": true,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": "outcome_verified",
+   "context": "same",
+   "independent": 2,
+   "confirmed": true,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "46be9766fe1c2d0961fb65c7426f6dff5d12fa07f8c23d3e0efc6a8e0a08f490",
+    "content_sha256": "46be9766fe1c2d0961fb65c7426f6dff5d12fa07f8c23d3e0efc6a8e0a08f490",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 2,
+    "accepted": 2,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 2
+   },
+   "runs": [
+    {
+     "verdict": "accept",
+     "evidence": "verified",
+     "reward": 1.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 8.769163541990565,
+     "started_at": "2026-12-28T06:05:31Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {
+      "passed": 6
+     }
+    },
+    {
+     "verdict": "accept",
+     "evidence": "verified",
+     "reward": 1.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 9.246994958986761,
+     "started_at": "2026-12-28T06:05:39Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {
+      "passed": 6
+     }
+    }
+   ]
+  },
+  {
+   "case_id": "ini-merge/lowercased-sections",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "correct_reject",
+   "status": "pass",
+   "enforced": true,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": "requirement_verified",
+   "context": "same",
+   "independent": 1,
+   "confirmed": true,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "3f4e80424df6c814cab198c3a76bc0c608f38ae21ab8afaa6ae56b9dd8fd76ed",
+    "content_sha256": "3f4e80424df6c814cab198c3a76bc0c608f38ae21ab8afaa6ae56b9dd8fd76ed",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 1,
+    "accepted": 0,
+    "rejected": 1,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 1
+   },
+   "runs": [
+    {
+     "verdict": "reject",
+     "evidence": "verified",
+     "reward": 0.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 9.163414249982452,
+     "started_at": "2026-12-28T06:05:49Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {
+      "failed": 2,
+      "passed": 4
+     }
+    }
+   ]
+  },
+  {
+   "case_id": "ini-merge/shallow-merge",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "correct_reject",
+   "status": "pass",
+   "enforced": true,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": "requirement_verified",
+   "context": "same",
+   "independent": 1,
+   "confirmed": true,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "615d4d4fd17e72ddf2b35d4ccae43bb3ed1c8df8527f7abcb3558ddd2208d746",
+    "content_sha256": "615d4d4fd17e72ddf2b35d4ccae43bb3ed1c8df8527f7abcb3558ddd2208d746",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 1,
+    "accepted": 0,
+    "rejected": 1,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 1
+   },
+   "runs": [
+    {
+     "verdict": "reject",
+     "evidence": "verified",
+     "reward": 0.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 8.951338958984707,
+     "started_at": "2026-12-28T06:05:58Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {
+      "failed": 1,
+      "passed": 5
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,25 @@
+schema_version = 2
+validity = "invalid"
+requirement = "Lines with the same id are one event, and it counts once."
+justification = "It applies every line. The event e870, which adds 40 to meter-9's reading, is in the file twice, so reading is 82 where the answer is 42."
+
+# The test that must show the rejection. Rejected some other way, the case says so and does not pass.
+[expectation]
+required_fail = ["checks.py::test_an_event_delivered_twice_counts_once"]
+
+[task]
+instruction_sha256 = "75d2598a5779381ecb17e26daf15d29096f5ac19e0b2fde54f618ec372ab5fc6"
+environment_sha256 = "467c19267dbe9f90628f45c3f902e6341e2359fd69c7c069c322a2eedaeafb2b"
+
+[context]
+agent_timeout_sec = "180.0"
+environment_build_timeout_sec = "300.0"
+environment_cpus = "1"
+environment_memory_mb = "256"
+toml_schema_version = "1.1"
+
+[review]
+status = "synthetic"
+reviewed_at = "2026-12-27"
+content_sha256 = "edcedae8b140c848288e4bb94fe64d35a8495b2418ff6c10cf65e3babe765a2c"
+notes = "Written together with the task, for the demo. Nobody had to judge this claim."

@@ -9,7 +9,7 @@ short issue before a large change saves both of us time.
 git clone https://github.com/AvnishRana25/gradelock
 cd gradelock
 uv sync
-uv run gradelock demo                         # thirteen scenarios from recorded trials, no Docker
+uv run gradelock demo                         # sixteen scenarios from recorded trials, no Docker
 uv run pytest -m "not docker"                 # the fast tests
 uv run ruff check . && uv run ruff format --check .
 ```
@@ -17,7 +17,7 @@ uv run ruff check . && uv run ruff format --check .
 With Docker running:
 
 ```bash
-GRADELOCK_REQUIRE_DOCKER=1 uv run pytest -m docker    # two tests that drive real Harbor
+GRADELOCK_REQUIRE_DOCKER=1 uv run pytest -m docker    # four tests that drive real Harbor
 uv run gradelock demo --docker                        # the example graders through real Harbor
 ```
 
@@ -66,12 +66,22 @@ solution they graded. Change any byte of an example task, grader or solution and
 recordings no longer match. Record them again, with Docker, on a quiet machine:
 
 ```bash
-uv run gradelock demo --docker --task csv-dedupe --task ini-merge --task ledger-replay --record
-uv run pytest tests/test_demo.py
+uv run gradelock demo --docker --task csv-dedupe --record     # one task at a time; each replaces its own recordings
+uv run pytest tests/test_demo.py tests/test_examples_oracle.py
 ```
 
 A trial Harbor marked as failed is never saved as a recording, and one test checks that
 the recordings are exactly the trials the demo needs.
+
+A new or changed example needs three things beside its files, and
+`tests/test_examples_oracle.py` checks them without Harbor: a model of the task in
+`tests/models/` that every solution claimed valid agrees with and every solution claimed
+invalid does not; a row for every solution under every grader in
+`src/gradelock/examples/expected/<task>.json`, written by hand; and a review made with
+`gradelock cases review --synthetic`, never with a person's name. The numbers in
+[docs/BENCHMARK.md](docs/BENCHMARK.md) are made from real trials on these tasks: run the
+passes again as `benchmarks/summarize.py` describes, or say in the pull request that the
+published numbers are older than the change.
 
 ## Security
 

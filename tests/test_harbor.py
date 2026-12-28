@@ -12,6 +12,7 @@ import pytest
 from conftest import TASK_NAME
 
 from gradelock import harbor
+from gradelock.evidence import EvidencePolicy
 
 PASSED_BOTH = (("test.sh::a", "passed"), ("test.sh::b", "passed"))
 
@@ -270,13 +271,51 @@ def test_zero_counts_as_a_rejection_only_when_a_test_ran_and_failed() -> None:
     assert harbor.judge(observation(0.0, ()), reference)[0] == harbor.UNDETERMINED
 
 
-def test_a_grader_that_writes_no_test_report_can_show_an_acceptance_but_never_a_rejection() -> None:
-    assert harbor.judge(observation(1.0), reference_tests=None)[0] == harbor.ACCEPT
-    assert harbor.judge(observation(1.0), reference_tests={})[0] == harbor.ACCEPT
+REWARD_ONLY_GRADERS = EvidencePolicy(require_tests=False)  # the compatibility mode: --allow-reward-only
+
+
+def test_a_grader_that_writes_no_test_report_shows_nothing_unless_a_bare_reward_is_allowed() -> None:
+    verdict, reason, evidence = harbor.judge(observation(1.0), reference_tests=None)
+
+    assert (verdict, evidence) == (harbor.UNDETERMINED, harbor.REWARD_ONLY)
+    assert "wrote no test report" in reason and "--allow-reward-only" in reason
+
+
+def test_with_a_bare_reward_allowed_such_a_grader_can_show_an_acceptance_but_never_a_rejection() -> None:
+    assert harbor.judge(observation(1.0), None, rules=REWARD_ONLY_GRADERS)[0] == harbor.ACCEPT
+    assert harbor.judge(observation(1.0), {}, rules=REWARD_ONLY_GRADERS)[0] == harbor.ACCEPT
     # Reward 0 with no report is also what a grader writes when its tools failed to install.
-    verdict, reason, _ = harbor.judge(observation(0.0), reference_tests={})
+    verdict, reason, _ = harbor.judge(observation(0.0), {}, rules=REWARD_ONLY_GRADERS)
     assert verdict == harbor.UNDETERMINED
     assert "may not have run" in reason
+
+
+def test_a_test_missing_from_a_report_is_never_better_evidence_than_one_the_report_calls_skipped() -> None:
+    """A grader that stops at its first failure lists nothing after it. Before 0.3.0 such a report counted as
+    `verified`, while the same report with the remaining tests listed as skipped counted as `partial`."""
+    reference = {"t::a": "passed", "t::b": "passed", "t::c": "passed"}
+    stopped_early = (("t::a", "failed"),)
+    said_skipped = (("t::a", "failed"), ("t::b", "skipped"), ("t::c", "skipped"))
+
+    missing = harbor.judge(observation(0.0, stopped_early), reference)
+    skipped = harbor.judge(observation(0.0, said_skipped), reference)
+
+    assert (missing.verdict, missing.evidence) == (skipped.verdict, skipped.evidence) == (harbor.REJECT, harbor.PARTIAL)
+    assert "not in this report, though the reference solution's report lists them: t::b, t::c" in missing.reason
+    complete = EvidencePolicy(require_complete=True)
+    assert harbor.judge(observation(0.0, stopped_early), reference, rules=complete).verdict == harbor.UNDETERMINED
+    assert harbor.judge(observation(0.0, said_skipped), reference, rules=complete).verdict == harbor.UNDETERMINED
+
+
+def test_a_test_the_reference_solutions_report_never_listed_makes_the_report_partial() -> None:
+    """Parameterised tests made from the solution's own output, or a second report only this run wrote."""
+    reference = dict(PASSED_BOTH)
+    one_more = (*PASSED_BOTH, ("extra-ctrf: checks.py::test_made_up[3]", "passed"))
+
+    verdict, reason, evidence = harbor.judge(observation(1.0, one_more), reference)
+
+    assert (verdict, evidence) == (harbor.ACCEPT, harbor.PARTIAL)
+    assert "not in the reference solution's report: extra-ctrf: checks.py::test_made_up[3]" in reason
 
 
 def test_a_failure_in_a_test_the_reference_skipped_is_not_a_rejection() -> None:
@@ -430,11 +469,32 @@ def test_a_failure_in_a_test_the_reference_never_ran_is_not_a_rejection() -> Non
     assert "pytest::collect" in reason
 
 
-def test_a_test_reported_as_both_failed_and_passed_counts_as_failed() -> None:
-    twice = (("test.sh::a", "failed"), ("test.sh::a", "passed"), ("test.sh::b", "passed"))
+def test_a_test_reported_as_both_failed_and_passed_is_evidence_of_neither_verdict() -> None:
+    """Regression: the failure was believed, and a rejection rested on it; the same test skipped showed nothing.
 
-    assert harbor.judge(observation(1.0, twice), reference_tests=None)[0] == harbor.UNDETERMINED
-    assert harbor.judge(observation(0.0, twice), dict(PASSED_BOTH))[0] == harbor.REJECT
+    A report that contradicts itself is never worth more than one that says a test did not run.
+    """
+    twice = (("test.sh::a", "failed"), ("test.sh::a", "passed"), ("test.sh::b", "passed"))
+    skipped = (("test.sh::a", "skipped"), ("test.sh::b", "passed"))
+
+    assert harbor.judge(observation(1.0, twice), reference_tests=None)[::2] == (
+        harbor.UNDETERMINED,
+        harbor.INCONSISTENT,
+    )
+    for reference in (None, dict(PASSED_BOTH)):
+        verdict, reason, evidence = harbor.judge(observation(0.0, twice), reference)
+        assert (verdict, evidence) == (harbor.UNDETERMINED, harbor.INCONSISTENT)
+        assert "listed with another status too: test.sh::a" in reason
+        assert harbor.judge(observation(0.0, skipped), reference)[0] == harbor.UNDETERMINED
+
+
+def test_a_test_that_did_fail_is_still_a_rejection_beside_one_reported_both_ways() -> None:
+    tests = (("test.sh::a", "failed"), ("test.sh::a", "passed"), ("test.sh::b", "failed"))
+
+    verdict, reason, evidence = harbor.judge(observation(0.0, tests), dict(PASSED_BOTH))
+
+    assert (verdict, evidence) == (harbor.REJECT, harbor.PARTIAL)  # partial: an id is listed more than once
+    assert "failed tests: test.sh::b;" in reason and "listed more than once: test.sh::a" in reason
 
 
 def test_a_partial_reward_is_no_verdict_either_way() -> None:
@@ -596,6 +656,7 @@ ONE_SKIPPED = (("test.sh::a", "passed"), ("test.sh::b", "skipped"))
 ONE_PENDING = (("test.sh::a", "passed"), ("test.sh::b", "pending"))
 ONE_OTHER = (("test.sh::a", "passed"), ("test.sh::b", "other"))
 LISTED_TWICE = (*PASSED_BOTH, ("test.sh::a", "passed"))
+ONE_MORE = (("test.sh::c", "passed"),)
 REFERENCE = dict(PASSED_BOTH)
 NO_REPORT: dict[str, str] = {}  # the reference solution's run wrote no test report either
 ITSELF = None  # judging the reference solution itself
@@ -607,11 +668,13 @@ ITSELF = None  # judging the reference solution itself
         # Full marks.
         (1.0, PASSED_BOTH, REFERENCE, {}, harbor.ACCEPT, harbor.VERIFIED),
         (1.0, PASSED_BOTH, ITSELF, {}, harbor.ACCEPT, harbor.VERIFIED),
-        (1.0, PASSED_BOTH, REFERENCE, {"require_tests": True}, harbor.ACCEPT, harbor.VERIFIED),
-        (1.0, (), NO_REPORT, {}, harbor.ACCEPT, harbor.REWARD_ONLY),
-        (1.0, (), ITSELF, {}, harbor.ACCEPT, harbor.REWARD_ONLY),
-        (1.0, (), NO_REPORT, {"require_tests": True}, harbor.UNDETERMINED, harbor.REWARD_ONLY),
-        (1.0, (), ITSELF, {"require_tests": True}, harbor.UNDETERMINED, harbor.REWARD_ONLY),
+        (1.0, PASSED_BOTH, REFERENCE, {"reward_only": True}, harbor.ACCEPT, harbor.VERIFIED),
+        (1.0, (), NO_REPORT, {"reward_only": True}, harbor.ACCEPT, harbor.REWARD_ONLY),
+        (1.0, (), ITSELF, {"reward_only": True}, harbor.ACCEPT, harbor.REWARD_ONLY),
+        (1.0, (), NO_REPORT, {}, harbor.UNDETERMINED, harbor.REWARD_ONLY),
+        (1.0, (), ITSELF, {}, harbor.UNDETERMINED, harbor.REWARD_ONLY),
+        # The reference solution's run wrote no report and this one did: full marks stand, as partial evidence.
+        (1.0, PASSED_BOTH, NO_REPORT, {"reward_only": True}, harbor.ACCEPT, harbor.PARTIAL),
         (
             1.0,
             (),
@@ -626,23 +689,31 @@ ITSELF = None  # judging the reference solution itself
         # Full marks from a report in which a test did not run, or an id is listed twice: believed, never "verified".
         (1.0, ONE_SKIPPED, ITSELF, {}, harbor.ACCEPT, harbor.PARTIAL),
         (1.0, ONE_SKIPPED, dict(ONE_SKIPPED), {}, harbor.ACCEPT, harbor.PARTIAL),
-        (1.0, ONE_SKIPPED, ITSELF, {"require_tests": True}, harbor.ACCEPT, harbor.PARTIAL),
-        (1.0, ONE_SKIPPED, ITSELF, {"require_complete": True}, harbor.UNDETERMINED, harbor.PARTIAL),
+        (1.0, ONE_SKIPPED, ITSELF, {"reward_only": True}, harbor.ACCEPT, harbor.PARTIAL),
+        (1.0, ONE_SKIPPED, ITSELF, {"complete": True}, harbor.UNDETERMINED, harbor.PARTIAL),
         (1.0, ONE_PENDING, ITSELF, {}, harbor.ACCEPT, harbor.PARTIAL),
         (1.0, ONE_OTHER, ITSELF, {}, harbor.ACCEPT, harbor.PARTIAL),
         (1.0, LISTED_TWICE, ITSELF, {}, harbor.ACCEPT, harbor.PARTIAL),
         (1.0, LISTED_TWICE, REFERENCE, {}, harbor.ACCEPT, harbor.PARTIAL),
-        (1.0, LISTED_TWICE, ITSELF, {"require_complete": True}, harbor.UNDETERMINED, harbor.PARTIAL),
+        (1.0, LISTED_TWICE, ITSELF, {"complete": True}, harbor.UNDETERMINED, harbor.PARTIAL),
+        # A test the reference solution's report never listed.
+        (1.0, PASSED_BOTH + ONE_MORE, REFERENCE, {}, harbor.ACCEPT, harbor.PARTIAL),
+        (1.0, PASSED_BOTH + ONE_MORE, REFERENCE, {"complete": True}, harbor.UNDETERMINED, harbor.PARTIAL),
+        (1.0, PASSED_BOTH + ONE_MORE, ITSELF, {"complete": True}, harbor.ACCEPT, harbor.VERIFIED),
         (1.0, ONE_SKIPPED, REFERENCE, {}, harbor.UNDETERMINED, harbor.INCONSISTENT),  # the reference ran that test
-        (1.0, PASSED_BOTH, REFERENCE, {"require_complete": True}, harbor.ACCEPT, harbor.VERIFIED),
+        (1.0, PASSED_BOTH, REFERENCE, {"complete": True}, harbor.ACCEPT, harbor.VERIFIED),
         # No marks.
         (0.0, FAILED_B + (("test.sh::c", "skipped"),), REFERENCE, {}, harbor.REJECT, harbor.PARTIAL),
         (0.0, FAILED_B + FAILED_B, REFERENCE, {}, harbor.REJECT, harbor.PARTIAL),
-        (0.0, FAILED_B + FAILED_B, REFERENCE, {"require_complete": True}, harbor.UNDETERMINED, harbor.PARTIAL),
-        (0.0, FAILED_B, REFERENCE, {"require_complete": True}, harbor.REJECT, harbor.VERIFIED),
+        (0.0, FAILED_B + FAILED_B, REFERENCE, {"complete": True}, harbor.UNDETERMINED, harbor.PARTIAL),
+        (0.0, FAILED_B, REFERENCE, {"complete": True}, harbor.REJECT, harbor.VERIFIED),
+        # A test the reference solution's report lists is not in this one: the grader stopped early, or lost it.
+        (0.0, FAILED_B[1:], REFERENCE, {}, harbor.REJECT, harbor.PARTIAL),
+        (0.0, FAILED_B[1:], REFERENCE, {"complete": True}, harbor.UNDETERMINED, harbor.PARTIAL),
+        (0.0, FAILED_B + ONE_MORE, REFERENCE, {}, harbor.REJECT, harbor.PARTIAL),
         (0.0, FAILED_B, REFERENCE, {}, harbor.REJECT, harbor.VERIFIED),
         (0.0, FAILED_B, ITSELF, {}, harbor.REJECT, harbor.VERIFIED),
-        (0.0, FAILED_B, REFERENCE, {"require_tests": True}, harbor.REJECT, harbor.VERIFIED),
+        (0.0, FAILED_B, REFERENCE, {"reward_only": True}, harbor.REJECT, harbor.VERIFIED),
         (0.0, (), REFERENCE, {}, harbor.UNDETERMINED, harbor.REWARD_ONLY),  # the grader may not have run at all
         (0.0, (), NO_REPORT, {}, harbor.UNDETERMINED, harbor.REWARD_ONLY),
         (0.0, PASSED_BOTH, REFERENCE, {}, harbor.UNDETERMINED, harbor.INCONSISTENT),
@@ -663,8 +734,11 @@ def test_the_decision_table_for_one_trial(
 ) -> None:
     """Every row: what one trial showed, and the verdict and evidence class it earns. Nothing here is a guess."""
     seen = observation(reward, tests, exit_code=options.pop("exit_code", 0))
+    rules = EvidencePolicy(
+        require_tests=not options.pop("reward_only", False), require_complete=options.pop("complete", False)
+    )
 
-    judged = harbor.judge(seen, reference, **options)
+    judged = harbor.judge(seen, reference, rules=rules, **options)
 
     assert (judged.verdict, judged.evidence) == (verdict, evidence)
     assert judged.reason
@@ -684,7 +758,7 @@ def test_a_trial_with_no_reward_is_never_a_verdict_whatever_went_wrong(kind: str
     seen = dataclasses.replace(observation(None, error="it broke"), error_kind=kind)
 
     assert harbor.judge(seen, REFERENCE) == (harbor.UNDETERMINED, "it broke", evidence)
-    assert harbor.judge(seen, ITSELF, solution_may_fail=True, require_tests=True).verdict == harbor.UNDETERMINED
+    assert harbor.judge(seen, ITSELF, solution_may_fail=True, rules=REWARD_ONLY_GRADERS).verdict == harbor.UNDETERMINED
 
 
 @pytest.mark.parametrize(
@@ -788,7 +862,7 @@ def test_a_task_that_can_reach_the_host_is_pointed_out(make_task: Callable) -> N
 def test_harbor_is_started_in_an_empty_folder_and_never_where_gradelock_was_run(
     make_task: Callable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Seen in review: Harbor loads `.env.local` from the folder it is started in. In a CI job that folder is
+    """Regression: Harbor loads `.env.local` from the folder it is started in. In a CI job that folder is
     the pull request's checkout, and a DOCKER_CONFIG set there points Docker at the pull request's own plugins."""
     task_dir = make_task() / "tasks" / TASK_NAME
     stand_in = tmp_path / "where.py"
@@ -802,10 +876,10 @@ def test_harbor_is_started_in_an_empty_folder_and_never_where_gradelock_was_run(
     checkout.mkdir()
     (checkout / ".env.local").write_text("DOCKER_CONFIG=planted\n")
     monkeypatch.chdir(checkout)
-    monkeypatch.setattr(harbor, "START_ATTEMPTS", 1)  # the stand-in writes no trial, which would be tried again
     command = f"{sys.executable} {stand_in} {tmp_path / 'seen.json'}"
 
-    harbor.run_solution(task_dir, task_dir / "solution", Path("run"), "x-1", command, ())
+    # One attempt: the stand-in writes no trial, which would be tried again.
+    harbor.run_solution(task_dir, task_dir / "solution", Path("run"), "x-1", command, (), start_attempts=1)
 
     seen = json.loads((tmp_path / "seen.json").read_text())
     args = seen["args"]
@@ -814,3 +888,183 @@ def test_harbor_is_started_in_an_empty_folder_and_never_where_gradelock_was_run(
     assert Path(args[args.index("-p") + 1]).resolve() == (checkout / "run" / "work" / "x-1" / TASK_NAME).resolve()
     assert Path(args[args.index("-o") + 1]).resolve() == (checkout / "run" / "harbor").resolve()
     assert Path(args[args.index("-p") + 1]).is_absolute() and Path(args[args.index("-o") + 1]).is_absolute()
+
+
+def test_only_what_pytest_would_collect_is_a_test_function_of_the_grader(tmp_path: Path) -> None:
+    """A function inside another, and a method of a class that is no test class, are never run by pytest. Calling
+    them tests that did not run would make a gap of a grader's own helper."""
+    (tmp_path / "test_outputs.py").write_text(
+        "def test_ran():\n"
+        "    def test_inner():\n        pass\n\n\n"
+        "def test_left_out():\n    pass\n\n\n"
+        "class TestGroup:\n"
+        "    def test_in_a_class(self):\n        pass\n\n\n"
+        "class Helper:\n"
+        "    def test_connection(self):\n        pass\n"
+    )
+
+    missing = harbor.unexecuted_tests(tmp_path, ["test_outputs.py::test_ran"])
+
+    assert missing == ("test_outputs.py::test_left_out", "test_outputs.py::test_in_a_class")
+
+
+@pytest.mark.parametrize(
+    ("result", "recorded"),
+    [
+        ('{"recorded_trial": true}', True),
+        ('{"recorded_trial": "true"}', True),  # before: read as a trial run now
+        ('{"recorded_trial": 1}', True),  # before: read as a trial run now
+        ('{"recorded_trial": false}', False),
+        ('{"recorded_trial": null}', False),
+        ("{}", False),
+    ],
+)
+def test_a_trial_that_says_in_any_way_that_it_is_a_recording_is_one(
+    tmp_path: Path, result: str, recorded: bool
+) -> None:
+    """The mark is a stand-in's word about itself. One written as text or as a number must not read as "fresh"."""
+    (tmp_path / "trial").mkdir()
+    (tmp_path / "trial" / "result.json").write_text(result)
+
+    assert harbor._played_back(tmp_path) is recorded
+
+
+# What pytest does and does not collect from a file by its default rules, and what a report calls a test.
+A_GRADER_PYTEST_COLLECTS_PART_OF = """\
+import unittest
+
+import pytest
+
+
+@pytest.fixture
+def test_data():
+    return 1
+
+
+def test_helper():
+    pass
+
+
+test_helper.__test__ = False
+
+
+def test_addresses(test_data):
+    pass
+
+
+class TestWithItsOwnStart:
+    def __init__(self):
+        pass
+
+    def test_never_collected(self):
+        pass
+
+
+class TestSwitchedOff:
+    __test__ = False
+
+    def test_never_collected_either(self):
+        pass
+
+
+class TestSwitchedOffWithAType:
+    __test__: bool = False
+
+    def test_nor_this(self):
+        pass
+"""
+A_GRADER_WITH_TESTS_IN_UNUSUAL_PLACES = """\
+import sys
+import unittest
+
+
+def test_ran():
+    pass
+
+
+class Checks(unittest.TestCase):
+    def test_in_a_test_case(self):
+        pass
+
+
+if sys.platform != "nowhere":
+
+    def test_under_a_condition():
+        pass
+
+
+class TestOuter:
+    class TestInner:
+        def test_in_a_class_in_a_class(self):
+            pass
+
+
+match sys.platform:
+    case _:
+
+        def test_under_a_case():
+            pass
+"""
+
+
+def test_a_healthy_report_is_never_called_incomplete_for_what_pytest_does_not_collect(tmp_path: Path) -> None:
+    """Regression: a fixture named test_data, a function or a class switched off with `__test__ = False`, and a
+    class with its own `__init__` were listed as tests that never ran. So was `test_addresses`, because the id of
+    its parameter holds "::". With a complete report required, each would have cost the reference its verdict."""
+    (tmp_path / "test_outputs.py").write_text(A_GRADER_PYTEST_COLLECTS_PART_OF)
+
+    assert harbor.unexecuted_tests(tmp_path, ["test_outputs.py::test_addresses[::1]"]) == ()
+
+
+def test_a_test_pytest_collects_is_listed_wherever_in_the_file_it_is_defined(tmp_path: Path) -> None:
+    """Regression: only the top of a file and `Test*` classes there were read, so these three were never missed."""
+    (tmp_path / "test_outputs.py").write_text(A_GRADER_WITH_TESTS_IN_UNUSUAL_PLACES)
+
+    assert harbor.unexecuted_tests(tmp_path, ["test_outputs.py::test_ran"]) == (
+        "test_outputs.py::test_in_a_test_case",
+        "test_outputs.py::test_under_a_condition",
+        "test_outputs.py::test_in_a_class_in_a_class",
+        "test_outputs.py::test_under_a_case",
+    )
+
+
+def test_a_file_of_the_same_name_that_is_not_the_graders_is_not_read_as_the_graders(tmp_path: Path) -> None:
+    """Regression: a grader that also runs the application's own tests reports `../app/tests/test_utils.py::...`.
+    Leading folders were dropped until a file of that name turned up in the grader's folder, and a test of the
+    grader's own `test_utils.py` was then asked of a file that is not the grader's."""
+    (tmp_path / "test_utils.py").write_text("def test_of_the_grader():\n    pass\n")
+
+    assert harbor.unexecuted_tests(tmp_path, ["../app/tests/test_utils.py::test_of_the_application"]) == ()
+
+
+@pytest.mark.parametrize("above", ["tests/", "../tests/", "/tests/", "./"])
+def test_one_file_reported_under_two_names_is_one_file(above: str, tmp_path: Path) -> None:
+    """Regression: each name was held to all of the file's tests, so each test was missing under the other name."""
+    (tmp_path / "test_outputs.py").write_text("def test_one():\n    pass\n\n\ndef test_two():\n    pass\n")
+    reported = ["test_outputs.py::test_one", f"{above}test_outputs.py::test_two"]
+
+    assert harbor.unexecuted_tests(tmp_path, reported) == ()
+
+
+@pytest.mark.parametrize("named", ["x" * 300 + ".py", "a\0b.py"], ids=["longer than a file name may be", "a NUL"])
+def test_a_file_name_no_file_can_have_ends_no_replay(named: str, tmp_path: Path) -> None:
+    """Regression: the name comes from the container, and looking for such a file raised an error nothing caught."""
+    assert harbor.unexecuted_tests(tmp_path, [f"{named}::test_a"]) == ()
+
+
+def test_a_grader_file_nested_too_deep_to_walk_ends_no_replay(tmp_path: Path) -> None:
+    """Regression: an `elif` chain is one `if` inside another, and 1500 of them is deeper than Python will go."""
+    chain = "if a == 0:\n    pass\n" + "".join(f"elif a == {number}:\n    pass\n" for number in range(1, 1500))
+    (tmp_path / "test_outputs.py").write_text(f"a = 0\n{chain}\n\ndef test_left_out():\n    pass\n")
+
+    assert harbor.unexecuted_tests(tmp_path, ["test_outputs.py::test_ran"]) == ()  # skipped, as a file nobody can read
+
+
+def test_a_report_that_names_its_files_from_above_the_grader_folder_is_still_read(tmp_path: Path) -> None:
+    """Regression: pytest started one folder up reports `tests/test_outputs.py::...`. No such file is in the
+    grader's folder, so the file was skipped and nothing in it could be missed."""
+    (tmp_path / "test_outputs.py").write_text("def test_ran():\n    pass\n\n\ndef test_left_out():\n    pass\n")
+
+    assert harbor.unexecuted_tests(tmp_path, ["tests/test_outputs.py::test_ran"]) == (
+        "tests/test_outputs.py::test_left_out",
+    )

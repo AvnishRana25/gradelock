@@ -15,4 +15,8 @@ that committed transactions added to it. A transaction counts only if the journa
 `COMMIT` line. One that was aborted, or that was still open where the journal ends, changes
 nothing, and an account touched only by such transactions does not appear.
 
+Each balance is a JSON integer, written as a number with no decimal point: `70`, not `70.0`
+and not `"70"`. An account whose committed amounts add up to zero still appears, with the
+balance 0. The object holds those accounts and nothing else.
+
 Do not change `/app/journal.log`.
