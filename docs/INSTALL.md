@@ -1,7 +1,7 @@
 # Installing Gradelock
 
-Gradelock is not on PyPI and has no release on GitHub. It is installed from a checkout
-or straight from a commit.
+Gradelock is not on PyPI. [Version 0.3.0](https://github.com/AvnishRana25/gradelock/releases/tag/0.3.0)
+is a release on GitHub; install it from a checkout or straight from a commit.
 
 ## From a checkout
 
@@ -14,7 +14,7 @@ uv run gradelock demo          # recorded trials, no Docker, under a minute
 
 ## Into another project or a CI job
 
-Pin a commit you have read:
+Pin a commit you have read, not a tag, which can be moved. The release's page shows its commit:
 
 ```bash
 uv pip install --no-config "gradelock @ git+https://github.com/AvnishRana25/gradelock@<commit>"

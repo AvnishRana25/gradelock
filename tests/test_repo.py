@@ -69,7 +69,7 @@ def test_docker_tests_that_cannot_run_are_an_error_where_they_are_required(monke
 
 
 WORKFLOWS = (".github/workflows/ci.yml", "docs/examples/grader-check.yml", "docs/examples/grader-check-advanced.yml")
-# The basic example calls Gradelock's own action. Nothing is released, so it leaves the commit for the reader to name.
+# The basic example calls Gradelock's own action. It leaves the commit for the reader to name.
 GRADELOCK_ITSELF = "AvnishRana25/gradelock@<commit>"
 
 

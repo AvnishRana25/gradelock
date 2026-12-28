@@ -12,10 +12,11 @@ that decides whether an AI agent solved a benchmark task.
 - Similar tools, sources, what is unproven: [docs/RESEARCH.md](docs/RESEARCH.md)
 - Private business notes (git-ignored, never publish): `docs/BUSINESS.md`
 
-## Status (28 Dec 2026, version 0.3.0, not released)
+## Status (28 Dec 2026, version 0.3.0, released on GitHub)
 
 - **0.3.0 came to `main` through pull request 4** (branch `v0.3.0`) on 28 Dec 2026, at the owner's
-  word. Not tagged, not published. It was written on 27 and 28 Dec after an outside audit of 0.2.0
+  word, and was released on GitHub the same day as the tag `0.3.0`, with no `v`: a merged branch is
+  already called `v0.3.0`, and a tag of that name would be ambiguous. Not on PyPI. It was written on 27 and 28 Dec after an outside audit of 0.2.0
   (`43ad38f`). What changed: [CHANGELOG.md](CHANGELOG.md). What was and was not verified, with the
   numbers: [docs/RELEASE.md](docs/RELEASE.md).
 - **Working:** `replay`, `compare`, `gate`, `cases {new,review,list,lock,resolve,revalidate,import-kernelmind}`,

@@ -55,7 +55,7 @@ NOT_RUN_HERE = (INSTALL,)
 BASH = ("bash", "--noprofile", "--norc", "-eo", "pipefail", "-c")  # what `shell: bash` means on a runner
 STEP_TIMEOUT_SEC = 300
 PINNED = re.compile(r"[\w./-]+@[0-9a-f]{40}")
-GRADELOCK_ITSELF = "AvnishRana25/gradelock@<commit>"  # nothing has been released: the reader names a commit
+GRADELOCK_ITSELF = "AvnishRana25/gradelock@<commit>"  # a tag can be moved: the reader names a commit
 AN_INPUT = re.compile(r"\$\{\{ inputs\.([\w-]+) \}\}")
 GIT_IDENTITY = {
     "GIT_AUTHOR_NAME": "A. Contributor",
@@ -294,7 +294,7 @@ def test_an_example_file_pins_every_action_and_pastes_no_expression_into_a_scrip
 
 
 def test_the_basic_workflow_is_under_30_lines_and_names_one_commit_of_gradelock_twice() -> None:
-    """Once for the action and once for what the action installs. Nothing is released, so no tag is named."""
+    """Once for the action and once for what the action installs. A tag can be moved, so none is named."""
     (job,) = BASIC["jobs"].values()
     (gradelock,) = [step for step in job["steps"] if step.get("uses") == GRADELOCK_ITSELF]
 

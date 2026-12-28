@@ -20,8 +20,8 @@ It is not the first tool of its kind:
 [KernelMind](https://github.com/ishan-nerlekar/KernelMind) already replays stored wrong
 solutions through Harbor. See [Related work](#related-work).
 
-**Status: version 0.3.0, early, not released.** Not on PyPI, no tag. The badge is this
-repository's own checks on `main`. What has and has not been shown is the next section.
+**Status: version 0.3.0, early.** [Released on GitHub](https://github.com/AvnishRana25/gradelock/releases/tag/0.3.0)
+on 28 Dec 2026, not on PyPI. The badge is this repository's own checks on `main`. What has and has not been shown is the next section.
 
 ## Evidence
 
@@ -301,7 +301,7 @@ jobs:
 ```
 
 It uses `pull_request`, a read-only token and no secret, and pins a commit because
-nothing is released. A pull request that changes or removes an enforced case fails until
+a tag can be moved. A pull request that changes or removes an enforced case fails until
 a maintainer adds a label naming the exact lock file they read.
 [`grader-check-advanced.yml`](docs/examples/grader-check-advanced.yml) is the same job
 written out as steps, for a repository that runs no third-party action. The rules:

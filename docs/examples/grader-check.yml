@@ -1,7 +1,7 @@
 # Replays this repository's Gradelock cases (cases/, tasks/) on every pull request. Tried in
 # one private trial: check your first run by hand. What it can and cannot show, and the same job
 # without a third-party action: grader-check-advanced.yml. Replace both <commit>s with one
-# commit of Gradelock you have read. Nothing has been released, so there is no tag to name.
+# commit of Gradelock you have read, not with a release's tag: a tag can be moved.
 name: Grader check
 on:
   pull_request: # and no path filter: the gate itself decides whether a change is relevant
