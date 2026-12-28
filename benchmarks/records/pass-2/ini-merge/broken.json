@@ -1,0 +1,275 @@
+{
+ "schema_version": 4,
+ "started_at": "2026-12-27T10:38:13Z",
+ "finished_at": "2026-12-27T10:38:33Z",
+ "duration_sec": 20.0,
+ "gradelock": {
+  "version": "0.3.0",
+  "git_revision": "6a486b93f492c948a27b3406eb31f967f1042155",
+  "git_dirty": false,
+  "verdict_engine": 3
+ },
+ "harbor": {
+  "command": "uvx --from harbor==0.31.0 harbor",
+  "version": "0.31.0",
+  "args": [
+   "--force-build"
+  ]
+ },
+ "host": {
+  "python": "3.13.1",
+  "system": "Darwin",
+  "release": "25.4.0",
+  "machine": "arm64"
+ },
+ "tasks": {
+  "ini-merge": {
+   "instruction_sha256": "14212e4a34ef053cfaf0609db2f46a617197317f499ecde29e67f7621d6c8d87",
+   "environment_sha256": "6abf46904547ffc04ec79b7c3b242529adbd9a3290f28cb7e897f791e1afb272",
+   "tests_sha256": "ed54164d21ccdce9a9abb9591b6576276dc8f068f82ddaa3f8c7aa40791429df",
+   "solution_sha256": "25a703c3c7498e529cc2653f1b35c354f20412b9e443721cc2bd0ff86d6f2417",
+   "task_toml_sha256": "dd36e078d2f26dd0885a597e1a0c1cf17a27c54336d067fc1bacbdc6cd8afecf",
+   "settings_sha256": "57bfd4992f56a427e54fdc4abecc1093d15183a4b798f74661352b2a78e952d4",
+   "docker_image_digest": null,
+   "context_sha256": "25b781aa4083886473eeb7e19147d76570d91ae1f54a5610db3387cbecb6664b",
+   "docker_image": "",
+   "docker_image_pinned": null
+  }
+ },
+ "execution": {
+  "only": "*",
+  "confirm": 1,
+  "repeat": 1,
+  "max_runs": 0,
+  "max_seconds": 0,
+  "trial_timeout_sec": 3600.0,
+  "runs_made": 2,
+  "recorded_runs": 0,
+  "fresh_runs": 2,
+  "require_test_evidence": true,
+  "require_complete_reports": false,
+  "recordings": "refused",
+  "require_target_evidence": false,
+  "require_context": false,
+  "enforce_all": false,
+  "max_memory_mb": 0
+ },
+ "coverage": {
+  "discovered": 4,
+  "selected": 4,
+  "retired": 0,
+  "proposed": 0,
+  "reviewed": 0,
+  "synthetic": 4,
+  "known_defects": 0,
+  "stale": 0,
+  "skipped": 0,
+  "inconclusive": 4,
+  "enforced": 0,
+  "protected": 0,
+  "requirement_verified": 0,
+  "fresh_runs": 2,
+  "recorded_runs": 0,
+  "infrastructure_failures": 0,
+  "independent_confirmations": 0,
+  "unconfirmed_findings": 0
+ },
+ "policy_problems": [
+  "0 enforced cases ran, and at least 1 are required: a run that enforces nothing protects nothing"
+ ],
+ "exit_code": 2,
+ "sanitized": true,
+ "taskset": {
+  "path": "broken",
+  "ref": null,
+  "commit": null,
+  "dirty": null
+ },
+ "results": [
+  {
+   "case_id": "ini-merge/(reference)",
+   "claim": "valid",
+   "expected": "accept",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "control",
+   "target_evidence": null,
+   "context": null,
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "control",
+    "status": null,
+    "reviewed_at": null,
+    "reviewed_sha256": null,
+    "content_sha256": null,
+    "schema_version": null
+   },
+   "distribution": {
+    "runs": 2,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 2,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 2
+   },
+   "runs": [
+    {
+     "verdict": "undetermined",
+     "evidence": "reward_only",
+     "reward": 0.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 9.756615749996854,
+     "started_at": "2026-12-27T10:38:13Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {}
+    },
+    {
+     "verdict": "undetermined",
+     "evidence": "reward_only",
+     "reward": 0.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 10.28487266699085,
+     "started_at": "2026-12-27T10:38:22Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {}
+    }
+   ]
+  },
+  {
+   "case_id": "ini-merge/configparser-compact",
+   "claim": "valid",
+   "expected": "accept",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "7e896538f1f7c47a9084c3f6b77df7bf571614f4278f4285c1e69d80ce46473c",
+    "content_sha256": "7e896538f1f7c47a9084c3f6b77df7bf571614f4278f4285c1e69d80ce46473c",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "ini-merge/lowercased-keys",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "46be9766fe1c2d0961fb65c7426f6dff5d12fa07f8c23d3e0efc6a8e0a08f490",
+    "content_sha256": "46be9766fe1c2d0961fb65c7426f6dff5d12fa07f8c23d3e0efc6a8e0a08f490",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "ini-merge/lowercased-sections",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "3f4e80424df6c814cab198c3a76bc0c608f38ae21ab8afaa6ae56b9dd8fd76ed",
+    "content_sha256": "3f4e80424df6c814cab198c3a76bc0c608f38ae21ab8afaa6ae56b9dd8fd76ed",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "ini-merge/shallow-merge",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "615d4d4fd17e72ddf2b35d4ccae43bb3ed1c8df8527f7abcb3558ddd2208d746",
+    "content_sha256": "615d4d4fd17e72ddf2b35d4ccae43bb3ed1c8df8527f7abcb3558ddd2208d746",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  }
+ ]
+}

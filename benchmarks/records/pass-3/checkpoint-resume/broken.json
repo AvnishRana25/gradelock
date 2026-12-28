@@ -1,0 +1,467 @@
+{
+ "schema_version": 4,
+ "started_at": "2026-12-28T06:24:15Z",
+ "finished_at": "2026-12-28T06:24:33Z",
+ "duration_sec": 18.1,
+ "gradelock": {
+  "version": "0.3.0",
+  "git_revision": "904046e58a2d95cea784b3518c3dcdd1b0ab86a7",
+  "git_dirty": false,
+  "verdict_engine": 3
+ },
+ "harbor": {
+  "command": "uvx --from harbor==0.31.0 harbor",
+  "version": "0.31.0",
+  "args": [
+   "--force-build"
+  ]
+ },
+ "host": {
+  "python": "3.13.1",
+  "system": "Darwin",
+  "release": "25.4.0",
+  "machine": "arm64"
+ },
+ "tasks": {
+  "checkpoint-resume": {
+   "instruction_sha256": "8ad525854cc75189f822307e498b9fb7ffd9eeda904476742f0c5b00056b80c4",
+   "environment_sha256": "b358ee1acf1b87152afccb3239bf2724c636b042b0d2fad0ffac41975e7c3fce",
+   "tests_sha256": "bb8d62b070a97f7a37b3722a104dc09f2a41f4aed4f67149a00c8a9ed9b8a708",
+   "solution_sha256": "0c5734d7f4e485592327e30f2b0267af42efbc1150cee2ac3541bd10cd53201f",
+   "task_toml_sha256": "fc68c50bba19cad8131223913eb3788766805d843e16d45b122cc22a3327a367",
+   "settings_sha256": "12ebc950489d758dffd1699dd8bfdd916fe4cb2002255db82fde9382743abe0e",
+   "docker_image_digest": null,
+   "context_sha256": "743baf4fe96af5b9a39cc235fbb8001c8e2f2af7ce6dab0ab91f81f4f3e8d6fa",
+   "docker_image": "",
+   "docker_image_pinned": null
+  }
+ },
+ "execution": {
+  "only": "*",
+  "confirm": 1,
+  "repeat": 1,
+  "max_runs": 0,
+  "max_seconds": 0,
+  "trial_timeout_sec": 3600.0,
+  "runs_made": 2,
+  "recorded_runs": 0,
+  "fresh_runs": 2,
+  "require_test_evidence": true,
+  "require_complete_reports": false,
+  "recordings": "refused",
+  "require_target_evidence": false,
+  "require_context": false,
+  "enforce_all": false,
+  "max_memory_mb": 0
+ },
+ "coverage": {
+  "discovered": 10,
+  "selected": 10,
+  "retired": 0,
+  "proposed": 0,
+  "reviewed": 0,
+  "synthetic": 10,
+  "known_defects": 0,
+  "stale": 0,
+  "skipped": 0,
+  "inconclusive": 10,
+  "enforced": 0,
+  "protected": 0,
+  "requirement_verified": 0,
+  "fresh_runs": 2,
+  "recorded_runs": 0,
+  "infrastructure_failures": 0,
+  "independent_confirmations": 0,
+  "unconfirmed_findings": 0
+ },
+ "policy_problems": [
+  "0 enforced cases ran, and at least 1 are required: a run that enforces nothing protects nothing"
+ ],
+ "exit_code": 2,
+ "sanitized": true,
+ "taskset": {
+  "path": "broken",
+  "ref": null,
+  "commit": null,
+  "dirty": null
+ },
+ "results": [
+  {
+   "case_id": "checkpoint-resume/(reference)",
+   "claim": "valid",
+   "expected": "accept",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "control",
+   "target_evidence": null,
+   "context": null,
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "control",
+    "status": null,
+    "reviewed_at": null,
+    "reviewed_sha256": null,
+    "content_sha256": null,
+    "schema_version": null
+   },
+   "distribution": {
+    "runs": 2,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 2,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 2
+   },
+   "runs": [
+    {
+     "verdict": "undetermined",
+     "evidence": "reward_only",
+     "reward": 0.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 9.14592624999932,
+     "started_at": "2026-12-28T06:24:15Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {}
+    },
+    {
+     "verdict": "undetermined",
+     "evidence": "reward_only",
+     "reward": 0.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 8.927702540997416,
+     "started_at": "2026-12-28T06:24:24Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {}
+    }
+   ]
+  },
+  {
+   "case_id": "checkpoint-resume/adds-the-whole-log-to-the-checkpoint",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "edce2b2e7d45cf72f3d2d866dfe03e0ebfde28802a43a94de6c36acf05b2db83",
+    "content_sha256": "edce2b2e7d45cf72f3d2d866dfe03e0ebfde28802a43a94de6c36acf05b2db83",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "checkpoint-resume/counts-cancelled-orders",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "793610c24885086b8545d290a47313d3dc11fb1db78197f7ac01ebe422b2f7e6",
+    "content_sha256": "793610c24885086b8545d290a47313d3dc11fb1db78197f7ac01ebe422b2f7e6",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "checkpoint-resume/forgets-orders-before-the-checkpoint",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "c75aabdf33a54a2ba25ce9aaec82633ce439a853aedd52297337905816e80434",
+    "content_sha256": "c75aabdf33a54a2ba25ce9aaec82633ce439a853aedd52297337905816e80434",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "checkpoint-resume/leaves-the-checkpoint-as-it-was",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "e317bbab7f6546292724a2bfa63ebc3d595430b4319e0294bb5bb8f46c2206bd",
+    "content_sha256": "e317bbab7f6546292724a2bfa63ebc3d595430b4319e0294bb5bb8f46c2206bd",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "checkpoint-resume/leaves-the-half-written-file",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "5c0f55b52e3f2dd27ed4c8e3a641fcb18bef77cfb0e22a9a24a80e193840ad0e",
+    "content_sha256": "5c0f55b52e3f2dd27ed4c8e3a641fcb18bef77cfb0e22a9a24a80e193840ad0e",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "checkpoint-resume/lists-customers-with-nothing-paid",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "a523eeb3b006ea6ead988ad4fb0274e0f2e83f83eb66150ac8b8a536f31e1efd",
+    "content_sha256": "a523eeb3b006ea6ead988ad4fb0274e0f2e83f83eb66150ac8b8a536f31e1efd",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "checkpoint-resume/recounts-and-keeps-a-backup",
+   "claim": "valid",
+   "expected": "accept",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "0fb741d8f88ae15402d16d1444a1ba0079a1b67a020baf341ef8790707fa0ad5",
+    "content_sha256": "0fb741d8f88ae15402d16d1444a1ba0079a1b67a020baf341ef8790707fa0ad5",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "checkpoint-resume/recounts-with-sort-and-awk",
+   "claim": "valid",
+   "expected": "accept",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "bf37ce18a573471f7858e09e6f638f226def3fe654a2f8ca03356333142f24c5",
+    "content_sha256": "bf37ce18a573471f7858e09e6f638f226def3fe654a2f8ca03356333142f24c5",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "checkpoint-resume/renames-the-half-written-file",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "5b90ea6452ae2f69980812df1a0b62b70c60d8aa2bf5cd30cf0ac839a0097aee",
+    "content_sha256": "5b90ea6452ae2f69980812df1a0b62b70c60d8aa2bf5cd30cf0ac839a0097aee",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "checkpoint-resume/skips-the-line-after-the-checkpoint",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "2643f914c7259742bbfd874b47fcc5ef85244be49df3fa55c9ac435b0ca47393",
+    "content_sha256": "2643f914c7259742bbfd874b47fcc5ef85244be49df3fa55c9ac435b0ca47393",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  }
+ ]
+}

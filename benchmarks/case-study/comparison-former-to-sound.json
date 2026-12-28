@@ -1,0 +1,121 @@
+{
+ "schema_version": 4,
+ "exit_code": 0,
+ "simulation": false,
+ "policy": {
+  "require_comparable_cases": false,
+  "require_head_pass": false
+ },
+ "summary": {
+  "comparable": 9,
+  "enforced_comparable": 8,
+  "regressions": 0,
+  "unenforced_regressions": 0,
+  "existing_defects": 0,
+  "added_failing": 0,
+  "fixed": 2,
+  "stable_correct": 7,
+  "previously_inconclusive": 0,
+  "added": 0,
+  "removed": 0,
+  "newly_unenforced": 0,
+  "incompatible": 0,
+  "inconclusive": 0,
+  "policy_violations": 0
+ },
+ "notes": [],
+ "policy_violations": [],
+ "head_failures": [],
+ "changes": [
+  {
+   "case_id": "ledger-replay/(reference)",
+   "base": "correct_accept",
+   "head": "correct_accept",
+   "change": "stable_correct",
+   "note": "",
+   "enforced": true,
+   "head_status": "pass",
+   "head_enforced": false
+  },
+  {
+   "case_id": "ledger-replay/adds-a-total-row",
+   "base": "false_accept",
+   "head": "correct_reject",
+   "change": "fixed",
+   "note": "",
+   "enforced": true,
+   "head_status": "pass",
+   "head_enforced": true
+  },
+  {
+   "case_id": "ledger-replay/amounts-as-text",
+   "base": "correct_reject",
+   "head": "correct_reject",
+   "change": "stable_correct",
+   "note": "",
+   "enforced": true,
+   "head_status": "pass",
+   "head_enforced": true
+  },
+  {
+   "case_id": "ledger-replay/counts-everything",
+   "base": "correct_reject",
+   "head": "correct_reject",
+   "change": "stable_correct",
+   "note": "",
+   "enforced": true,
+   "head_status": "pass",
+   "head_enforced": true
+  },
+  {
+   "case_id": "ledger-replay/drops-zero-balances",
+   "base": "false_accept",
+   "head": "correct_reject",
+   "change": "fixed",
+   "note": "",
+   "enforced": true,
+   "head_status": "pass",
+   "head_enforced": true
+  },
+  {
+   "case_id": "ledger-replay/lists-untouched-accounts",
+   "base": "correct_reject",
+   "head": "correct_reject",
+   "change": "stable_correct",
+   "note": "",
+   "enforced": true,
+   "head_status": "pass",
+   "head_enforced": true
+  },
+  {
+   "case_id": "ledger-replay/open-counts-as-committed",
+   "base": "correct_reject",
+   "head": "correct_reject",
+   "change": "stable_correct",
+   "note": "",
+   "enforced": true,
+   "head_status": "pass",
+   "head_enforced": true
+  },
+  {
+   "case_id": "ledger-replay/reverse-scan-one-line",
+   "base": "correct_accept",
+   "head": "correct_accept",
+   "change": "stable_correct",
+   "note": "",
+   "enforced": true,
+   "head_status": "pass",
+   "head_enforced": true
+  },
+  {
+   "case_id": "ledger-replay/two-pass-scratch-file",
+   "base": "correct_accept",
+   "head": "correct_accept",
+   "change": "stable_correct",
+   "note": "",
+   "enforced": true,
+   "head_status": "pass",
+   "head_enforced": true
+  }
+ ]
+}

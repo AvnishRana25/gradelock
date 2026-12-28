@@ -1,0 +1,227 @@
+{
+ "schema_version": 3,
+ "started_at": "2026-12-27T05:39:26Z",
+ "finished_at": "2026-12-27T05:40:25Z",
+ "duration_sec": 59.3,
+ "gradelock": {
+  "version": "0.2.0",
+  "git_revision": "43ad38f8e825e90076a0398aa78d8f9fd917d7cc",
+  "git_dirty": false,
+  "verdict_engine": 2
+ },
+ "harbor": {
+  "command": "uvx --from harbor==0.31.0 harbor",
+  "version": "0.31.0",
+  "args": [
+   "--force-build"
+  ]
+ },
+ "host": {
+  "python": "3.13.1",
+  "system": "Darwin",
+  "release": "25.4.0",
+  "machine": "arm64"
+ },
+ "tasks": {
+  "ledger-replay": {
+   "instruction_sha256": "7be9bb6d9f6512a731419168b2a712a2d555ce0a3e6ce53ebe52569ce9f68dc6",
+   "environment_sha256": "c19a62e45cf549589dd895c3aadad6918de9ceee3e417b8c0091c040751df62d",
+   "tests_sha256": "600210a91d85e1183389bd85ef21d591e820fec29b0b93ae87d84c6a7ebd8681",
+   "solution_sha256": "e43d0c63706d85777fb6dc584dcee8b2cb3ef8c7d6ac2887430c20cd262763fa",
+   "task_toml_sha256": "369bd178c39534b2a1b86f82404bd4ae8b8544a9f211eecfcd3af2c05de39df2",
+   "settings_sha256": "44c9d567e5145e3f3a35d192b79c16e1741cdd9f768287fed0ad666c72397fe2",
+   "docker_image_digest": null,
+   "context_sha256": "25b781aa4083886473eeb7e19147d76570d91ae1f54a5610db3387cbecb6664b",
+   "docker_image": "",
+   "docker_image_pinned": null
+  }
+ },
+ "execution": {
+  "only": "*",
+  "confirm": 2,
+  "repeat": 2,
+  "max_runs": 0,
+  "runs_made": 6,
+  "recorded_runs": 0,
+  "require_test_evidence": false,
+  "require_complete_reports": false,
+  "require_target_evidence": false,
+  "require_context": false,
+  "enforce_all": true,
+  "max_memory_mb": 0
+ },
+ "coverage": {
+  "discovered": 1,
+  "selected": 1,
+  "retired": 0,
+  "proposed": 1,
+  "reviewed": 0,
+  "synthetic": 0,
+  "known_defects": 0,
+  "stale": 0,
+  "skipped": 0,
+  "inconclusive": 0,
+  "enforced": 0,
+  "protected": 0,
+  "requirement_verified": 0
+ },
+ "policy_problems": [],
+ "exit_code": 1,
+ "sanitized": true,
+ "taskset": {
+  "path": "taskset",
+  "ref": null,
+  "commit": null,
+  "dirty": null
+ },
+ "results": [
+  {
+   "case_id": "ledger-replay/(reference)",
+   "claim": "valid",
+   "expected": "accept",
+   "outcome": "correct_accept",
+   "status": "pass",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "control",
+   "target_evidence": null,
+   "context": null,
+   "independent": null,
+   "confirmed": null,
+   "review": {
+    "state": "control",
+    "status": null,
+    "reviewed_at": null,
+    "reviewed_sha256": null,
+    "content_sha256": null,
+    "schema_version": null
+   },
+   "distribution": {
+    "runs": 2,
+    "accepted": 2,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0
+   },
+   "runs": [
+    {
+     "verdict": "accept",
+     "evidence": "verified",
+     "reward": 1.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 10.87474441700033,
+     "started_at": "2026-12-27T05:39:26Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {
+      "passed": 5
+     }
+    },
+    {
+     "verdict": "accept",
+     "evidence": "verified",
+     "reward": 1.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 10.246110250009224,
+     "started_at": "2026-12-27T05:39:37Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {
+      "passed": 5
+     }
+    }
+   ]
+  },
+  {
+   "case_id": "ledger-replay/adds-a-total-row",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "false_accept",
+   "status": "FAIL",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "proposed",
+   "target_evidence": "outcome_verified",
+   "context": "same",
+   "independent": null,
+   "confirmed": null,
+   "review": {
+    "state": "unreviewed",
+    "status": "proposed",
+    "reviewed_at": "",
+    "reviewed_sha256": "",
+    "content_sha256": "77569c78b735bd55adbe280f44dec7a1731f108d7c291eb0ab34e749aaf27e5f",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 4,
+    "accepted": 4,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0
+   },
+   "runs": [
+    {
+     "verdict": "accept",
+     "evidence": "verified",
+     "reward": 1.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 10.477704541990533,
+     "started_at": "2026-12-27T05:39:47Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {
+      "passed": 5
+     }
+    },
+    {
+     "verdict": "accept",
+     "evidence": "verified",
+     "reward": 1.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 9.896369916998083,
+     "started_at": "2026-12-27T05:39:58Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {
+      "passed": 5
+     }
+    },
+    {
+     "verdict": "accept",
+     "evidence": "verified",
+     "reward": 1.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 8.84267708301195,
+     "started_at": "2026-12-27T05:40:08Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {
+      "passed": 5
+     }
+    },
+    {
+     "verdict": "accept",
+     "evidence": "verified",
+     "reward": 1.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 8.915540666988818,
+     "started_at": "2026-12-27T05:40:16Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {
+      "passed": 5
+     }
+    }
+   ]
+  }
+ ]
+}

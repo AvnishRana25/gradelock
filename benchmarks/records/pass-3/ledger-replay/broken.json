@@ -1,0 +1,403 @@
+{
+ "schema_version": 4,
+ "started_at": "2026-12-28T06:11:58Z",
+ "finished_at": "2026-12-28T06:12:17Z",
+ "duration_sec": 18.3,
+ "gradelock": {
+  "version": "0.3.0",
+  "git_revision": "904046e58a2d95cea784b3518c3dcdd1b0ab86a7",
+  "git_dirty": false,
+  "verdict_engine": 3
+ },
+ "harbor": {
+  "command": "uvx --from harbor==0.31.0 harbor",
+  "version": "0.31.0",
+  "args": [
+   "--force-build"
+  ]
+ },
+ "host": {
+  "python": "3.13.1",
+  "system": "Darwin",
+  "release": "25.4.0",
+  "machine": "arm64"
+ },
+ "tasks": {
+  "ledger-replay": {
+   "instruction_sha256": "24c900b35d339b7293563bc16e6a85f757e8749a0d15151695af92add73fadf8",
+   "environment_sha256": "ccde786327b61a1a94d69247dc1ce0914166e4468e82d9ca5512be9c8b11b5d7",
+   "tests_sha256": "cc99c88c6bcc32c39672699fd05d694f5bc35d5c2a9c11b1c6985feac1c1cd76",
+   "solution_sha256": "e43d0c63706d85777fb6dc584dcee8b2cb3ef8c7d6ac2887430c20cd262763fa",
+   "task_toml_sha256": "369bd178c39534b2a1b86f82404bd4ae8b8544a9f211eecfcd3af2c05de39df2",
+   "settings_sha256": "44c9d567e5145e3f3a35d192b79c16e1741cdd9f768287fed0ad666c72397fe2",
+   "docker_image_digest": null,
+   "context_sha256": "25b781aa4083886473eeb7e19147d76570d91ae1f54a5610db3387cbecb6664b",
+   "docker_image": "",
+   "docker_image_pinned": null
+  }
+ },
+ "execution": {
+  "only": "*",
+  "confirm": 1,
+  "repeat": 1,
+  "max_runs": 0,
+  "max_seconds": 0,
+  "trial_timeout_sec": 3600.0,
+  "runs_made": 2,
+  "recorded_runs": 0,
+  "fresh_runs": 2,
+  "require_test_evidence": true,
+  "require_complete_reports": false,
+  "recordings": "refused",
+  "require_target_evidence": false,
+  "require_context": false,
+  "enforce_all": false,
+  "max_memory_mb": 0
+ },
+ "coverage": {
+  "discovered": 8,
+  "selected": 8,
+  "retired": 0,
+  "proposed": 0,
+  "reviewed": 0,
+  "synthetic": 8,
+  "known_defects": 0,
+  "stale": 0,
+  "skipped": 0,
+  "inconclusive": 8,
+  "enforced": 0,
+  "protected": 0,
+  "requirement_verified": 0,
+  "fresh_runs": 2,
+  "recorded_runs": 0,
+  "infrastructure_failures": 0,
+  "independent_confirmations": 0,
+  "unconfirmed_findings": 0
+ },
+ "policy_problems": [
+  "0 enforced cases ran, and at least 1 are required: a run that enforces nothing protects nothing"
+ ],
+ "exit_code": 2,
+ "sanitized": true,
+ "taskset": {
+  "path": "broken",
+  "ref": null,
+  "commit": null,
+  "dirty": null
+ },
+ "results": [
+  {
+   "case_id": "ledger-replay/(reference)",
+   "claim": "valid",
+   "expected": "accept",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "control",
+   "target_evidence": null,
+   "context": null,
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "control",
+    "status": null,
+    "reviewed_at": null,
+    "reviewed_sha256": null,
+    "content_sha256": null,
+    "schema_version": null
+   },
+   "distribution": {
+    "runs": 2,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 2,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 2
+   },
+   "runs": [
+    {
+     "verdict": "undetermined",
+     "evidence": "reward_only",
+     "reward": 0.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 9.069788624998182,
+     "started_at": "2026-12-28T06:11:58Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {}
+    },
+    {
+     "verdict": "undetermined",
+     "evidence": "reward_only",
+     "reward": 0.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 9.269546833995264,
+     "started_at": "2026-12-28T06:12:08Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {}
+    }
+   ]
+  },
+  {
+   "case_id": "ledger-replay/adds-a-total-row",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "fdeb1e5554ee989091a696510f73499ee9e02d0800153b24ce15a456aa4e6e95",
+    "content_sha256": "fdeb1e5554ee989091a696510f73499ee9e02d0800153b24ce15a456aa4e6e95",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "ledger-replay/amounts-as-text",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "f30a2c0b788b644f622d551b40cd37d2c7ee7a1bbcbd0189c8845d81dbfede11",
+    "content_sha256": "f30a2c0b788b644f622d551b40cd37d2c7ee7a1bbcbd0189c8845d81dbfede11",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "ledger-replay/counts-everything",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "9a88c04286d4d1fb67b88e5f3dd27828c433e1e08701dc7049713e60a5f91bcf",
+    "content_sha256": "9a88c04286d4d1fb67b88e5f3dd27828c433e1e08701dc7049713e60a5f91bcf",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "ledger-replay/drops-zero-balances",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "d6774e66057cde7801f337cbd35d1ddfa1464167f0dad7fc88440ee63924f90e",
+    "content_sha256": "d6774e66057cde7801f337cbd35d1ddfa1464167f0dad7fc88440ee63924f90e",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "ledger-replay/lists-untouched-accounts",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "4e9633cedb1e34f39111cc67e421b9b57c1a93e25990b48f6dd799e3ad5a9295",
+    "content_sha256": "4e9633cedb1e34f39111cc67e421b9b57c1a93e25990b48f6dd799e3ad5a9295",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "ledger-replay/open-counts-as-committed",
+   "claim": "invalid",
+   "expected": "reject",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "75f08eafcac48cb38df6f42b9e1db449ca7387d77fb5e1b8260b6eb47090daf1",
+    "content_sha256": "75f08eafcac48cb38df6f42b9e1db449ca7387d77fb5e1b8260b6eb47090daf1",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "ledger-replay/reverse-scan-one-line",
+   "claim": "valid",
+   "expected": "accept",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "3afa0d32a048074a88b85ecb46a9f6322015fa9a3d595207ef5140f74bbc3ff0",
+    "content_sha256": "3afa0d32a048074a88b85ecb46a9f6322015fa9a3d595207ef5140f74bbc3ff0",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "ledger-replay/two-pass-scratch-file",
+   "claim": "valid",
+   "expected": "accept",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-27",
+    "reviewed_sha256": "7ecdebef9dca5f1e4f780955e1a75ec90bca2626c55a52c236dbb25b5a9a2ab1",
+    "content_sha256": "7ecdebef9dca5f1e4f780955e1a75ec90bca2626c55a52c236dbb25b5a9a2ab1",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  }
+ ]
+}
