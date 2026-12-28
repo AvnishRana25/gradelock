@@ -337,6 +337,10 @@ from a recording (`gradelock demo` without Docker) is marked `recorded`, gets no
 (`recording_refused`), and the run exits 2 with "fresh trials are required" among the
 requirements not met.
 
+The mark is the stand-in's own word. A command given as `--harbor` that writes results
+without it is taken to be Harbor, and its verdicts count as trials run now: Gradelock
+cannot tell the two apart. Whoever chooses that command is trusted.
+
 `--simulation` is the one way to give a recording a status, and exists for demonstrations
 and for testing Gradelock itself. The report then begins with a `SIMULATION` line, and:
 
