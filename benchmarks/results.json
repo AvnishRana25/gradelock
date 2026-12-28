@@ -1,36 +1,36 @@
 {
  "corpus": {
   "tasks": 6,
-  "cases": 46,
+  "cases": 49,
   "grader variants": 8,
-  "results expected": 204
+  "results expected": 216
  },
  "passes": [
   {
    "pass": "pass-1",
    "by grader": {
     "sound": {
-     "results": 46,
+     "results": 49,
      "seeded defects": 0,
-     "as expected": 46
+     "as expected": 49
     },
     "weak": {
-     "results": 46,
+     "results": 49,
      "seeded defects": 10,
-     "as expected": 35,
+     "as expected": 38,
      "detected": 10,
      "no verdict, as expected": 1
     },
     "strict": {
-     "results": 46,
+     "results": 49,
      "seeded defects": 6,
-     "as expected": 40,
+     "as expected": 43,
      "detected": 6
     },
     "broken": {
-     "results": 46,
+     "results": 49,
      "seeded defects": 0,
-     "no verdict, as expected": 46
+     "no verdict, as expected": 49
     },
     "reworded": {
      "results": 4,
@@ -103,36 +103,36 @@
      "trial seconds": 876
     },
     "schema-migrate": {
-     "results": 48,
+     "results": 60,
      "seeded defects": 3,
-     "as expected": 33,
+     "as expected": 42,
      "detected": 3,
-     "no verdict, as expected": 12,
-     "trials": 44,
-     "trial seconds": 747
+     "no verdict, as expected": 15,
+     "trials": 53,
+     "trial seconds": 655
     }
    },
    "time": {
-    "trials": 210,
+    "trials": 219,
     "infrastructure failures": 0,
-    "trial seconds in all": 3302,
+    "trial seconds in all": 3210,
     "fastest": 8.5,
-    "median": 14.3,
-    "nine in ten under": 22.3,
+    "median": 12.5,
+    "nine in ten under": 21.1,
     "slowest": 64.3
    },
    "from": "2026-12-27T08:58:26Z",
-   "to": "2026-12-28T05:47:53Z",
+   "to": "2026-12-28T15:46:10Z",
    "gradelock": [
     {
      "git_dirty": false,
-     "git_revision": "7f6fc664a6173876394079ff8d33d3b2269fe994",
+     "git_revision": "cffbca329cc0cfefa1a71d533fddbcd12bb2c025",
      "verdict_engine": 3,
      "version": "0.3.0"
     },
     {
      "git_dirty": false,
-     "git_revision": "cffbca329cc0cfefa1a71d533fddbcd12bb2c025",
+     "git_revision": "d996baeb2e33e660c1b922e0d689627fc569da25",
      "verdict_engine": 3,
      "version": "0.3.0"
     },
@@ -159,27 +159,27 @@
    "pass": "pass-2",
    "by grader": {
     "sound": {
-     "results": 46,
+     "results": 49,
      "seeded defects": 0,
-     "as expected": 46
+     "as expected": 49
     },
     "weak": {
-     "results": 46,
+     "results": 49,
      "seeded defects": 10,
-     "as expected": 35,
+     "as expected": 38,
      "detected": 10,
      "no verdict, as expected": 1
     },
     "strict": {
-     "results": 46,
+     "results": 49,
      "seeded defects": 6,
-     "as expected": 40,
+     "as expected": 43,
      "detected": 6
     },
     "broken": {
-     "results": 46,
+     "results": 49,
      "seeded defects": 0,
-     "no verdict, as expected": 46
+     "no verdict, as expected": 49
     },
     "reworded": {
      "results": 4,
@@ -252,26 +252,26 @@
      "trial seconds": 542
     },
     "schema-migrate": {
-     "results": 48,
+     "results": 60,
      "seeded defects": 3,
-     "as expected": 33,
+     "as expected": 42,
      "detected": 3,
-     "no verdict, as expected": 12,
-     "trials": 44,
-     "trial seconds": 477
+     "no verdict, as expected": 15,
+     "trials": 53,
+     "trial seconds": 637
     }
    },
    "time": {
-    "trials": 210,
+    "trials": 219,
     "infrastructure failures": 0,
-    "trial seconds in all": 3948,
+    "trial seconds in all": 4107,
     "fastest": 8.6,
-    "median": 11.1,
-    "nine in ten under": 25.6,
+    "median": 11.7,
+    "nine in ten under": 25.2,
     "slowest": 226.5
    },
    "from": "2026-12-27T10:01:46Z",
-   "to": "2026-12-28T05:58:52Z",
+   "to": "2026-12-28T15:56:48Z",
    "gradelock": [
     {
      "git_dirty": false,
@@ -281,7 +281,7 @@
     },
     {
      "git_dirty": false,
-     "git_revision": "904046e58a2d95cea784b3518c3dcdd1b0ab86a7",
+     "git_revision": "d996baeb2e33e660c1b922e0d689627fc569da25",
      "verdict_engine": 3,
      "version": "0.3.0"
     }
@@ -302,27 +302,27 @@
    "pass": "pass-3",
    "by grader": {
     "sound": {
-     "results": 46,
+     "results": 49,
      "seeded defects": 0,
-     "as expected": 46
+     "as expected": 49
     },
     "weak": {
-     "results": 46,
+     "results": 49,
      "seeded defects": 10,
-     "as expected": 35,
+     "as expected": 38,
      "detected": 10,
      "no verdict, as expected": 1
     },
     "strict": {
-     "results": 46,
+     "results": 49,
      "seeded defects": 6,
-     "as expected": 40,
+     "as expected": 43,
      "detected": 6
     },
     "broken": {
-     "results": 46,
+     "results": 49,
      "seeded defects": 0,
-     "no verdict, as expected": 46
+     "no verdict, as expected": 49
     },
     "reworded": {
      "results": 4,
@@ -395,30 +395,36 @@
      "trial seconds": 392
     },
     "schema-migrate": {
-     "results": 48,
+     "results": 60,
      "seeded defects": 3,
-     "as expected": 33,
+     "as expected": 42,
      "detected": 3,
-     "no verdict, as expected": 12,
-     "trials": 44,
-     "trial seconds": 412
+     "no verdict, as expected": 15,
+     "trials": 53,
+     "trial seconds": 633
     }
    },
    "time": {
-    "trials": 210,
+    "trials": 219,
     "infrastructure failures": 0,
-    "trial seconds in all": 1945,
+    "trial seconds in all": 2166,
     "fastest": 8.4,
-    "median": 9.1,
-    "nine in ten under": 9.8,
-    "slowest": 13.7
+    "median": 9.2,
+    "nine in ten under": 11.9,
+    "slowest": 15.3
    },
    "from": "2026-12-28T05:58:53Z",
-   "to": "2026-12-28T06:31:26Z",
+   "to": "2026-12-28T16:07:23Z",
    "gradelock": [
     {
      "git_dirty": false,
      "git_revision": "904046e58a2d95cea784b3518c3dcdd1b0ab86a7",
+     "verdict_engine": 3,
+     "version": "0.3.0"
+    },
+    {
+     "git_dirty": false,
+     "git_revision": "d996baeb2e33e660c1b922e0d689627fc569da25",
      "verdict_engine": 3,
      "version": "0.3.0"
     }
@@ -437,7 +443,7 @@
   }
  ],
  "repeatability": {
-  "results in every pass": 204,
-  "same outcome in every pass": 204
+  "results in every pass": 216,
+  "same outcome in every pass": 216
  }
 }

@@ -17,7 +17,7 @@ nothing about Gradelock finding one unaided, which it does not try to do.
 
 | Kind | What there is | Where |
 |---|---|---|
-| Synthetic, written by an AI assistant, status `synthetic` | 6 tasks, 46 cases, 28 graders: this page | `src/gradelock/examples/`, `benchmarks/` |
+| Synthetic, written by an AI assistant, status `synthetic` | 6 tasks, 49 cases, 28 graders: this page | `src/gradelock/examples/`, `benchmarks/` |
 | Public external tasks, cases drafted with AI assistance | 5 Terminal-Bench 2.1 tasks, 16 cases replayed with 0.1.0 on 25 Dec 2026, six of them again with 0.3.0 on 28 Dec. Not in this repository, so not checkable from it | [PLAN.md](PLAN.md#what-has-been-shown) |
 | Reviewed by a person | 5 of those 16, on two tasks, by this project's owner with an AI assistant presenting them. None on this page | [PLAN.md](PLAN.md#reviewed-by-the-owner-and-replayed-with-030) |
 | Reviewed independently of the author | none. An outside audit of 0.2.0 read the code and the examples and found the defect in [CASE-STUDY.md](CASE-STUDY.md); it reviewed no case | - |
@@ -33,8 +33,8 @@ No case on this page is marked `reviewed`.
 | `ledger-replay` | balances rebuilt from a journal after a crash | 2 | 6 | 5 | 5 |
 | `event-rollup` | each device's final state from events delivered out of order and more than once | 2 | 6 | 4 | 2 |
 | `checkpoint-resume` | a killed job's count finished from its checkpoint | 2 | 8 | 4 | 3 |
-| `schema-migrate` | numbered SQLite migrations applied in order, a failed one rolled back whole | 2 | 10 | 4 | 3 |
-| | | **10** | **36** | **28** | **18** |
+| `schema-migrate` | numbered SQLite migrations applied in order, a failed one rolled back whole | 5 | 10 | 4 | 3 |
+| | | **13** | **36** | **28** | **18** |
 
 Each task has four graders:
 
@@ -54,8 +54,8 @@ accepts ([CASE-STUDY.md](CASE-STUDY.md)). `csv-dedupe` has three more, each judg
 **unrelated** (rejects a wrong solution for a reason that has nothing to do with what is
 wrong with it: no verdict for that case).
 
-A **result** is one case under one grader. There are 204: 18 seeded defects, 137 where
-the grader should be right, and 49 where no verdict is the right answer (46 under the
+A **result** is one case under one grader. There are 216: 18 seeded defects, 146 where
+the grader should be right, and 52 where no verdict is the right answer (49 under the
 broken graders, and 3 where a verdict cannot be shown through the test the case names:
 one each under `merged`, `unrelated` and the weak `ledger-replay` grader).
 
@@ -103,20 +103,20 @@ How each result is counted against what was written down:
 | | Pass 1 | Pass 2 | Pass 3 |
 |---|---|---|---|
 | Seeded defects reported, and confirmed by a second trial | 18 of 18 | 18 of 18 | 18 of 18 |
-| Defects reported where none was seeded | 0 of 137 | 0 of 137 | 0 of 137 |
-| No verdict where one was expected | 0 of 155 | 0 of 155 | 0 of 155 |
-| No verdict, where that is the right answer | 49 of 49 | 49 of 49 | 49 of 49 |
-| Harbor trials, and infrastructure failures among them | 210, 0 | 210, 0 | 210, 0 |
-| One trial: median, and slowest | 14.3 s, 64.3 s | 11.1 s, 226.5 s | 9.1 s, 13.7 s |
+| Defects reported where none was seeded | 0 of 146 | 0 of 146 | 0 of 146 |
+| No verdict where one was expected | 0 of 164 | 0 of 164 | 0 of 164 |
+| No verdict, where that is the right answer | 52 of 52 | 52 of 52 | 52 of 52 |
+| Harbor trials, and infrastructure failures among them | 219, 0 | 219, 0 | 219, 0 |
+| One trial: median, and slowest | 12.5 s, 64.3 s | 11.7 s, 226.5 s | 9.2 s, 15.3 s |
 
-### pass-1: 2026-12-27T08:58:26Z to 2026-12-28T05:47:53Z
+### pass-1: 2026-12-27T08:58:26Z to 2026-12-28T15:46:10Z
 
 | grader | results | seeded defects | detected | seen, not confirmed | missed | false alarm | no verdict | other |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| sound | 46 | 0 | 0 | 0 | 0 | 0 | 0 | - |
-| weak | 46 | 10 | 10 | 0 | 0 | 0 | 0 | 1 no verdict, as expected |
-| strict | 46 | 6 | 6 | 0 | 0 | 0 | 0 | - |
-| broken | 46 | 0 | 0 | 0 | 0 | 0 | 0 | 46 no verdict, as expected |
+| sound | 49 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| weak | 49 | 10 | 10 | 0 | 0 | 0 | 0 | 1 no verdict, as expected |
+| strict | 49 | 6 | 6 | 0 | 0 | 0 | 0 | - |
+| broken | 49 | 0 | 0 | 0 | 0 | 0 | 0 | 49 no verdict, as expected |
 | reworded | 4 | 0 | 0 | 0 | 0 | 0 | 0 | - |
 | merged | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 1 no verdict, as expected |
 | unrelated | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 1 no verdict, as expected |
@@ -129,18 +129,18 @@ How each result is counted against what was written down:
 | event-rollup | 32 | 2 | 2 | 0 | 0 | 0 | 0 | 8 no verdict, as expected | 31 | 442 |
 | ini-merge | 16 | 2 | 2 | 0 | 0 | 0 | 0 | 4 no verdict, as expected | 19 | 268 |
 | ledger-replay | 40 | 5 | 5 | 0 | 0 | 0 | 0 | 9 no verdict, as expected | 43 | 876 |
-| schema-migrate | 48 | 3 | 3 | 0 | 0 | 0 | 0 | 12 no verdict, as expected | 44 | 747 |
+| schema-migrate | 60 | 3 | 3 | 0 | 0 | 0 | 0 | 15 no verdict, as expected | 53 | 655 |
 
-210 trials, 0 infrastructure failures, 3302 s of trials in all. One trial: fastest 8.5 s, median 14.3 s, nine in ten under 22.3 s, slowest 64.3 s.
+219 trials, 0 infrastructure failures, 3210 s of trials in all. One trial: fastest 8.5 s, median 12.5 s, nine in ten under 21.1 s, slowest 64.3 s.
 
-### pass-2: 2026-12-27T10:01:46Z to 2026-12-28T05:58:52Z
+### pass-2: 2026-12-27T10:01:46Z to 2026-12-28T15:56:48Z
 
 | grader | results | seeded defects | detected | seen, not confirmed | missed | false alarm | no verdict | other |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| sound | 46 | 0 | 0 | 0 | 0 | 0 | 0 | - |
-| weak | 46 | 10 | 10 | 0 | 0 | 0 | 0 | 1 no verdict, as expected |
-| strict | 46 | 6 | 6 | 0 | 0 | 0 | 0 | - |
-| broken | 46 | 0 | 0 | 0 | 0 | 0 | 0 | 46 no verdict, as expected |
+| sound | 49 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| weak | 49 | 10 | 10 | 0 | 0 | 0 | 0 | 1 no verdict, as expected |
+| strict | 49 | 6 | 6 | 0 | 0 | 0 | 0 | - |
+| broken | 49 | 0 | 0 | 0 | 0 | 0 | 0 | 49 no verdict, as expected |
 | reworded | 4 | 0 | 0 | 0 | 0 | 0 | 0 | - |
 | merged | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 1 no verdict, as expected |
 | unrelated | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 1 no verdict, as expected |
@@ -153,18 +153,18 @@ How each result is counted against what was written down:
 | event-rollup | 32 | 2 | 2 | 0 | 0 | 0 | 0 | 8 no verdict, as expected | 31 | 336 |
 | ini-merge | 16 | 2 | 2 | 0 | 0 | 0 | 0 | 4 no verdict, as expected | 19 | 302 |
 | ledger-replay | 40 | 5 | 5 | 0 | 0 | 0 | 0 | 9 no verdict, as expected | 43 | 542 |
-| schema-migrate | 48 | 3 | 3 | 0 | 0 | 0 | 0 | 12 no verdict, as expected | 44 | 477 |
+| schema-migrate | 60 | 3 | 3 | 0 | 0 | 0 | 0 | 15 no verdict, as expected | 53 | 637 |
 
-210 trials, 0 infrastructure failures, 3948 s of trials in all. One trial: fastest 8.6 s, median 11.1 s, nine in ten under 25.6 s, slowest 226.5 s.
+219 trials, 0 infrastructure failures, 4107 s of trials in all. One trial: fastest 8.6 s, median 11.7 s, nine in ten under 25.2 s, slowest 226.5 s.
 
-### pass-3: 2026-12-28T05:58:53Z to 2026-12-28T06:31:26Z
+### pass-3: 2026-12-28T05:58:53Z to 2026-12-28T16:07:23Z
 
 | grader | results | seeded defects | detected | seen, not confirmed | missed | false alarm | no verdict | other |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| sound | 46 | 0 | 0 | 0 | 0 | 0 | 0 | - |
-| weak | 46 | 10 | 10 | 0 | 0 | 0 | 0 | 1 no verdict, as expected |
-| strict | 46 | 6 | 6 | 0 | 0 | 0 | 0 | - |
-| broken | 46 | 0 | 0 | 0 | 0 | 0 | 0 | 46 no verdict, as expected |
+| sound | 49 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| weak | 49 | 10 | 10 | 0 | 0 | 0 | 0 | 1 no verdict, as expected |
+| strict | 49 | 6 | 6 | 0 | 0 | 0 | 0 | - |
+| broken | 49 | 0 | 0 | 0 | 0 | 0 | 0 | 49 no verdict, as expected |
 | reworded | 4 | 0 | 0 | 0 | 0 | 0 | 0 | - |
 | merged | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 1 no verdict, as expected |
 | unrelated | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 1 no verdict, as expected |
@@ -177,11 +177,11 @@ How each result is counted against what was written down:
 | event-rollup | 32 | 2 | 2 | 0 | 0 | 0 | 0 | 8 no verdict, as expected | 31 | 283 |
 | ini-merge | 16 | 2 | 2 | 0 | 0 | 0 | 0 | 4 no verdict, as expected | 19 | 178 |
 | ledger-replay | 40 | 5 | 5 | 0 | 0 | 0 | 0 | 9 no verdict, as expected | 43 | 392 |
-| schema-migrate | 48 | 3 | 3 | 0 | 0 | 0 | 0 | 12 no verdict, as expected | 44 | 412 |
+| schema-migrate | 60 | 3 | 3 | 0 | 0 | 0 | 0 | 15 no verdict, as expected | 53 | 633 |
 
-210 trials, 0 infrastructure failures, 1945 s of trials in all. One trial: fastest 8.4 s, median 9.1 s, nine in ten under 9.8 s, slowest 13.7 s.
+219 trials, 0 infrastructure failures, 2166 s of trials in all. One trial: fastest 8.4 s, median 9.2 s, nine in ten under 11.9 s, slowest 15.3 s.
 
-Repeatability: 204 of the 204 results had the same outcome in all 3 passes.
+Repeatability: 216 of the 216 results had the same outcome in all 3 passes.
 
 How to read these numbers:
 
@@ -192,7 +192,7 @@ How to read these numbers:
   [CASE-STUDY.md](CASE-STUDY.md).
 - **The counting is by result, not by trial.** A result is one grader's answer to one
   case. A seeded defect that is confirmed took two trials.
-- **The `broken` graders' 46 results are the easy ones.** Such a grader gives up before it
+- **The `broken` graders' 49 results are the easy ones.** Such a grader gives up before it
   runs a test, and all that is asked of Gradelock is to give no verdict.
 - **Times say more about the machine than about Gradelock.** `csv-dedupe` took 403, 1898
   and 333 seconds of trials in the three passes. In the second, other work on the
@@ -208,25 +208,24 @@ A MacBook Air (Apple M2, 8 CPUs, 8 GB) with macOS 26.4.1; Docker Desktop 28.5.1 
 | Pass | Tasks | Commit | Started (UTC) | Finished (UTC) |
 |---|---|---|---|---|
 | 1 | the first five | `cffbca3` | 27 Dec 2026, 08:58 | 27 Dec, 09:41 |
-| 1 | `schema-migrate` | `7f6fc66` | 28 Dec, 05:35 | 28 Dec, 05:47 |
 | 2 | the first five | `6a486b9` | 27 Dec, 10:01 | 27 Dec, 10:59 |
-| 2 | `schema-migrate` | `904046e` | 28 Dec, 05:50 | 28 Dec, 05:58 |
-| 3 | all six | `904046e` | 28 Dec, 05:58 | 28 Dec, 06:31 |
+| 3 | the first five | `904046e` | 28 Dec, 05:58 | 28 Dec, 06:31 |
+| 1, 2, 3 | `schema-migrate` | `d996bae` | 28 Dec, 15:35 | 28 Dec, 16:00 |
 
-- **Four commits, not one.** Only pass 3 ran whole on the code as it is now. Between
+- **Not one commit.** The first five tasks did not change after their passes. Between
   `cffbca3` and `904046e` the rules for judging a trial became stricter, chiefly in one
   place: a test missing from the reference solution's report is now a gap in the
-  evidence. All 204 results are the same before and after. The first five tasks
-  themselves did not change.
-- **`schema-migrate` was run again** for passes 1 and 2, because its grader was corrected
-  after they were made. The runs of the older graders are not counted: four, each as
-  the table of the time said it should be.
+  evidence. Their results are the same before and after.
+- **`schema-migrate` was run again in all three passes** on 28 Dec, after two more faults
+  in its graders were corrected and three cases added. Its earlier runs are not counted.
+  The three new passes were run one straight after another on one machine, so they say
+  less about repeatability than passes made apart.
 - **Two attempts before pass 1 are not counted either.** In the first, two of the nine
   commands for `csv-dedupe` gave no result where one was expected; why was not
   established. The second was stopped by hand after about two and a half minutes.
-- **The expected tables were written before the first trial**, with one exception that
-  matters: the lines for `leaves-a-view-behind` and `version-as-a-real-number`, the two
-  cases added after the audit, were written after the graders had been tried on them
+- **The expected tables were written before the first trial**, with exceptions that
+  matter: the lines for `leaves-a-view-behind` and `version-as-a-real-number`, and for the
+  three rewritten answers added later, were written after the graders had been tried on them
   outside Harbor, and before their Harbor trials. For the three older tasks the
   behaviour of the graders was known from 0.2.0.
 - **The records of pass 1 say `git_dirty: true`** for four tasks. That pass also wrote the

@@ -1,11 +1,11 @@
 {
  "schema_version": 4,
- "started_at": "2026-12-28T06:26:38Z",
- "finished_at": "2026-12-28T06:28:56Z",
- "duration_sec": 138.7,
+ "started_at": "2026-12-28T16:00:02Z",
+ "finished_at": "2026-12-28T16:03:43Z",
+ "duration_sec": 220.6,
  "gradelock": {
   "version": "0.3.0",
-  "git_revision": "904046e58a2d95cea784b3518c3dcdd1b0ab86a7",
+  "git_revision": "d996baeb2e33e660c1b922e0d689627fc569da25",
   "git_dirty": false,
   "verdict_engine": 3
  },
@@ -26,7 +26,7 @@
   "schema-migrate": {
    "instruction_sha256": "064722b0dbff497d3903c97870b313f2b001c04a3745038a72bc054ee97278f8",
    "environment_sha256": "7d148543bd7eba2a220c86571df662b2cc4b180ff11ce04e67bb19f6ac099be6",
-   "tests_sha256": "c6d6cbf35f6a5fb99e48f9d3f037edee965b0661686520dfe2e7e4a1869e6763",
+   "tests_sha256": "9daf2b4c25c84533027209a14c58bc47dae7268158df9b3d1e52110305964369",
    "solution_sha256": "e5219f3653549325dd246afb725221dccb03951c2b231e4edb010df264f35b5e",
    "task_toml_sha256": "5c7ef7658cda1312b4544c9fe5dd40aebd7a847d90433f0cb864b6a4d3621d54",
    "settings_sha256": "0569e1957b280d077c59c4eafda7dd775cbad93b5f8b6bf2045d6c1bfb31a2bc",
@@ -43,9 +43,9 @@
   "max_runs": 0,
   "max_seconds": 0,
   "trial_timeout_sec": 3600.0,
-  "runs_made": 15,
+  "runs_made": 18,
   "recorded_runs": 0,
-  "fresh_runs": 15,
+  "fresh_runs": 18,
   "require_test_evidence": true,
   "require_complete_reports": false,
   "recordings": "refused",
@@ -55,23 +55,23 @@
   "max_memory_mb": 0
  },
  "coverage": {
-  "discovered": 12,
-  "selected": 12,
+  "discovered": 15,
+  "selected": 15,
   "retired": 0,
   "proposed": 0,
   "reviewed": 0,
-  "synthetic": 12,
+  "synthetic": 15,
   "known_defects": 0,
   "stale": 0,
   "skipped": 0,
   "inconclusive": 0,
-  "enforced": 12,
-  "protected": 10,
+  "enforced": 15,
+  "protected": 13,
   "requirement_verified": 8,
-  "fresh_runs": 15,
+  "fresh_runs": 18,
   "recorded_runs": 0,
   "infrastructure_failures": 0,
-  "independent_confirmations": 13,
+  "independent_confirmations": 16,
   "unconfirmed_findings": 0
  },
  "policy_problems": [],
@@ -121,8 +121,8 @@
      "reward": 1.0,
      "error_kind": "",
      "solution_exit_code": 0,
-     "seconds": 10.176806292001856,
-     "started_at": "2026-12-28T06:26:38Z",
+     "seconds": 11.971840042009717,
+     "started_at": "2026-12-28T16:00:02Z",
      "start_attempts": 1,
      "recorded": false,
      "tests": {
@@ -168,13 +168,107 @@
      "reward": 0.0,
      "error_kind": "",
      "solution_exit_code": 0,
-     "seconds": 9.6519804999989,
-     "started_at": "2026-12-28T06:26:48Z",
+     "seconds": 12.222432833019411,
+     "started_at": "2026-12-28T16:00:14Z",
      "start_attempts": 1,
      "recorded": false,
      "tests": {
       "failed": 3,
       "passed": 5
+     }
+    }
+   ]
+  },
+  {
+   "case_id": "schema-migrate/column-names-quoted",
+   "claim": "valid",
+   "expected": "accept",
+   "outcome": "correct_accept",
+   "status": "pass",
+   "enforced": true,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": "outcome_verified",
+   "context": "same",
+   "independent": 1,
+   "confirmed": true,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-28",
+    "reviewed_sha256": "38ca18712cdf2b7879cab5940d0ded07b00d5b63672555dc40a58d4d5b16e559",
+    "content_sha256": "38ca18712cdf2b7879cab5940d0ded07b00d5b63672555dc40a58d4d5b16e559",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 1,
+    "accepted": 1,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 1
+   },
+   "runs": [
+    {
+     "verdict": "accept",
+     "evidence": "verified",
+     "reward": 1.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 11.580574499996146,
+     "started_at": "2026-12-28T16:00:26Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {
+      "passed": 8
+     }
+    }
+   ]
+  },
+  {
+   "case_id": "schema-migrate/comments-in-statements",
+   "claim": "valid",
+   "expected": "accept",
+   "outcome": "correct_accept",
+   "status": "pass",
+   "enforced": true,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": "outcome_verified",
+   "context": "same",
+   "independent": 1,
+   "confirmed": true,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-28",
+    "reviewed_sha256": "577b4cb58f617743151dc0d8ad8f66ba068e1063fc10812fa53ab1fed2686bc2",
+    "content_sha256": "577b4cb58f617743151dc0d8ad8f66ba068e1063fc10812fa53ab1fed2686bc2",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 1,
+    "accepted": 1,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 1
+   },
+   "runs": [
+    {
+     "verdict": "accept",
+     "evidence": "verified",
+     "reward": 1.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 11.583790792006766,
+     "started_at": "2026-12-28T16:00:38Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {
+      "passed": 8
      }
     }
    ]
@@ -216,13 +310,60 @@
      "reward": 0.0,
      "error_kind": "",
      "solution_exit_code": 0,
-     "seconds": 9.413928041991312,
-     "started_at": "2026-12-28T06:26:58Z",
+     "seconds": 15.348073999979533,
+     "started_at": "2026-12-28T16:00:49Z",
      "start_attempts": 1,
      "recorded": false,
      "tests": {
       "failed": 5,
       "passed": 3
+     }
+    }
+   ]
+  },
+  {
+   "case_id": "schema-migrate/keywords-in-lower-case",
+   "claim": "valid",
+   "expected": "accept",
+   "outcome": "correct_accept",
+   "status": "pass",
+   "enforced": true,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": "outcome_verified",
+   "context": "same",
+   "independent": 1,
+   "confirmed": true,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-28",
+    "reviewed_sha256": "9c0f9e50709600dbeda0e2bf99311893c3ecda57d33d0abc31904007565e7984",
+    "content_sha256": "9c0f9e50709600dbeda0e2bf99311893c3ecda57d33d0abc31904007565e7984",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 1,
+    "accepted": 1,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 1
+   },
+   "runs": [
+    {
+     "verdict": "accept",
+     "evidence": "verified",
+     "reward": 1.0,
+     "error_kind": "",
+     "solution_exit_code": 0,
+     "seconds": 14.218365082982928,
+     "started_at": "2026-12-28T16:01:05Z",
+     "start_attempts": 1,
+     "recorded": false,
+     "tests": {
+      "passed": 8
      }
     }
    ]
@@ -264,8 +405,8 @@
      "reward": 0.0,
      "error_kind": "",
      "solution_exit_code": 0,
-     "seconds": 9.083498749998398,
-     "started_at": "2026-12-28T06:27:07Z",
+     "seconds": 12.45247754099546,
+     "started_at": "2026-12-28T16:01:19Z",
      "start_attempts": 1,
      "recorded": false,
      "tests": {
@@ -312,8 +453,8 @@
      "reward": 1.0,
      "error_kind": "",
      "solution_exit_code": 0,
-     "seconds": 9.014540625008522,
-     "started_at": "2026-12-28T06:27:16Z",
+     "seconds": 11.274543250008719,
+     "started_at": "2026-12-28T16:01:31Z",
      "start_attempts": 1,
      "recorded": false,
      "tests": {
@@ -359,8 +500,8 @@
      "reward": 0.0,
      "error_kind": "",
      "solution_exit_code": 0,
-     "seconds": 9.050565708981594,
-     "started_at": "2026-12-28T06:27:25Z",
+     "seconds": 11.920970666018547,
+     "started_at": "2026-12-28T16:01:43Z",
      "start_attempts": 1,
      "recorded": false,
      "tests": {
@@ -407,8 +548,8 @@
      "reward": 0.0,
      "error_kind": "",
      "solution_exit_code": 0,
-     "seconds": 9.178710334002972,
-     "started_at": "2026-12-28T06:27:34Z",
+     "seconds": 11.938299208006356,
+     "started_at": "2026-12-28T16:01:55Z",
      "start_attempts": 1,
      "recorded": false,
      "tests": {
@@ -455,8 +596,8 @@
      "reward": 1.0,
      "error_kind": "",
      "solution_exit_code": 0,
-     "seconds": 9.205820667004446,
-     "started_at": "2026-12-28T06:27:43Z",
+     "seconds": 12.415954541007522,
+     "started_at": "2026-12-28T16:02:06Z",
      "start_attempts": 1,
      "recorded": false,
      "tests": {
@@ -502,8 +643,8 @@
      "reward": 1.0,
      "error_kind": "",
      "solution_exit_code": 0,
-     "seconds": 9.30061737500364,
-     "started_at": "2026-12-28T06:27:53Z",
+     "seconds": 11.62234879200696,
+     "started_at": "2026-12-28T16:02:19Z",
      "start_attempts": 1,
      "recorded": false,
      "tests": {
@@ -516,8 +657,8 @@
      "reward": 1.0,
      "error_kind": "",
      "solution_exit_code": 0,
-     "seconds": 9.271560249995673,
-     "started_at": "2026-12-28T06:28:02Z",
+     "seconds": 11.5682904170244,
+     "started_at": "2026-12-28T16:02:31Z",
      "start_attempts": 1,
      "recorded": false,
      "tests": {
@@ -563,8 +704,8 @@
      "reward": 1.0,
      "error_kind": "",
      "solution_exit_code": 0,
-     "seconds": 8.98984595798538,
-     "started_at": "2026-12-28T06:28:11Z",
+     "seconds": 12.312588833010523,
+     "started_at": "2026-12-28T16:02:42Z",
      "start_attempts": 1,
      "recorded": false,
      "tests": {
@@ -577,8 +718,8 @@
      "reward": 1.0,
      "error_kind": "",
      "solution_exit_code": 0,
-     "seconds": 8.87464049999835,
-     "started_at": "2026-12-28T06:28:20Z",
+     "seconds": 12.119993500004057,
+     "started_at": "2026-12-28T16:02:54Z",
      "start_attempts": 1,
      "recorded": false,
      "tests": {
@@ -624,8 +765,8 @@
      "reward": 0.0,
      "error_kind": "",
      "solution_exit_code": 0,
-     "seconds": 8.956420000002254,
-     "started_at": "2026-12-28T06:28:29Z",
+     "seconds": 12.139522790996125,
+     "started_at": "2026-12-28T16:03:07Z",
      "start_attempts": 1,
      "recorded": false,
      "tests": {
@@ -672,8 +813,8 @@
      "reward": 0.0,
      "error_kind": "",
      "solution_exit_code": 0,
-     "seconds": 9.41487937499187,
-     "started_at": "2026-12-28T06:28:38Z",
+     "seconds": 12.055006000009598,
+     "started_at": "2026-12-28T16:03:19Z",
      "start_attempts": 1,
      "recorded": false,
      "tests": {
@@ -720,8 +861,8 @@
      "reward": 0.0,
      "error_kind": "",
      "solution_exit_code": 0,
-     "seconds": 9.07525708299363,
-     "started_at": "2026-12-28T06:28:47Z",
+     "seconds": 11.813278790999902,
+     "started_at": "2026-12-28T16:03:31Z",
      "start_attempts": 1,
      "recorded": false,
      "tests": {
