@@ -1,6 +1,7 @@
 """The sound grader: it checks each thing the instruction asks for, and nothing it does not."""
 
 import json
+import re
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -56,21 +57,30 @@ def rows(query: str, *values: str) -> list[tuple]:
 HELD = "SELECT sql FROM sqlite_master WHERE name = ?"
 
 
+def tidy(sql: str) -> str:
+    """A statement with one space for each run of white space, and none beside a bracket or a comma.
+
+    How a solution spaces a statement it runs is nothing the instruction asks about. White space is what
+    SQLite takes for it and no more: to SQLite a no-break space is part of a word.
+    """
+    return re.sub(r" ?([(),]) ?", r"\1", re.sub(r"[ \t\n\f\r]+", " ", sql).strip())
+
+
 def definition(name: str) -> list[str]:
     """A table or an index of the database as SQLite holds it: the statement that made it, as it now stands.
 
     Everything that is true of it is in that statement: its columns and their types, every constraint and
     default, what an index is on and in which order. A list of such properties to compare one by one always
-    leaves one out, so the whole statement is compared, with each run of white space as one space.
+    leaves one out, so the whole statement is compared, but for white space that means nothing (`tidy`).
     """
-    return [" ".join(sql.split()) for (sql,) in rows(HELD, name)]
+    return [tidy(sql) for (sql,) in rows(HELD, name)]
 
 
 def meant(name: str) -> list[str]:
     """The same of what the seed and the applied migrations make in an empty database."""
     with closing(sqlite3.connect(":memory:")) as database:
         database.executescript(DEFINING)
-        return [" ".join(sql.split()) for (sql,) in database.execute(HELD, (name,)).fetchall()]
+        return [tidy(sql) for (sql,) in database.execute(HELD, (name,)).fetchall()]
 
 
 def names(kind: str) -> set[str]:

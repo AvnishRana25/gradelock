@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -119,6 +120,9 @@ def inputs(rng: random.Random) -> dict[str, str]:
     return given
 
 
+BLANK = "[\\x20\\x09\\x0a\\x0c\\x0d]"
+
+
 def _contents(database: sqlite3.Connection) -> dict[tuple[str, str], object]:
     """Everything in the database but SQLite's own and the version table: tables, indexes, views, triggers.
 
@@ -130,7 +134,9 @@ def _contents(database: sqlite3.Connection) -> dict[tuple[str, str], object]:
     for kind, name, table, sql in database.execute("SELECT type, name, tbl_name, sql FROM sqlite_master").fetchall():
         if name.startswith("sqlite_") or table.lower() == VERSIONS:
             continue
-        statement = " ".join((sql or "").split())
+        # What SQLite holds is the text the statement was run as. Where its white space falls means nothing.
+        # Only what SQLite itself reads as white space: space, tab, line feed, form feed, carriage return.
+        statement = re.sub(f"{BLANK}*([(),]){BLANK}*", r"\1", re.sub(f"{BLANK}+", " ", sql or "").strip())
         if kind == "index":
             found[kind, name] = (table, database.execute(f'PRAGMA index_xinfo("{name}")').fetchall(), statement)
             continue

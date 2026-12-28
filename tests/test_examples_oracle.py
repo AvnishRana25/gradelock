@@ -152,12 +152,20 @@ FORBIDDEN_SCHEMAS = {
         "DROP INDEX orders_by_status; CREATE INDEX orders_by_status ON orders (status DESC);"
     ),
     "a table rebuilt with a default and a check of its own": (
-        "CREATE TABLE rebuilt (code TEXT PRIMARY KEY, label TEXT NOT NULL DEFAULT 'none' CHECK (label != ''));"
-        "INSERT INTO rebuilt SELECT code, label FROM plans; DROP TABLE plans; ALTER TABLE rebuilt RENAME TO plans;"
+        "CREATE TABLE held AS SELECT code, label FROM plans; DROP TABLE plans;"
+        " CREATE TABLE plans (code TEXT PRIMARY KEY, label TEXT NOT NULL DEFAULT 'none' CHECK (label != ''));"
+        " INSERT INTO plans SELECT code, label FROM held; DROP TABLE held;"
     ),
     "the version kept as a real number": (
         "CREATE TABLE kept (version REAL, filename TEXT); INSERT INTO kept SELECT version, filename FROM "
         "schema_migrations; DROP TABLE schema_migrations; ALTER TABLE kept RENAME TO schema_migrations;"
+    ),
+    # Found by a review of the second correction. To SQLite a no-break space is part of a word, so the column's
+    # type is "TEXT NOT\xa0NULL" and it may be null. To Python's str.split it is white space like any other.
+    "a column that may be null, behind a no-break space": (
+        "CREATE TABLE held AS SELECT code, label FROM plans; DROP TABLE plans;"
+        " CREATE TABLE plans (code TEXT PRIMARY KEY, label TEXT NOT\u00a0NULL);"
+        " INSERT INTO plans SELECT code, label FROM held; DROP TABLE held;"
     ),
 }
 
@@ -167,16 +175,38 @@ def test_the_sound_schema_migrate_grader_and_the_model_refuse_what_the_instructi
     change: str, tmp_path: Path
 ) -> None:
     """Regression: an audit put answers like these to the grader shipped as sound, and it gave three of them full
-    marks. A review of the correction then found four more. The bundled cases could not have shown any of it:
-    none of them gives such an answer. The first row is the control: with nothing changed, both accept.
+    marks. A review of the correction then found four more, and a review of the next one the last. The bundled
+    cases could not have shown any of it: none of them gives such an answer. The first row is the control: with
+    nothing changed, both accept.
     """
+    assert _the_reference_database_after(change, tmp_path) == ((0.0, False) if change else (1.0, True))
+
+
+def _the_reference_database_after(change: str, tmp_path: Path) -> tuple[float, bool]:
+    """The sound grader's reward, and whether the model agrees, for the reference solution's database changed."""
     task_dir = lab.EXAMPLES / "tasks" / "schema-migrate"
     box = tmp_path / "sandbox"
     exit_code = lab.solve(task_dir, task_dir / "solution", box)
     with closing(sqlite3.connect(box / "app" / "app.db")) as database:
         database.executescript(change)
-
     graded = lab.grade(task_dir / "tests", box, exit_code, tmp_path / "job")
-    by_the_model = model("schema-migrate").is_the_models(box / "app", own_inputs("schema-migrate"))
+    return graded.reward, model("schema-migrate").is_the_models(box / "app", own_inputs("schema-migrate"))
 
-    assert (graded.reward, by_the_model) == ((0.0, False) if change else (1.0, True))
+
+# A table and the index made again from the migrations' own statements, with the white space a solution leaves
+# that joins a statement's lines before it runs it. Nothing the instruction asks for is different.
+THE_SAME_STATEMENTS_SPACED_ANOTHER_WAY = (
+    "ALTER TABLE archived_orders RENAME TO held;"
+    " CREATE TABLE archived_orders (id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL,amount_cents INTEGER NOT NULL,"
+    "note TEXT);"
+    " INSERT INTO archived_orders SELECT * FROM held; DROP TABLE held;"
+    " DROP INDEX orders_by_status; CREATE INDEX orders_by_status ON orders(status);"
+)
+
+
+def test_the_sound_schema_migrate_grader_and_the_model_accept_the_same_statements_spaced_another_way(
+    tmp_path: Path,
+) -> None:
+    """Regression: comparing each statement as SQLite holds it refused a database for white space beside a
+    bracket or a comma, which is nothing the instruction asks for."""
+    assert _the_reference_database_after(THE_SAME_STATEMENTS_SPACED_ANOTHER_WAY, tmp_path) == (1.0, True)
