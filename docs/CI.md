@@ -195,6 +195,36 @@ by an earlier run in the same folder is removed first. The gate compares two com
 replays the files in the checkout, so it is meant for a clean checkout: a change that is
 not committed is replayed, and is not seen by steps 2 and 5.
 
+## What a change reaches, and what a full check costs
+
+The gate replays every case. That is the only mode that enforces anything, because a change can reach a case in ways a diff does not show: a new Harbor release, a moved image tag, a run option in the workflow.
+
+`gradelock plan` shows what a change touches before you run anything, so that you can replay those cases first. It runs no trial and gates nothing.
+
+```bash
+uv run gradelock plan cases --taskset . --base main --times-from results.json
+```
+
+A task is selected when a file under `tasks/<task>/` or `cases/<task>/` differs from the base, committed or not. Any other change selects every task: a shared file, a workflow, a lock file with no changed case. Only Markdown outside the tasks and the cases is left out. `--times-from` adds how long each task's trials took in an earlier record. That is history, not a forecast.
+
+Planning cost, measured on 28 Dec 2026 on an Apple-silicon laptop with **synthetic** corpora (copies of one example task, no trial run):
+
+| Tasks | One grader changed: selected, fewest trials | A shared file changed | Time to plan, median of 3 |
+|---:|---:|---:|---:|
+| 6 | 1 task, 5 of 30 | 30 of 30 | 0.17 s |
+| 60 | 1 task, 5 of 300 | 300 of 300 | 0.25 s |
+| 600 | 1 task, 5 of 3,000 | 3,000 of 3,000 | 1.05 s |
+
+Trials run one at a time. Running several at once was not tried: the example tasks give a trial 60 seconds, and load has turned real trials into time-outs before. To keep a full check affordable on a large corpus, split the job by task with `--only 'task/*'` on separate runners, and run everything on a schedule as well:
+
+```yaml
+on:
+  schedule:
+    - cron: "17 3 * * 1" # weekly, whatever changed or did not
+```
+
+In the scheduled job, run `gradelock replay cases --taskset . --ci --baseline cases/gradelock.lock.json` with the same options the pull request check uses.
+
 ### What the gate relies on, and what it does not catch
 
 An AI security review attacked the gate on 27 Dec 2026 in five passes, with throwaway

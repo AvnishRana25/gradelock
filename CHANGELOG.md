@@ -5,6 +5,8 @@ What changed in each version, for someone who already uses Gradelock. Entries ma
 
 ## Unreleased
 
+- New: `gradelock plan` lists the tasks a change touches, why, and how many trials replaying them
+  takes. It runs nothing and enforces nothing; the gate still replays every case.
 - **changed** A named test that stands for parameter sets is checked for contradictions across
   all of them. A report listing `test_x[1]` as both passed and failed used to give
   `requirement_verified` for `required_fail = ["test_x"]`, exit 0. It is now

@@ -236,6 +236,29 @@ git checkout HEAD -- src/gradelock/examples/tasks/schema-migrate/tests/checks.py
 
 Both new cases are in the benchmark. In 6 real Harbor trials over 3 passes, at `7f6fc66` and `904046e`, the corrected grader rejected each of them every time, through the test its case names, and Gradelock exited 0 for the task. The per-task numbers are in [BENCHMARK.md](BENCHMARK.md#results).
 
+## The opposite mistake: the sound grader rejected correct answers
+
+An outside audit of 0.3.0 found that the corrected `schema-migrate` grader now failed solutions the instruction allows. It asks for "the same tables, columns, indexes and rows". Step 2 above had made the grader compare each statement as SQLite holds it, which is the text the solution happened to run. Three rewrites of the reference solution left identical columns, indexes and rows, and got no marks: keywords in lower case, column names in double quotes, and a comment inside each statement.
+
+**Measured** on 28 Dec 2026, one `compare` with real Harbor trials, no infrastructure failure, the graders at `aab8e1f` against those at `49abce5`:
+
+| Case | Claim | Before | After |
+|---|---|---|---|
+| `keywords-in-lower-case` | valid | rejected, 3 of 3 trials | accepted |
+| `column-names-quoted` | valid | rejected, 3 of 3 trials | accepted |
+| `comments-in-statements` | valid | rejected, 3 of 3 trials | accepted |
+| `carries-on-after-the-failure`, a wrong answer, as a control | invalid | rejected | rejected |
+
+```bash
+uv run gradelock compare src/gradelock/examples/cases --taskset src/gradelock/examples --base aab8e1f --head 49abce5 --only 'schema-migrate/[ck]*'
+```
+
+**Root cause.** The text of a statement is not what it means. Comparing text was chosen because a list of properties had twice left one out, and it traded accepting wrong answers for rejecting right ones. No case gave a rewrite, so no replay could show it: the same reason as every other defect on this page.
+
+**The fix** keeps the whole-statement comparison and changes what is compared: the words and marks SQLite reads. White space, comments and the case of keywords and names are dropped; text values keep every letter. Columns, index columns and foreign keys are also asked from SQLite itself. Quotes need care. `TEXT "PRIMARY" KEY` creates a column of type `TEXT "PRIMARY" KEY` and no primary key, so a quoted word loses its quotes only if it is the name of something in the schema. Two tests hold that. The second implementation in `tests/models/` had the same fault and was rewritten separately, by the same assistant.
+
+**What it still rejects.** A statement that says the same thing with other words: `PRIMARY KEY (id)` as a table constraint where the seed wrote it on the column, or `INT` for `INTEGER`. A solution has no reason to write these, since it is told to run the given statements, and a grader that accepted them would need to compare meaning, which this one does not claim to do.
+
 ## Run it again
 
 ```bash

@@ -117,6 +117,7 @@ DOCUMENTS = (
     "docs/MIGRATION.md",
     "docs/CASE-STUDY.md",
     "docs/BENCHMARK.md",
+    "docs/INTEGRATION.md",
     "docs/examples/DEMONSTRATION.md",
 )
 CODE_BLOCK = re.compile(r"^```bash\n(.*?)^```", re.MULTILINE | re.DOTALL)
