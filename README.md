@@ -107,7 +107,9 @@ real task has been replayed with 0.2.0 or 0.3.0. More: [docs/PLAN.md](docs/PLAN.
 - No case on a real benchmark has been reviewed by a person, so nothing real is enforced.
 - No grader change merged upstream has been shown flipping a case. The one real
   before-and-after is against a pull request that is still open.
-- The GitHub Action and the example workflows have never run on GitHub.
+- The GitHub Action and the example workflows have run on GitHub only in a private trial
+  repository with one synthetic task. No benchmark uses them, and no pull request from a
+  fork has been tried.
 - The benchmark was run on one machine (macOS, Apple silicon). On Linux 0.3.0 has run only
   in this repository's CI: its tests, and nine commands on one example task.
 
@@ -298,11 +300,12 @@ at their first failed test (`pytest -x`) sets the action's `allow-incomplete-rep
 input to "true": without it every rejection there is a report with a gap, which is no
 verdict, and the gate exits 2.
 
-**Neither workflow, nor the action, has run on GitHub.**
-[`tests/test_workflow.py`](tests/test_workflow.py) runs the written-out workflow's
-scripts against each kind of pull request in a temporary repository, with a stand-in for
-Harbor ([what each gets](docs/examples/DEMONSTRATION.md)). That is a local simulation:
-the Actions syntax, inputs and permissions are untested.
+Both workflows and the action have run on GitHub, on one synthetic task in a private trial
+repository: ten runs of eight pull requests, each with the exit code written down for it
+beforehand ([what each did](docs/CI.md#the-first-runs-on-github)). A pull request from a
+fork was not tried. [`tests/test_workflow.py`](tests/test_workflow.py) runs the scripts
+against more kinds of pull request in a temporary repository, with a stand-in for Harbor
+([what each gets](docs/examples/DEMONSTRATION.md)). That part is a local simulation.
 
 What the check does not do: a task with no case is not protected; a pull request that
 changes a task runs its own code in the job that judges it, so its verdicts are evidence

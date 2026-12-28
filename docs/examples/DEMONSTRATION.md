@@ -7,17 +7,18 @@ repository's action ([`action.yml`](../../action.yml)), which runs `gradelock ga
 steps. This page shows that job at work on one of Gradelock's own example tasks, and
 says exactly how far that showing goes.
 
-**None of the three has run on GitHub.** Everything below was run on a developer's
+All three have run on GitHub since, in one private trial:
+[CI.md](../CI.md#the-first-runs-on-github). This page is not about those runs. Everything
+below was run on a developer's
 machine by `tests/test_workflow.py`, which takes each `run:` block out of
 `grader-check-advanced.yml` and executes it with bash, as written, in a temporary git
 repository checked out the way GitHub checks out a pull request (at a merge of the pull
 request into the base branch). The action holds the same two scripts word for word, and
 a test holds it to that. Harbor is replaced by a stand-in that runs each solution and the
 grader as local processes, there and then: no trial here ran in a container. Not
-executed by anything: the action itself, the `uses:` steps (checkout, setup-uv,
+executed here: the action itself, the `uses:` steps (checkout, setup-uv,
 upload-artifact), the `${{ }}` expressions, the action's inputs, the `if:` conditions,
-the permissions and the concurrency group. A first run on GitHub may still fail for
-reasons this cannot see.
+the permissions and the concurrency group.
 
 ## Run it yourself
 

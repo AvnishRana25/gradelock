@@ -3,9 +3,9 @@
 # `fetch-depth: 0`. docs/examples/grader-check.yml is such a workflow, and
 # docs/examples/grader-check-advanced.yml is the same job written out as steps.
 #
-# This action has not been run on GitHub. Its two scripts are, word for word, the ones in
-# grader-check-advanced.yml, which Gradelock's tests run in a temporary repository
-# (tests/test_workflow.py). Nothing has executed the Actions syntax around them.
+# Run on GitHub in one private trial, never on a fork's pull request: docs/CI.md, "The first
+# runs on GitHub". Its two scripts are, word for word, the ones in grader-check-advanced.yml,
+# which Gradelock's tests run in a temporary repository (tests/test_workflow.py).
 name: Gradelock gate
 description: >-
   Replay a benchmark repository's reviewed cases through Harbor against the graders in a

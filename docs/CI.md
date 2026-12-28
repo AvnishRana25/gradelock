@@ -70,6 +70,36 @@ Each run prints one line of what it protected:
     3 selected of 3 found: 0 reviewed, 3 synthetic, 0 proposed, 0 retired, 0 known defects,
     0 stale, 0 skipped, 0 inconclusive
 
+## The first runs on GitHub
+
+On 28 Dec 2026 the action, pinned to `8e5a7c0`, ran in a private repository made for it,
+with one synthetic task (`csv-dedupe`), its four cases and
+[`grader-check.yml`](examples/grader-check.yml) with `allow-unreviewed: "true"` added,
+since no person has reviewed those cases. Trials were real Harbor trials on
+`ubuntu-latest`. What each pull request should do was written down before it was opened,
+and each did that:
+
+| Pull request | Exit code | Why | Job took |
+|---|---|---|---|
+| changes only the README | 0 | no task and no case differs; nothing replayed | 12 s |
+| rewrites the grader, checking the same things | 0 | 5 of 5 pass | 116 s |
+| weakens the grader | 1 | 2 false accepts, each seen three times | 181 s |
+| makes the grader over-strict, with `compare-base` | 1 | 1 false reject, and the comparison calls it a regression | 244 s |
+| removes a case and writes the lock file again | 2 | the case is in the base's lock file | 104 s |
+| the same, with the label the gate named | 0 | baseline `own (approved)` | 97 s |
+| the same label, and one more case removed | 2 | the label names another lock file | 87 s |
+| takes `allow-unreviewed` out | 2 | no case has a person's review | 117 s |
+| adds a task with no case | 2 | a new task needs an enforced case | 111 s |
+| uses [`grader-check-advanced.yml`](examples/grader-check-advanced.yml) instead | 0 | 5 of 5 pass | 116 s |
+
+`gate.json`, the results files and the comparison were in the uploaded artifact each time.
+The base commit was read from GitHub's merge checkout, the label reached the gate through
+`toJSON`, and adding it started a new run.
+
+Not tried: a pull request from a fork, a public repository, a required check, a run cut
+short by `max-seconds` or by a cancelled job, more than one task, and a real benchmark. The
+repository is private, so these runs cannot be checked from here.
+
 ## The pull request gate
 
 `gradelock gate CASES --taskset DIR --base REV` is a pull request's whole check in one
@@ -215,12 +245,13 @@ Still there:
   `pull_request` job by default. Step 1 takes the first parent of any merge commit for
   the base. In a workflow that checks out the pull request's own head commit instead, a
   head that is itself a merge commit names its own first parent, so the pull request
-  chooses what it is compared with. Read in the code, and not tried on GitHub.
+  chooses what it is compared with. Read in the code, and not tried on GitHub. With the
+  default checkout the base was the right commit in each of the runs below.
 - **The approval label is 96 bits of a SHA-256.** Finding a lock file to match a label
   someone else was given is out of reach. Preparing two lock files with the same 24
   digits, having the harmless one approved and pushing the other, takes about 2^48
-  hashes: costly, not impossible. The label was not made longer because the longest
-  label GitHub accepts was not confirmed.
+  hashes: costly, not impossible. GitHub accepts the label at its 43 characters. It was
+  not made longer because the longest label GitHub accepts was not confirmed.
 - **What a task reaches outside its own folder is not watched.** The gate watches the
   task folders, the cases and the lock file. A link deeper inside a task, or an absolute
   path in a task's compose file, can lead to a file the gate never compares. Not tried.
