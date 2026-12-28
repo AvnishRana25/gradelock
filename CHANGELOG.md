@@ -3,6 +3,15 @@
 What changed in each version, for someone who already uses Gradelock. Entries marked
 **changed** alter what a command prints, writes or exits with.
 
+## Unreleased
+
+- **changed** A named test that stands for parameter sets is checked for contradictions across
+  all of them. A report listing `test_x[1]` as both passed and failed used to give
+  `requirement_verified` for `required_fail = ["test_x"]`, exit 0. It is now
+  `inconsistent_evidence`, exit 2.
+- **changed** `required_pass` and `required_run` on such a name need every parameter set the
+  reference solution ran. A set that was missing or skipped used to be hidden by the others.
+
 ## 0.3.0 (28 Dec 2026)
 
 Released on GitHub as the tag `0.3.0`, the first release; not on PyPI. This version was
