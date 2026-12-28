@@ -7,6 +7,7 @@ first. A correct solution that creates the table as (filename, version) is rejec
 import json
 import re
 import sqlite3
+import string
 from contextlib import closing
 from pathlib import Path
 
@@ -58,39 +59,97 @@ def rows(query: str, *values: str) -> list[tuple]:
         return database.execute(query, values).fetchall()
 
 
-HELD = "SELECT sql FROM sqlite_master WHERE name = ?"
+# One token of SQL as SQLite splits it. White space is what SQLite takes for it and no more: to SQLite a no-break
+# space is part of a word.
+TOKEN = re.compile(
+    r"""(?P<gap>[ \t\n\f\r]+|--[^\n]*|/\*.*?(?:\*/|\Z))"""  # white space and comments
+    r"""|(?P<text>'(?:[^']|'')*')"""
+    r"""|(?P<quoted>"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\])"""
+    r"""|(?P<word>[0-9A-Za-z_$\x80-\U0010ffff]+)"""
+    r"""|(?P<mark>.)""",
+    re.DOTALL,
+)
+LOWER = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)  # SQLite folds ASCII letters only
 
 
-def tidy(sql: str) -> str:
-    """A statement with one space for each run of white space, and none beside a bracket or a comma.
+def fold(word: str) -> str:
+    return word.translate(LOWER)
 
-    How a solution spaces a statement it runs is nothing the instruction asks about. White space is what
-    SQLite takes for it and no more: to SQLite a no-break space is part of a word.
+
+def tokens(sql: str, names: set[str]) -> list[str]:
+    """A statement as the words and marks SQLite reads in it, so that two that differ only in what SQLite ignores are
+    the same: white space, comments, the case of keywords and names, and quotes around a name.
+
+    A text value keeps every letter. A quoted word loses its quotes only if it is one of the database's own names:
+    anywhere else SQLite may read it otherwise, and `TEXT "PRIMARY" KEY` makes no primary key.
     """
-    return re.sub(r" ?([(),]) ?", r"\1", re.sub(r"[ \t\n\f\r]+", " ", sql).strip())
+    found = []
+    for match in TOKEN.finditer(sql):
+        kind, token = match.lastgroup, match.group()
+        if kind == "quoted" and fold(token[1:-1]) in names:
+            kind, token = "word", token[1:-1]
+        if kind != "gap":
+            found.append(fold(token) if kind == "word" else token)
+    return found
 
 
-def definition(name: str) -> list[str]:
-    """A table or an index of the database as SQLite holds it: the statement that made it, as it now stands.
+def shape(database: sqlite3.Connection, name: str, names: set[str]) -> tuple[list, ...]:
+    """A table or an index: the statement SQLite holds for it, and what SQLite itself says it made of it.
 
-    Everything that is true of it is in that statement: its columns and their types, every constraint and
-    default, what an index is on and in which order. A list of such properties to compare one by one always
-    leaves one out, so the whole statement is compared, but for white space that means nothing (`tidy`).
+    The statement is compared whole, because a list of properties always leaves one out. The properties are asked
+    for too: they are what the statement meant to SQLite, whatever it looks like.
     """
-    return [tidy(sql) for (sql,) in rows(HELD, name)]
+    held = database.execute("SELECT sql FROM sqlite_master WHERE name = ? COLLATE NOCASE", (name,)).fetchall()
+    columns = database.execute("SELECT * FROM pragma_table_xinfo(?)", (name,)).fetchall()
+    indexed = database.execute("SELECT seqno, name, desc, coll, key FROM pragma_index_xinfo(?)", (name,)).fetchall()
+    keys = database.execute("SELECT * FROM pragma_foreign_key_list(?)", (name,)).fetchall()
+    return (
+        [tokens(sql, names) for (sql,) in held],
+        [(fold(column), fold(kind), *rest) for _, column, kind, *rest in columns],
+        [(number, column and fold(column), *rest) for number, column, *rest in indexed],
+        keys,
+    )
 
 
-def meant(name: str) -> list[str]:
-    """The same of what the seed and the applied migrations make in an empty database."""
-    with closing(sqlite3.connect(":memory:")) as database:
-        database.executescript(DEFINING)
-        return [tidy(sql) for (sql,) in database.execute(HELD, (name,)).fetchall()]
+def meant_database() -> sqlite3.Connection:
+    """What the seed and the applied migrations define, made in an empty database."""
+    database = sqlite3.connect(":memory:")
+    database.executescript(DEFINING)
+    return database
+
+
+def own_names(database: sqlite3.Connection) -> set[str]:
+    listed = database.execute(
+        "SELECT name FROM sqlite_master UNION SELECT p.name FROM sqlite_master AS m, pragma_table_xinfo(m.name) AS p"
+    )
+    return {fold(name) for (name,) in listed}
+
+
+def definition(name: str) -> tuple[list, ...]:
+    """A table or an index of the graded database."""
+    with (
+        closing(meant_database()) as right,
+        closing(sqlite3.connect(f"{(APP / 'app.db').as_uri()}?mode=ro", uri=True)) as database,
+    ):
+        return shape(database, name, own_names(right))
+
+
+def meant(name: str) -> tuple[list, ...]:
+    """The same of what the seed and the applied migrations make."""
+    with closing(meant_database()) as database:
+        return shape(database, name, own_names(database))
 
 
 def names(kind: str) -> set[str]:
-    """The tables, or the indexes. SQLite's own are left out, and schema_migrations, whose layout is the solution's."""
+    """The tables, or the indexes, in lower case: SQLite takes a name in either. schema_migrations is left out, whose
+    layout is the solution's, and with it what SQLite makes for that: its indexes, and the row that counts for it in
+    sqlite_sequence. Anything else in SQLite's own tables is something the solution left in the database."""
     listed = "SELECT name FROM sqlite_master WHERE type = ? AND lower(tbl_name) != 'schema_migrations'"
-    return {name for (name,) in rows(f"{listed} AND name NOT GLOB 'sqlite_*'", kind)}
+    found = {fold(name) for (name,) in rows(f"{listed} AND name NOT GLOB 'sqlite_autoindex_*'", kind)}
+    counted = "SELECT name FROM sqlite_sequence WHERE lower(name) != 'schema_migrations'"
+    if "sqlite_sequence" in found and not rows(counted):
+        found.remove("sqlite_sequence")
+    return found
 
 
 def test_the_database_is_built_from_the_seed() -> None:

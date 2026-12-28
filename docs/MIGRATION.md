@@ -3,8 +3,18 @@
 What happens to files written by an older Gradelock, and the few commands to run once.
 Nothing here is automatic, and nothing rewrites a file you did not ask it to.
 
+- [From 0.3.0 to the next release](#from-030-to-the-next-release)
 - [From 0.2.0 to 0.3.0](#from-020-to-030)
 - [From 0.1.0 to 0.2.0](#from-010-to-020)
+
+## From 0.3.0 to the next release
+
+Case files, the lock file and the results file keep their formats, and reviews stay valid. The verdict rules changed, so `verdict_engine` is 4: `compare` will not set a record of engine 3 beside one of engine 4 as if only the grader differed, and `cases resolve` asks for a new replay. The benchmark records in this repository were made just before the number was raised and still say 3. Two verdicts can change on the same trials, both from exit 0 to exit 2, and only for an `[expectation]` that names a test with parameter sets:
+
+- an id under the name listed with two statuses is now `inconsistent_evidence`;
+- `required_pass` and `required_run` now need every parameter set the reference solution ran.
+
+The example task `schema-migrate` has new graders and three more cases, so a results file made on the old graders cannot be compared case for case with a new one for that task.
 
 ## From 0.2.0 to 0.3.0
 

@@ -142,7 +142,22 @@ required_run = ["test_outputs.py::test_input_untouched"]          # each must ha
 ```
 
 Names are the ids in the grader's test report, compared exactly. One exception: a name
-also stands for the parameter sets reported under it (`test_x[1]`, `test_x[2]`). A case
+also stands for the parameter sets reported under it (`test_x[1]`, `test_x[2]`), and what is
+asked of the name is asked of all of them:
+
+- one failed set shows the test failing;
+- `required_pass` and `required_run` need every set the reference solution's report lists to
+  be there and to have run;
+- an id under the name listed with two statuses is `inconsistent_evidence`. Two different
+  sets that ended differently contradict nothing.
+
+A name that ends in `]` is one parameter set and stands for nothing else. The ids of
+parameter sets have to be the same from run to run, or a set the reference solution ran
+reads as missing. Tests of the same name in two report files are two tests: the second
+file's are listed under its name, `second-ctrf: …`, and a contradiction between files is
+not looked for.
+
+A case
 claimed valid may use `required_pass` and `required_run` only, and a case claimed invalid
 must name at least one test that must fail. A table with an unknown key, an empty group,
 a name listed twice or more than 500 names is an error, never a weaker check.

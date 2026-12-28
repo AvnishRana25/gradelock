@@ -7,7 +7,8 @@ classification is kept apart from the verdict: a rejection for some other reason
 rejection, and it is never evidence that the grader checks what the case is about.
 
 Names are compared with the ids in the report exactly, with one exception: a name also
-stands for the parameter sets reported under it, `test_x[1]` and `test_x[2]` for `test_x`.
+stands for the parameter sets reported under it, `test_x[1]` and `test_x[2]` for `test_x`
+(`harbor.covers`). Whatever is asked about a name is asked of all of them.
 """
 
 from __future__ import annotations
@@ -51,9 +52,9 @@ class Judged(Protocol):
     observation: Observation
 
 
-def _state(test_id: str, worst: Mapping[str, str]) -> str:
+def _state(name: str, worst: Mapping[str, str]) -> str:
     """What a report says of a named test: passed, failed, did not run, or missing. Its parameter sets count as it."""
-    found = [status for name, status in worst.items() if name == test_id or name.startswith(f"{test_id}[")]
+    found = [status for test, status in worst.items() if harbor.covers(name, test)]
     if not found:
         return MISSING
     status = max(found, key=lambda status: harbor.STATUS_RANK[status])
@@ -86,7 +87,7 @@ def _as_expected(expects: Expectation, run: Judged, reference: Mapping[str, str]
     tests = run.observation.tests
     worst = harbor.statuses(tests)
     names = expects.names()
-    twice = [name for name in names if len({status for test, status in tests if test == name}) > 1]
+    twice = [test for test in harbor.contradicted(tests) if any(harbor.covers(name, test) for name in names)]
     if twice:
         return (
             INCONSISTENT_EVIDENCE,
@@ -98,13 +99,17 @@ def _as_expected(expects: Expectation, run: Judged, reference: Mapping[str, str]
     unmet = [name for group in groups if all(states[name] != FAILED for name in group) for name in group]
     looked_at = [*expects.required_fail, *expects.required_pass, *expects.required_run, *unmet]
     verdict = "accepted" if run.verdict == ACCEPT else "rejected"
-    missing = [name for name in looked_at if states[name] == MISSING]
+    # One failed set shows a test failing. To have passed, or run, it takes every set the reference solution ran:
+    # the sets that are there say nothing about one that is not.
+    whole = (*expects.required_pass, *expects.required_run)
+    sets = {name: {worst.get(test, MISSING) for test in reference if harbor.covers(name, test)} for name in whole}
+    missing = [name for name in looked_at if states[name] == MISSING or MISSING in sets.get(name, ())]
     if missing:
         return (
             REQUIRED_TEST_MISSING,
             f"{verdict}, but these tests the case names are not in the report: {_listed(missing)}",
         )
-    idle = [name for name in looked_at if states[name] == IDLE]
+    idle = [name for name in looked_at if states[name] == IDLE or sets.get(name, set()) & set(NOT_RUN)]
     if idle:
         return INCOMPLETE_EVIDENCE, f"{verdict}, but these tests the case names did not run: {_listed(idle)}"
     failed = [name for name, status in worst.items() if status == FAILED]
@@ -115,7 +120,7 @@ def _as_expected(expects: Expectation, run: Judged, reference: Mapping[str, str]
         found += [f"{_listed(broken)} failed, which the case expects to pass"] if broken else []
         why = f"rejected, but not for the reason the case names: {'; '.join(found)}"
         return UNRELATED_FAILURE, f"{why}. What failed: {_listed(failed)}"
-    others = [name for name in failed if not any(name == known or name.startswith(f"{known}[") for known in names)]
+    others = [test for test in failed if not any(harbor.covers(name, test) for name in names)]
     return REQUIREMENT_VERIFIED, f"also failed: {_listed(others)}" if others else ""
 
 

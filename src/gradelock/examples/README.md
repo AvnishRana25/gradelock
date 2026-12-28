@@ -17,9 +17,9 @@ behind a claim is described under [How the claims are checked](#how-the-claims-a
 | `ledger-replay` | balances rebuilt from a journal after a crash | 2 | 6 |
 | `event-rollup` | each device's final state from events delivered out of order and more than once | 2 | 6 |
 | `checkpoint-resume` | a killed job's count finished from its checkpoint, and its files left as a finished run leaves them | 2 | 8 |
-| `schema-migrate` | numbered SQLite migrations applied in order, a failed one rolled back whole, the rest skipped | 2 | 10 |
+| `schema-migrate` | numbered SQLite migrations applied in order, a failed one rolled back whole, the rest skipped | 5 | 10 |
 
-That is 46 cases: 10 claimed valid and 36 claimed invalid, beside each task's own
+That is 49 cases: 13 claimed valid and 36 claimed invalid, beside each task's own
 reference solution. A valid alternative reaches the answer another way than the reference
 does (another tool, another order of work, another layout of the output). Each invalid
 solution makes one mistake a plausible implementation makes, and its `case.toml` says

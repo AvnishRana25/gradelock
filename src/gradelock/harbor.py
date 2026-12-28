@@ -416,6 +416,14 @@ def _listed(names: Sequence[str]) -> str:
     return ", ".join(shown(name) for name in sorted(names)[:NAMES_SHOWN]) + more
 
 
+def covers(name: str, test_id: str) -> bool:
+    """Whether a named test stands for this id: the id itself, or a parameter set under it, `test_x[1]` for `test_x`.
+
+    A name that ends in `]` is a parameter set already and stands for itself alone: a parameter's value may hold `][`.
+    """
+    return test_id == name or (not name.endswith("]") and test_id.startswith(f"{name}["))
+
+
 def statuses(tests: Sequence[tuple[str, str]]) -> dict[str, str]:
     """One status per test id. An id listed more than once keeps its worst: failed, then not run, then passed."""
     worst: dict[str, str] = {}

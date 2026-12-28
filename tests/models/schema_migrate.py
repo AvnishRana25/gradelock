@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 import random
-import re
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -120,33 +119,98 @@ def inputs(rng: random.Random) -> dict[str, str]:
     return given
 
 
-BLANK = "[\\x20\\x09\\x0a\\x0c\\x0d]"
+BLANK = " \t\n\f\r"  # what SQLite takes for white space, and no more
+CLOSING = {"'": "'", '"': '"', "`": "`", "[": "]"}
 
 
-def _contents(database: sqlite3.Connection) -> dict[tuple[str, str], object]:
+def _lower(text: str) -> str:
+    """SQLite takes keywords and names in either case, ASCII letters only."""
+    return "".join(letter.lower() if letter.isascii() else letter for letter in text)
+
+
+def _as_read(sql: str, names: set[str]) -> list[str]:
+    """The words and marks of a statement as SQLite reads them, one character at a time.
+
+    Comments and white space say nothing. A text value stays as it is written. Quotes come off a word only when
+    it is the name of a table, a column or an index of the model's own database.
+    """
+    read: list[str] = []
+    word, at = "", 0
+
+    def end_word() -> None:
+        nonlocal word
+        if word:
+            read.append(_lower(word))
+        word = ""
+
+    while at < len(sql):
+        here = sql[at]
+        if sql.startswith(("--", "/*"), at):
+            end_word()
+            closer = "\n" if here == "-" else "*/"
+            found = sql.find(closer, at + 2)
+            at = len(sql) if found < 0 else found + len(closer)
+        elif here in CLOSING:
+            end_word()
+            end = sql.index(CLOSING[here], at + 1)
+            while here != "[" and sql[end + 1 : end + 2] == here:  # a quote written twice stands for one
+                end = sql.index(here, end + 2)
+            inside = _lower(sql[at + 1 : end])
+            read.append(inside if here != "'" and inside in names else sql[at : end + 1])
+            at = end + 1
+        elif here.isalnum() or here in "_$" or not here.isascii():
+            word, at = word + here, at + 1
+        else:
+            end_word()
+            if here not in BLANK:
+                read.append(here)
+            at += 1
+    end_word()
+    return read
+
+
+def _names(database: sqlite3.Connection) -> set[str]:
+    listed = database.execute("SELECT type, name FROM sqlite_master").fetchall()
+    columns = [
+        column[1]
+        for kind, name in listed
+        if kind == "table"
+        for column in database.execute(f'PRAGMA table_xinfo("{name}")')
+    ]
+    return {_lower(name) for name in (*(name for _, name in listed), *columns)}
+
+
+def _contents(database: sqlite3.Connection, names: set[str]) -> dict[tuple[str, str], object]:
     """Everything in the database but SQLite's own and the version table: tables, indexes, views, triggers.
 
-    A table is its columns as they were defined, the statement SQLite holds for it, and its rows in no order.
+    A table is its columns as SQLite made them, the statement SQLite holds for it, and its rows in no order.
     An index is the table it is on, its columns, and its statement, which is where SQLite keeps a `WHERE`.
     Two indexes of one name that differ in any of it are different things.
     """
     found: dict[tuple[str, str], object] = {}
     for kind, name, table, sql in database.execute("SELECT type, name, tbl_name, sql FROM sqlite_master").fetchall():
-        if name.startswith("sqlite_") or table.lower() == VERSIONS:
+        if _lower(name).startswith("sqlite_autoindex_") or _lower(table) == VERSIONS:
             continue
-        # What SQLite holds is the text the statement was run as. Where its white space falls means nothing.
-        # Only what SQLite itself reads as white space: space, tab, line feed, form feed, carriage return.
-        statement = re.sub(f"{BLANK}*([(),]){BLANK}*", r"\1", re.sub(f"{BLANK}+", " ", sql or "").strip())
+        # SQLite counts an AUTOINCREMENT here. The row about the solution's own version table is the only one let be.
+        counted = "SELECT count(*) FROM sqlite_sequence WHERE lower(name) != ?"
+        if _lower(name) == "sqlite_sequence" and database.execute(counted, (VERSIONS,)).fetchone() == (0,):
+            continue
+        key, statement = (kind, _lower(name)), _as_read(sql or "", names)
         if kind == "index":
-            found[kind, name] = (table, database.execute(f'PRAGMA index_xinfo("{name}")').fetchall(), statement)
+            columns = [
+                (at, column and _lower(column), *rest)
+                for at, _, column, *rest in database.execute(f'PRAGMA index_xinfo("{name}")')
+            ]
+            found[key] = (_lower(table), columns, statement)
             continue
         if kind != "table":
-            found[kind, name] = None
+            found[key] = None
             continue
-        defined = database.execute(f'PRAGMA table_xinfo("{name}")').fetchall()
-        picked = ", ".join(f'"{column[1]}"' for column in defined)
+        made = database.execute(f'PRAGMA table_xinfo("{name}")').fetchall()
+        picked = ", ".join(f'"{column[1]}"' for column in made)
         rows = sorted(map(repr, database.execute(f'SELECT {picked} FROM "{name}"')))
-        found[kind, name] = (defined, statement, rows)
+        defined = [(at, _lower(column), _lower(declared), *rest) for at, column, declared, *rest in made]
+        found[key] = (defined, statement, rows)
     return found
 
 
@@ -165,7 +229,7 @@ def is_the_models(app: Path, given: dict[str, str]) -> bool:
             return (
                 json.loads((app / SUMMARY).read_text()) == statuses
                 and recorded == applied
-                and _contents(left) == _contents(right)
+                and _contents(left, _names(right)) == _contents(right, _names(right))
             )
     except (OSError, ValueError, sqlite3.Error):
         return False

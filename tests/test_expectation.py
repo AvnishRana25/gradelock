@@ -1,11 +1,15 @@
 """Tests for a case's expectation: which tests must show the verdict, and what is concluded when they do not."""
 
+import itertools
+import shlex
+import sys
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
-from conftest import ACCEPTED, BROKEN, SOLVE_ONLY_A, TASK_NAME, scripted, seen
+from conftest import ACCEPTED, BROKEN, FAKE_HARBOR, SOLVE_ONLY_A, TASK_NAME, saved_results, scripted, seen
 
-from gradelock import cases, expectation, harbor, policy, replay
+from gradelock import cases, cli, expectation, harbor, policy, replay
 from gradelock.evidence import DEFAULT, EvidencePolicy
 from gradelock.expectation import (
     INCOMPLETE_EVIDENCE,
@@ -267,6 +271,126 @@ def test_a_named_test_listed_twice_with_two_statuses_is_inconsistent(judged: Cal
     result = judged("invalid", MUST_FAIL_B, [twice])
 
     assert (result.outcome, result.target_evidence) == (replay.INCONCLUSIVE, INCONSISTENT_EVIDENCE)
+
+
+# Parameter sets. An audit of 0.3.0 found that a name standing for `a[1]` was matched to it for the state of the test
+# and not when looking for a contradiction, so a report that called `a[1]` both passed and failed verified `a`.
+
+A1, A2 = f"{A}[1]", f"{A}[2]"
+
+
+@pytest.mark.parametrize("named", [A, A1], ids=["the function", "the parameter set"])
+def test_contradicting_results_for_a_parameter_set_never_verify_a_named_test(judged: Callable, named: str) -> None:
+    reference = seen(1.0, ((A1, "passed"), (B, "passed")))
+    both_ways = seen(0.0, ((A1, "passed"), (A1, "failed"), (B, "failed")))
+
+    result = judged("invalid", f'[expectation]\nrequired_fail = ["{named}"]\n', [both_ways], reference=reference)
+
+    assert (result.outcome, result.status) == (replay.INCONCLUSIVE, replay.UNDETERMINED)
+    assert result.target_evidence == INCONSISTENT_EVIDENCE
+    assert A1 in result.reason
+    assert replay.exit_code([result]) == replay.EXIT_UNDETERMINED
+
+
+def test_two_parameter_sets_that_ended_differently_contradict_nothing(judged: Callable) -> None:
+    reference = seen(1.0, ((A1, "passed"), (A2, "passed"), (B, "passed")))
+    one_failed = seen(0.0, ((A1, "passed"), (A2, "failed"), (B, "passed")))
+
+    result = judged("invalid", f'[expectation]\nrequired_fail = ["{A}"]\n', [one_failed], reference=reference)
+
+    assert (result.outcome, result.target_evidence) == (replay.CORRECT_REJECT, REQUIREMENT_VERIFIED)
+
+
+def test_a_name_that_is_already_a_parameter_set_stands_for_itself_alone(judged: Callable) -> None:
+    """Regression: a parameter value holding `][` reads as a set under a set. `a[1]` passed, and `a[1][b]`, another
+    test, failed: that verified `required_fail = ["a[1]"]`."""
+    other = f"{A1}[b]"
+    reference = seen(1.0, ((A1, "passed"), (other, "passed")))
+    only_the_other_failed = seen(0.0, ((A1, "passed"), (other, "failed")))
+
+    result = judged(
+        "invalid", f'[expectation]\nrequired_fail = ["{A1}"]\n', [only_the_other_failed], reference=reference
+    )
+
+    assert result.target_evidence == UNRELATED_FAILURE
+
+
+@pytest.mark.parametrize("table", ["required_pass", "required_run"])
+def test_a_parameter_set_the_reference_ran_and_this_run_did_not_is_missing(judged: Callable, table: str) -> None:
+    reference = seen(1.0, ((A1, "passed"), (A2, "passed"), (B, "passed")))
+    one_gone = seen(0.0, ((A1, "passed"), (B, "failed")))
+    expects = f'[expectation]\nrequired_fail = ["{B}"]\n{table} = ["{A}"]\n'
+
+    result = judged("invalid", expects, [one_gone], reference=reference)
+
+    assert (result.outcome, result.target_evidence) == (replay.INCONCLUSIVE, REQUIRED_TEST_MISSING)
+
+
+EXPECTATIONS = {
+    "required_fail": cases.Expectation(required_fail=(A,)),
+    "required_pass": cases.Expectation(required_fail=(B,), required_pass=(A,)),
+    "required_run": cases.Expectation(required_fail=(B,), required_run=(A,)),
+    "required_fail_any": cases.Expectation(required_fail_any=((A, B),)),
+}
+OBSERVATIONS = [(name, status) for name in (A1, A2) for status in ("passed", "failed", "skipped")]
+
+
+@pytest.mark.parametrize("expects", EXPECTATIONS.values(), ids=EXPECTATIONS)
+def test_over_every_small_report_of_parameter_sets(expects: cases.Expectation) -> None:
+    """Up to three observations of two parameter sets, repeats included, beside an unrelated test that failed."""
+    reference = {A1: "passed", A2: "passed", B: "passed"}
+    wants_all_of_a = A in (*expects.required_pass, *expects.required_run)
+    problems, verified = [], 0
+    for size in range(4):
+        for report in itertools.combinations_with_replacement(OBSERVATIONS, size):
+            found = set()
+            for tests in set(itertools.permutations((*report, (B, "failed")))):
+                run = replay.Run(harbor.REJECT, "", seen(0.0, tests), harbor.VERIFIED)
+                found.add(expectation.assess(expects, harbor.REJECT, [run], reference)[0])
+            if len(found) > 1:
+                problems.append(f"{report}: the order of the report changed the result: {found}")
+            if REQUIREMENT_VERIFIED not in found:
+                continue
+            verified += 1
+            if harbor.contradicted(report):
+                problems.append(f"{report}: verified on a contradiction")
+            ran = {name for name, status in report if status != "skipped"}
+            if wants_all_of_a and (ran != {A1, A2} or any(status == "skipped" for _, status in report)):
+                problems.append(f"{report}: verified though a parameter set the reference ran did not run here")
+    assert problems == []
+    assert verified  # the rule isn't so strict that nothing is verified
+
+
+CONTRADICTS = FAKE_HARBOR.replace(
+    "reward = 0.0 if failures else 1.0\n",
+    """reward = 0.0 if failures else 1.0
+ran = [("test.sh::a[1]", "passed"), ("test.sh::b", "passed")]
+if failures:
+    ran = [("test.sh::a[1]", "passed"), ("test.sh::a[1]", "failed"), ("test.sh::b", "failed")]
+tests = [{"name": name, "status": status} for name, status in ran]
+""",
+)
+
+
+STRICTNESS = {"default": [], "strict": ["--require-complete-reports"], "ci": ["--ci"]}
+
+
+@pytest.mark.parametrize("policy_flags", STRICTNESS.values(), ids=STRICTNESS)
+def test_the_command_exits_2_on_contradicting_parameter_sets(
+    tmp_path: Path, make_task: Callable, make_case: Callable, replay_args: Callable, policy_flags: list[str]
+) -> None:
+    taskset = make_task()
+    expects = f'[expectation]\nrequired_fail = ["{A}"]\n'
+    cases_dir = make_case("only-a", "invalid", SOLVE_ONLY_A, taskset, extra=expects)
+    stand_in = tmp_path / "contradicting_harbor.py"
+    stand_in.write_text(CONTRADICTS)
+    command = f"{shlex.quote(sys.executable)} {shlex.quote(str(stand_in))}"
+
+    code = cli.main([*replay_args(cases_dir, taskset, *policy_flags), "--harbor", command])
+
+    case = next(result for result in saved_results(tmp_path)["results"] if result["case_id"].endswith("only-a"))
+    assert (code, case["status"]) == (2, "undetermined")
+    assert case["target_evidence"] != REQUIREMENT_VERIFIED
 
 
 def test_a_valid_case_is_requirement_verified_when_its_named_tests_ran_and_passed(judged: Callable) -> None:

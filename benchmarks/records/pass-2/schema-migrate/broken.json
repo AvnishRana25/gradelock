@@ -1,11 +1,11 @@
 {
  "schema_version": 4,
- "started_at": "2026-12-28T05:58:33Z",
- "finished_at": "2026-12-28T05:58:52Z",
- "duration_sec": 18.6,
+ "started_at": "2026-12-28T15:56:24Z",
+ "finished_at": "2026-12-28T15:56:48Z",
+ "duration_sec": 23.7,
  "gradelock": {
   "version": "0.3.0",
-  "git_revision": "904046e58a2d95cea784b3518c3dcdd1b0ab86a7",
+  "git_revision": "d996baeb2e33e660c1b922e0d689627fc569da25",
   "git_dirty": false,
   "verdict_engine": 3
  },
@@ -26,7 +26,7 @@
   "schema-migrate": {
    "instruction_sha256": "064722b0dbff497d3903c97870b313f2b001c04a3745038a72bc054ee97278f8",
    "environment_sha256": "7d148543bd7eba2a220c86571df662b2cc4b180ff11ce04e67bb19f6ac099be6",
-   "tests_sha256": "ea49c06178056443deffb847b7aefecda86b26a212e9e4e2cb8fdf1b54ab128d",
+   "tests_sha256": "f906b5adb11d2da76b02d43225720882dd289edff0ee3fecda2b4551b21ddad8",
    "solution_sha256": "e5219f3653549325dd246afb725221dccb03951c2b231e4edb010df264f35b5e",
    "task_toml_sha256": "5c7ef7658cda1312b4544c9fe5dd40aebd7a847d90433f0cb864b6a4d3621d54",
    "settings_sha256": "0569e1957b280d077c59c4eafda7dd775cbad93b5f8b6bf2045d6c1bfb31a2bc",
@@ -55,16 +55,16 @@
   "max_memory_mb": 0
  },
  "coverage": {
-  "discovered": 12,
-  "selected": 12,
+  "discovered": 15,
+  "selected": 15,
   "retired": 0,
   "proposed": 0,
   "reviewed": 0,
-  "synthetic": 12,
+  "synthetic": 15,
   "known_defects": 0,
   "stale": 0,
   "skipped": 0,
-  "inconclusive": 12,
+  "inconclusive": 15,
   "enforced": 0,
   "protected": 0,
   "requirement_verified": 0,
@@ -123,8 +123,8 @@
      "reward": 0.0,
      "error_kind": "",
      "solution_exit_code": 0,
-     "seconds": 9.420928249979625,
-     "started_at": "2026-12-28T05:58:33Z",
+     "seconds": 11.316915875009727,
+     "started_at": "2026-12-28T15:56:24Z",
      "start_attempts": 1,
      "recorded": false,
      "tests": {}
@@ -135,8 +135,8 @@
      "reward": 0.0,
      "error_kind": "",
      "solution_exit_code": 0,
-     "seconds": 9.216863999987254,
-     "started_at": "2026-12-28T05:58:43Z",
+     "seconds": 12.394927208020817,
+     "started_at": "2026-12-28T15:56:36Z",
      "start_attempts": 1,
      "recorded": false,
      "tests": {}
@@ -176,6 +176,70 @@
    "runs": []
   },
   {
+   "case_id": "schema-migrate/column-names-quoted",
+   "claim": "valid",
+   "expected": "accept",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-28",
+    "reviewed_sha256": "38ca18712cdf2b7879cab5940d0ded07b00d5b63672555dc40a58d4d5b16e559",
+    "content_sha256": "38ca18712cdf2b7879cab5940d0ded07b00d5b63672555dc40a58d4d5b16e559",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "schema-migrate/comments-in-statements",
+   "claim": "valid",
+   "expected": "accept",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-28",
+    "reviewed_sha256": "577b4cb58f617743151dc0d8ad8f66ba068e1063fc10812fa53ab1fed2686bc2",
+    "content_sha256": "577b4cb58f617743151dc0d8ad8f66ba068e1063fc10812fa53ab1fed2686bc2",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
    "case_id": "schema-migrate/file-name-order",
    "claim": "invalid",
    "expected": "reject",
@@ -194,6 +258,38 @@
     "reviewed_at": "2026-12-27",
     "reviewed_sha256": "4fcbbfece983e1f1e1570e6c6b278024c17273f3276a4753b88f866b64741ce4",
     "content_sha256": "4fcbbfece983e1f1e1570e6c6b278024c17273f3276a4753b88f866b64741ce4",
+    "schema_version": 2
+   },
+   "distribution": {
+    "runs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "undetermined": 0,
+    "infrastructure_failures": 0,
+    "recorded": 0,
+    "fresh": 0
+   },
+   "runs": []
+  },
+  {
+   "case_id": "schema-migrate/keywords-in-lower-case",
+   "claim": "valid",
+   "expected": "accept",
+   "outcome": "inconclusive",
+   "status": "undetermined",
+   "enforced": false,
+   "known_defect": "",
+   "review_status": "synthetic",
+   "target_evidence": null,
+   "context": "same",
+   "independent": 0,
+   "confirmed": false,
+   "review": {
+    "state": "current",
+    "status": "synthetic",
+    "reviewed_at": "2026-12-28",
+    "reviewed_sha256": "9c0f9e50709600dbeda0e2bf99311893c3ecda57d33d0abc31904007565e7984",
+    "content_sha256": "9c0f9e50709600dbeda0e2bf99311893c3ecda57d33d0abc31904007565e7984",
     "schema_version": 2
    },
    "distribution": {
