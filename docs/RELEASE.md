@@ -32,7 +32,7 @@ Python 3.13.1, uv 0.11.23, Harbor 0.31.0.
 
 | Check | 0.2.0 at `43ad38f` | 0.3.0 |
 |---|---|---|
-| Fast tests | 840 passed, 131 s | 1185 passed, 128 s in three parallel parts |
+| Fast tests | 840 passed, 131 s | 1185 passed in a fresh clone, 153 s in four parallel parts |
 | Branch coverage (floor in CI: 90) | 97% (2714 statements) | 97% (3493 statements) |
 | `ruff check`, `ruff format --check` | clean | clean |
 | Tests on real Harbor in Docker | 2 passed, 229 s | 4 passed, 279 s |
