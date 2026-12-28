@@ -1,13 +1,12 @@
 # Gradelock 0.3.0: what was checked, and what was not
 
-0.3.0 is on the local branch `v0.3.0`, on top of `43ad38f` (0.2.0, which is `main`). It
-is not pushed, not tagged and not published, and its CI has not run. What changed for a
-user is in [CHANGELOG.md](../CHANGELOG.md); how to upgrade is in
+0.3.0 came to `main` through pull request 4, on top of `43ad38f` (0.2.0). It is not
+tagged and not published. What changed for a user is in [CHANGELOG.md](../CHANGELOG.md); how to upgrade is in
 [MIGRATION.md](MIGRATION.md). This page says what stands behind it. The notes for 0.2.0
 are in git: `git show 43ad38f:docs/RELEASE-0.2.0.md`.
 
 Everything here was written and run by an AI coding assistant on 27 and 28 Dec 2026, on
-one machine. The reviews named below were made by AI review agents. No person has
+one machine and in CI. The reviews named below were made by AI review agents. No person has
 reviewed the code, the examples or a case.
 
 ## Why this version exists
@@ -53,6 +52,16 @@ first they were not compared afterwards. No image of these trials is left either
 newest image Harbor built is of 25 Dec. The build cache was not listed before. It holds
 13 GB, some of it from these builds, and was left alone.
 
+On GitHub (pull request 4 at `91d63f9`, 28 Dec 2026; `ubuntu-latest`: Ubuntu 26.04, x86-64,
+Python 3.14.4, Docker 29.4.2) both jobs of this repository's CI passed at the first try:
+
+| Check | Result |
+|---|---|
+| Fast tests | 1185 passed, 214 s; coverage 97% |
+| Wheel built, installed clean, recorded demo from it | 16 of 16 |
+| Tests on real Harbor in Docker, the two of the deadline among them | 4 passed, 397 s |
+| `gradelock demo --docker` on `csv-dedupe` | 9 of 9 |
+
 ## Reviews, all by AI agents
 
 | Review | Found | Now |
@@ -72,11 +81,10 @@ first.
 
 | Check | Status |
 |---|---|
-| This version's CI on GitHub | **Not run.** The branch is not pushed. Nothing in 0.3.0 has run on Linux outside a task's container |
+| The benchmark on Linux | **Not run.** CI ran one of the six example tasks there |
 | `action.yml` and the example workflows on GitHub | **Never run.** `tests/test_workflow.py` runs their shell in a temporary repository with a stand-in for Harbor. The Actions syntax, inputs, permissions and labels on a fork's pull request are untested |
 | Any real benchmark task with 0.3.0 | **Not run.** The real-task evidence is from 0.1.0. The owner's review of the cases comes first |
-| The deadline that has to kill Harbor, on Linux | **Not run.** On the Mac the two Docker tests of it passed |
-| A second machine, a second Harbor version, Windows | **Never run** |
+| A second Harbor version, Windows | **Never run** |
 | GitHub's limit on the length of a label | **Unverified**, as for 0.2.0. The approval label is 43 characters and was not made longer |
 | A person's review of anything | **None** |
 
@@ -88,7 +96,7 @@ first.
 - [x] Wheel builds, installs clean, and runs the demo outside the source tree
 - [x] Records written by 0.1.0 and 0.2.0 are still read; no review made by 0.2.0 is void
 - [x] The four Docker tests and `demo --docker` pass on this machine
-- [ ] The branch pushed and CI green on GitHub (the owner's decision)
+- [x] The branch pushed and CI green on GitHub
 - [ ] `action.yml` run once on GitHub, in a repository made for it (the owner's decision)
 - [ ] At least one real case reviewed by a person and replayed with this version
 - [ ] A person's review of `gradelock gate`
@@ -106,4 +114,4 @@ The README lists them. The ones most worth knowing before relying on this versio
   found a way through: [CI.md](CI.md#what-the-gate-relies-on-and-what-it-does-not-catch).
 - A results file is not signed, and a review does not prove who signed it.
 - The image a trial ran in is not identified.
-- Only Harbor 0.31.0, on one Mac.
+- Only Harbor 0.31.0, on one Mac and GitHub's Linux runner.

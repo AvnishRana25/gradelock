@@ -108,7 +108,8 @@ real task has been replayed with 0.2.0 or 0.3.0. More: [docs/PLAN.md](docs/PLAN.
 - No grader change merged upstream has been shown flipping a case. The one real
   before-and-after is against a pull request that is still open.
 - The GitHub Action and the example workflows have never run on GitHub.
-- 0.3.0 has been run on one machine (macOS, Apple silicon). Its own CI has not yet run.
+- The benchmark was run on one machine (macOS, Apple silicon). On Linux 0.3.0 has run only
+  in this repository's CI: its tests, and nine commands on one example task.
 
 ## Try it
 

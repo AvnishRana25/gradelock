@@ -12,12 +12,12 @@ that decides whether an AI agent solved a benchmark task.
 - Similar tools, sources, what is unproven: [docs/RESEARCH.md](docs/RESEARCH.md)
 - Private business notes (git-ignored, never publish): `docs/BUSINESS.md`
 
-## Status (28 Dec 2026, version 0.3.0, local only, not released)
+## Status (28 Dec 2026, version 0.3.0, not released)
 
-- **0.3.0 is on the local branch `v0.3.0`, not pushed.** It was written on 27 and 28 Dec 2026 after an
-  outside audit of 0.2.0 (`43ad38f`, which is `main`). Pushing it, a pull request and a merge are
-  the owner's to decide. What changed: [CHANGELOG.md](CHANGELOG.md). What was and was not
-  verified, with the numbers: [docs/RELEASE.md](docs/RELEASE.md).
+- **0.3.0 came to `main` through pull request 4** (branch `v0.3.0`) on 28 Dec 2026, at the owner's
+  word. Not tagged, not published. It was written on 27 and 28 Dec after an outside audit of 0.2.0
+  (`43ad38f`). What changed: [CHANGELOG.md](CHANGELOG.md). What was and was not verified, with the
+  numbers: [docs/RELEASE.md](docs/RELEASE.md).
 - **Working:** `replay`, `compare`, `gate`, `cases {new,review,list,lock,resolve,revalidate,import-kernelmind}`,
   `export` and `demo`. New in 0.3.0: an evidence policy (full marks need a test report unless
   `--allow-reward-only`; a recording is never a verdict unless `--simulation`); a trial that hangs
@@ -44,15 +44,15 @@ that decides whether an AI agent solved a benchmark task.
   code review.** All but the last pass found a way through. Those are fixed and tested. Four
   limits are open and listed in
   [docs/CI.md](docs/CI.md#what-the-gate-relies-on-and-what-it-does-not-catch). No person has reviewed it.
-- **CI:** `.github/workflows/ci.yml` last ran on GitHub for 0.2.0. 0.3.0 has not been pushed, so
-  its CI has not run, and nothing in it has run on Linux.
+- **CI:** `.github/workflows/ci.yml` passed for 0.3.0 on pull request 4 at `91d63f9` (28 Dec 2026),
+  both jobs: the first run of 0.3.0 on Linux. The benchmark has run on the owner's Mac only.
 - **Not yet run:** `action.yml` and the example workflows (`docs/examples/grader-check*.yml`) on
   GitHub. `tests/test_workflow.py` runs their shell locally; that is a simulation and is always
   described as one.
 - **Experimental and frozen:** `gradelock discover` (step removal). Measured on 6 tasks:
   69 shortened solutions, none judged a grader defect (an AI reading no person has checked).
   Spend no more time on it.
-- **Next:** the owner decides whether to push `v0.3.0`; reviews the six cases
+- **Next:** the owner tries the action in a repository made for it; reviews the six cases
   (`.gradelock/REVIEW-QUEUE.md`); then writes the upstream comment by hand: Terminal-Bench's
   contribution guide asks that comments be written by a person. See "Upstream route" in the plan.
 - Public on GitHub under the MIT licence since 25 Dec 2026. Nothing has been posted to
