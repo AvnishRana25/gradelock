@@ -111,6 +111,7 @@ class Judgement(NamedTuple):
 
 
 TASK_PARTS = ("instruction.md", "task.toml", "environment", "tests", "solution")
+GRADER_FOLDER = "tests"  # in a task, and in the container, where Harbor puts it at /tests
 COMPOSE_FILES = ("docker-compose.yaml", "docker-compose.yml")
 
 
@@ -568,38 +569,50 @@ def unexecuted_tests(tests_dir: Path, reported: Sequence[str]) -> tuple[str, ...
     from reading the test files. Only files the report itself names are checked, and only what
     pytest collects from them by its default rules (`_collected`). A grader that collects by
     rules of its own, or leaves tests out with `-k`, has tests listed here that it never meant
-    to run: its report is then one with a gap, and says which.
+    to run: its report is then one with a gap, and says which. A file that cannot be read, or
+    is nested deeper than Python will walk, is passed over, as a file the report never names is.
     """
     # The parameters first: an id in brackets may hold "::" or ": " itself (`test_x[::1]`).
     names = [_without_report_name(name.split("[", 1)[0]) for name in reported]
-    ran = {(name.split("::")[0], name.split("::")[-1]) for name in names if "::" in name}
+    ran: dict[Path, set[str]] = {}
+    shown: dict[Path, str] = {}  # each of the grader's files, by the name the report gave it first
+    for name in names:
+        file_name, function = name.split("::")[0], name.split("::")[-1]
+        source = _grader_file(tests_dir, file_name) if "::" in name and file_name.endswith(".py") else None
+        if source is not None:
+            shown.setdefault(source, file_name)
+            ran.setdefault(source, set()).add(function)
     missing: list[str] = []
-    for file_name in sorted({file_name for file_name, _ in ran if file_name.endswith(".py")}):
-        source = _grader_file(tests_dir, file_name)
-        if source is None:
-            continue
+    for source, file_name in sorted(shown.items(), key=lambda named: named[1]):
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", SyntaxWarning)  # the grader's own style is not ours to report
-                tree = ast.parse(source.read_text())
-        except (OSError, SyntaxError, ValueError):
+                collected = _collected(ast.parse(source.read_text()).body)
+        except (OSError, SyntaxError, ValueError, RecursionError):
             continue
-        missing += [f"{file_name}::{name}" for name in _collected(tree.body) if (file_name, name) not in ran]
+        missing += [f"{file_name}::{name}" for name in collected if name not in ran[source]]
     return tuple(missing)
 
 
 def _grader_file(tests_dir: Path, named: str) -> Path | None:
     """The file of the grader a report's file name stands for, or None.
 
-    pytest names a file from the folder it was started in, which may be above the grader's: `tests/test_x.py`.
-    So the leading folders are dropped one by one. The name came from the container, and must never lead to
-    a file outside the grader's folder.
+    pytest names a file from the folder it was started in: `test_x.py` from the grader's folder,
+    `tests/test_x.py` from the one above, `../tests/test_x.py` from one beside it. Those are the grader's.
+    A file of the same name under any other folder (`../app/tests/test_x.py`) is somebody else's. The name
+    came from the container: it must never lead to a file outside the grader's folder, and one that no file
+    can have is no file.
     """
-    parts = Path(named).parts
-    for start in range(len(parts)):
-        source = tests_dir.joinpath(*parts[start:])
-        if source.resolve().is_relative_to(tests_dir.resolve()) and source.is_file():
-            return source
+    parts = list(Path(named).parts)
+    while parts and parts[0] in (os.sep, "..", "."):
+        parts = parts[1:]
+    try:
+        for own in (parts, parts[1:] if parts[:1] == [GRADER_FOLDER] else []):
+            source = tests_dir.joinpath(*own).resolve()
+            if own and source.is_relative_to(tests_dir.resolve()) and source.is_file():
+                return source  # resolved, so that two names for one file are one file
+    except (OSError, ValueError):
+        pass
     return None
 
 
@@ -608,9 +621,10 @@ def _switched_off(body: Sequence[ast.stmt]) -> set[str]:
     switches off the class or the file the statements are the body of, and is given as ""."""
     off: set[str] = set()
     for node in body:
-        if not (isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant) and node.value.value is False):
+        value = node.value if isinstance(node, (ast.Assign, ast.AnnAssign)) else None
+        if not (isinstance(value, ast.Constant) and value.value is False):
             continue
-        for target in node.targets:
+        for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
             if isinstance(target, ast.Name) and target.id == "__test__":
                 off.add("")
             elif isinstance(target, ast.Attribute) and target.attr == "__test__" and isinstance(target.value, ast.Name):
@@ -636,7 +650,8 @@ def _collected(body: Sequence[ast.stmt]) -> list[str]:
 
     `test*` functions that are not fixtures, at the top of a file and in its test classes, wherever there they
     are defined but inside another function, and nothing switched off with `__test__ = False`. Reading a file
-    cannot tell whether an `if` was taken: what is defined under one counts as defined.
+    cannot tell whether an `if` was taken: what is defined under one counts as defined. Nor does it follow
+    what a class inherits: a test case is known by the name of its own base, and an `__init__` by being its own.
     """
     off = _switched_off(body)
     if "" in off:
@@ -649,8 +664,8 @@ def _collected(body: Sequence[ast.stmt]) -> list[str]:
         elif isinstance(node, ast.ClassDef):
             if node.name not in off and _is_a_test_class(node):
                 found += _collected(node.body)
-        else:  # an `if`, a `try`, a `with`: what they hold is defined at the same level
+        else:  # an `if`, a `try`, a `with`, a `match`: what they hold is defined at the same level
             blocks = [getattr(node, part, []) for part in ("body", "orelse", "finalbody")]
-            blocks += [handler.body for handler in getattr(node, "handlers", [])]
+            blocks += [part.body for part in (*getattr(node, "handlers", []), *getattr(node, "cases", []))]
             found += [name for block in blocks for name in _collected(block)]
     return found

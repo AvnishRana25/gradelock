@@ -965,6 +965,13 @@ class TestSwitchedOff:
 
     def test_never_collected_either(self):
         pass
+
+
+class TestSwitchedOffWithAType:
+    __test__: bool = False
+
+    def test_nor_this(self):
+        pass
 """
 A_GRADER_WITH_TESTS_IN_UNUSUAL_PLACES = """\
 import sys
@@ -990,6 +997,13 @@ class TestOuter:
     class TestInner:
         def test_in_a_class_in_a_class(self):
             pass
+
+
+match sys.platform:
+    case _:
+
+        def test_under_a_case():
+            pass
 """
 
 
@@ -1010,7 +1024,40 @@ def test_a_test_pytest_collects_is_listed_wherever_in_the_file_it_is_defined(tmp
         "test_outputs.py::test_in_a_test_case",
         "test_outputs.py::test_under_a_condition",
         "test_outputs.py::test_in_a_class_in_a_class",
+        "test_outputs.py::test_under_a_case",
     )
+
+
+def test_a_file_of_the_same_name_that_is_not_the_graders_is_not_read_as_the_graders(tmp_path: Path) -> None:
+    """Regression: a grader that also runs the application's own tests reports `../app/tests/test_utils.py::...`.
+    Leading folders were dropped until a file of that name turned up in the grader's folder, and a test of the
+    grader's own `test_utils.py` was then asked of a file that is not the grader's."""
+    (tmp_path / "test_utils.py").write_text("def test_of_the_grader():\n    pass\n")
+
+    assert harbor.unexecuted_tests(tmp_path, ["../app/tests/test_utils.py::test_of_the_application"]) == ()
+
+
+@pytest.mark.parametrize("above", ["tests/", "../tests/", "/tests/", "./"])
+def test_one_file_reported_under_two_names_is_one_file(above: str, tmp_path: Path) -> None:
+    """Regression: each name was held to all of the file's tests, so each test was missing under the other name."""
+    (tmp_path / "test_outputs.py").write_text("def test_one():\n    pass\n\n\ndef test_two():\n    pass\n")
+    reported = ["test_outputs.py::test_one", f"{above}test_outputs.py::test_two"]
+
+    assert harbor.unexecuted_tests(tmp_path, reported) == ()
+
+
+@pytest.mark.parametrize("named", ["x" * 300 + ".py", "a\0b.py"], ids=["longer than a file name may be", "a NUL"])
+def test_a_file_name_no_file_can_have_ends_no_replay(named: str, tmp_path: Path) -> None:
+    """Regression: the name comes from the container, and looking for such a file raised an error nothing caught."""
+    assert harbor.unexecuted_tests(tmp_path, [f"{named}::test_a"]) == ()
+
+
+def test_a_grader_file_nested_too_deep_to_walk_ends_no_replay(tmp_path: Path) -> None:
+    """Regression: an `elif` chain is one `if` inside another, and 1500 of them is deeper than Python will go."""
+    chain = "if a == 0:\n    pass\n" + "".join(f"elif a == {number}:\n    pass\n" for number in range(1, 1500))
+    (tmp_path / "test_outputs.py").write_text(f"a = 0\n{chain}\n\ndef test_left_out():\n    pass\n")
+
+    assert harbor.unexecuted_tests(tmp_path, ["test_outputs.py::test_ran"]) == ()  # skipped, as a file nobody can read
 
 
 def test_a_report_that_names_its_files_from_above_the_grader_folder_is_still_read(tmp_path: Path) -> None:
