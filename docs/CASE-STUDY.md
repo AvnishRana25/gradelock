@@ -234,7 +234,7 @@ uv run pytest tests/test_examples_oracle.py -k refuse_what_the_instruction_forbi
 git checkout HEAD -- src/gradelock/examples/tasks/schema-migrate/tests/checks.py
 ```
 
-Both new cases are in the benchmark. In 6 real Harbor trials over 3 passes, at `7f6fc66` and `904046e`, the corrected grader rejected each of them every time, through the test its case names, and Gradelock exited 0 for the task. The per-task numbers are in [BENCHMARK.md](BENCHMARK.md#results).
+Both new cases are in the benchmark. In 6 real Harbor trials over 3 passes, at `d996bae`, the corrected grader rejected each of them every time, through the test its case names, and Gradelock exited 0 for the task. The per-task numbers are in [BENCHMARK.md](BENCHMARK.md#results).
 
 ## The opposite mistake: the sound grader rejected correct answers
 

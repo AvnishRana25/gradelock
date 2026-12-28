@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/AvnishRana25/gradelock/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AvnishRana25/gradelock/actions/workflows/ci.yml)
 
-A *grader* is the test script that decides whether an agent solved a benchmark task. It can give full marks to a wrong answer, or none to a right one, and a fix for one mistake can cause the other. Gradelock keeps a set of **cases** (a solution script plus a claim that it is *valid* or *invalid* for the task's written instruction), replays each one through [Harbor](https://github.com/harbor-framework/harbor), and fails the check when the grader gets one wrong.
+A *grader* is the test script that decides whether an agent solved a benchmark task. It can give full marks to a wrong answer, or none to a right one, and a fix for one mistake can cause the other. Gradelock keeps a set of **cases** (a solution script plus a claim that it is *valid* or *invalid* for the task's written instruction), replays each one through [Harbor](https://github.com/harbor-framework/harbor), and fails the check when the grader gets one wrong. It is not the first to replay known-wrong solutions: [KernelMind](https://github.com/ishan-nerlekar/KernelMind) already does that through Harbor ([what differs](#related-work)).
 
 ## A failure it pins down
 
@@ -60,7 +60,7 @@ A rejection is not enough either. A case can name the test that has to catch it,
 
 ## What has been measured
 
-**Six synthetic tasks, 49 cases, 28 graders with seeded defects, three passes of real Harbor trials.** What each grader should do was written down by hand first ([`expected/`](src/gradelock/examples/expected/)).
+**Six synthetic tasks, 49 cases, 28 graders, 18 seeded defects, three passes of real Harbor trials.** What each grader should do was written down by hand first ([`expected/`](src/gradelock/examples/expected/)).
 
 | | Pass 1 | Pass 2 | Pass 3 |
 |---|---|---|---|
@@ -138,6 +138,7 @@ A task is code, and replaying it runs its author's Dockerfile, solution and grad
 - The synthetic corpus was written, solved and graded by one AI assistant, so a shared misreading would not show.
 - Gradelock does not find grader bugs. It starts once one is known, and holds a grader only to the cases someone wrote.
 - Only Harbor 0.31.0 is tested, and only graders that give 0 or 1.
+- The action has run on GitHub in one private trial repository, on synthetic data, and never on a pull request from a fork. The benchmark has run on one machine (macOS, Apple silicon).
 - A test report shows what the runner reported, not that a test's body ran. Results files and reviews are not signed.
 - A verdict seen once and as anticipated is final unless `--repeat N`, so an intermittently wrong grader can pass.
 - A full check replays every case, so its cost grows with the corpus: one pass of this benchmark is 219 trials, 36 to 68 minutes of trial time.

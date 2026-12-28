@@ -9,7 +9,7 @@ Nothing here is automatic, and nothing rewrites a file you did not ask it to.
 
 ## From 0.3.0 to the next release
 
-Case files, the lock file and the results file keep their formats, and reviews stay valid. Two verdicts can change on the same trials, both from exit 0 to exit 2, and only for an `[expectation]` that names a test with parameter sets:
+Case files, the lock file and the results file keep their formats, and reviews stay valid. The verdict rules changed, so `verdict_engine` is 4: `compare` will not set a record of engine 3 beside one of engine 4 as if only the grader differed, and `cases resolve` asks for a new replay. The benchmark records in this repository were made just before the number was raised and still say 3. Two verdicts can change on the same trials, both from exit 0 to exit 2, and only for an `[expectation]` that names a test with parameter sets:
 
 - an id under the name listed with two statuses is now `inconsistent_evidence`;
 - `required_pass` and `required_run` now need every parameter set the reference solution ran.

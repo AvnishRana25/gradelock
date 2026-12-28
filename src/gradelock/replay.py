@@ -59,7 +59,9 @@ SUSPECT = "suspect"  # the same, but nobody has reviewed the case yet
 # 1: Gradelock 0.1.0. 2: strict test reports, the `partial` evidence class, and expectations.
 # 3: full marks with no test report are no verdict unless a bare reward is allowed; a test missing from a report,
 #    or new in it, is a gap; a recording played back is counted by the run's policy, never once per playback.
-VERDICT_ENGINE = 3
+# 4: a named test's parameter sets are checked together for contradictions, and required_pass and required_run
+#    need every one the reference ran; a name ending in `]` stands for itself alone.
+VERDICT_ENGINE = 4
 
 EXIT_OK = 0
 EXIT_REGRESSION = 1

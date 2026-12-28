@@ -18,7 +18,7 @@ repository has no commit of its own, so its commit is `null`.
 |---|---|
 | `started_at`, `finished_at`, `duration_sec` | UTC times |
 | `partial`, `interrupted` | only in `results.partial.json`: the run was cut short, and why |
-| `gradelock` | `version`, `verdict_engine` (3 in this version; a record without it is engine 1), `git_revision`, `git_dirty` (the last two only when run from its own checkout) |
+| `gradelock` | `version`, `verdict_engine` (4 in this version; a record without it is engine 1), `git_revision`, `git_dirty` (the last two only when run from its own checkout) |
 | `harbor` | `command`, `version` (read from the `harbor==X` pin, else null), `args` |
 | `host` | `python`, `system`, `release`, `machine` |
 | `taskset` | `path`, `ref`, `commit`, `dirty` |
